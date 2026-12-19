@@ -1,0 +1,106 @@
+"""oo2link: links DOOM for the OO-2 from oocc's assembly, each file's code in a code bank of its own choosing.
+
+    python3 -I tools/oo2link.py SDK OUT.816 STACK WORKDIR FILE.s...
+
+DOOM's code is about 330 KB, and oodos.cfg gives a program CODE and CODE2 to CODE14, 64 KB each. cc65 puts every
+file's code in CODE, so this assembles each file once to measure its code, packs the files into the banks (largest
+first, into the first bank with room), renames each file's CODE segment to its bank's, assembles it again, and links
+with cl65. A file's code is never split: a file bigger than a bank fails, by name. Prints each bank's fill and the
+data segment's size, from the map.
+"""
+import os
+import re
+import subprocess
+import sys
+
+BANK = 0x10000
+STARTUP = 0x100  # crt0's STARTUP, 43 bytes in SDK 0.2.0, shares the first bank
+BANKS = ["CODE"] + ["CODE%d" % n for n in range(2, 15)]
+SEG = re.compile(r'^(\s*\.segment\s+)"CODE"', re.M)
+
+
+def run(cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode:
+        sys.stderr.write("oo2link: %s failed:\n%s%s" % (os.path.basename(cmd[0]), p.stdout, p.stderr))
+        sys.exit(1)
+    return p.stdout
+
+
+def codesize(sdk, obj):
+    for line in run([os.path.join(sdk, "bin", "od65"), "--dump-segsize", obj]).splitlines():
+        m = re.match(r"\s*CODE:\s+(\d+)", line)
+        if m:
+            return int(m.group(1))
+    return 0
+
+
+def libcode(sdk, lib, work):
+    """The CODE bytes of every module in an SDK library: os.lib's OODOS wrappers link into CODE, as many as are used,
+    so the first bank keeps room for all of them."""
+    ar65 = os.path.join(sdk, "bin", "ar65")
+    path = os.path.join(sdk, "lib", lib)
+    mods = run([ar65, "t", path]).split()
+    tmp = os.path.join(work, "lib")
+    os.makedirs(tmp, exist_ok=True)
+    subprocess.run([ar65, "x", path] + mods, cwd=tmp, capture_output=True)
+    total = 0
+    for m in mods:
+        total += codesize(sdk, os.path.join(tmp, m))
+    if not mods or not total:
+        print("oo2link: no code found in %s" % path, file=sys.stderr)
+        sys.exit(1)
+    return total
+
+
+def main(argv):
+    if len(argv) < 6:
+        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        return 2
+    sdk, out, stack, work, sources = argv[1], argv[2], argv[3], argv[4], argv[5:]
+    ca65 = os.path.join(sdk, "bin", "ca65")
+    os.makedirs(work, exist_ok=True)
+    first = BANK - STARTUP - libcode(sdk, "os.lib", work)
+    sizes = {}
+    for s in sources:
+        probe = os.path.join(work, os.path.basename(s)[:-2] + ".probe.o")
+        run([ca65, "-o", probe, s])
+        sizes[s] = codesize(sdk, probe)
+        os.remove(probe)
+    fill = {b: 0 for b in BANKS}
+    where = {}
+    for s in sorted(sources, key=lambda s: (-sizes[s], s)):
+        for b in BANKS:
+            if fill[b] + sizes[s] <= (first if b == "CODE" else BANK):
+                fill[b] += sizes[s]
+                where[s] = b
+                break
+        else:
+            print("oo2link: %s's %d bytes of code fit no bank" % (s, sizes[s]), file=sys.stderr)
+            return 1
+    objs = []
+    for s in sources:
+        text = open(s, encoding="latin-1").read()
+        if where[s] != "CODE":
+            text = SEG.sub(r'\1"%s"' % where[s], text)
+        banked = os.path.join(work, os.path.basename(s))
+        open(banked, "w", encoding="latin-1").write(text)
+        obj = banked[:-2] + ".o"
+        run([ca65, "-o", obj, banked])
+        objs.append(obj)
+    base = out[:-4]
+    run([os.path.join(sdk, "bin", "cl65"), "-t", "oodos", "--stack-size", stack, "-m", base + ".map",
+         "-Ln", base + ".lbl", "-o", out] + objs + ["os.lib"])
+    used = [b for b in BANKS if fill[b]]
+    print("oo2link: %s: %d files, %d bytes of code in %d banks (%s)" % (
+        out, len(sources), sum(sizes.values()), len(used),
+        ", ".join("%s %d" % (b, fill[b]) for b in used)))
+    for line in open(base + ".map", encoding="latin-1"):
+        m = re.match(r"(DATA|LIBCODE)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s+([0-9A-F]{6})", line)
+        if m:
+            print("oo2link: %s %d bytes" % (m.group(1), int(m.group(4), 16)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

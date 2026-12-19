@@ -578,7 +578,7 @@ void IdentifyVersion (void)
     char *doomwaddir;
     doomwaddir = getenv("DOOMWADDIR");
     if (!doomwaddir)
-	doomwaddir = ".";
+	doomwaddir = OO_WADDIR;	/* OO-2: "." on the host; the card's WAD volume on the OO-2 (doomdef.h) */
 
     // Commercial.
     doom2wad = malloc(strlen(doomwaddir)+1+9+1);
@@ -610,6 +610,10 @@ void IdentifyVersion (void)
     sprintf(doom2fwad, "%s/doom2f.wad", doomwaddir);
 
     home = getenv("HOME");
+#ifdef __OOCC__
+    if (!home)
+	home = OO_WADDIR;	/* OO-2: OODOS has no environment; the defaults go beside the WAD */
+#endif
     if (!home)
       I_Error("Please set $HOME to your home directory");
     sprintf(basedefault, "%s/.doomrc", home);
@@ -805,7 +809,7 @@ void D_DoomMain (void)
     {	/* OO-2: the port's PWAD (src/port/oodata.h), beside the IWAD */
 	char*	dir = getenv ("DOOMWADDIR");
 	static char	oowad[256];
-	sprintf (oowad, "%s/oodoom.wad", dir ? dir : ".");
+	sprintf (oowad, "%s/oodoom.wad", dir ? dir : OO_WADDIR);
 	D_AddFile (oowad);
     }
 	

@@ -21,11 +21,10 @@ SDKDEP := $(if $(OO2SDK),$(OO2SDK)/bin/cl65 $(OO2SDK)/bin/oo2-mkcard)
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := DOOM
-SRC    := src/doom.c
-CFLAGS := -t oodos -O --warnings-as-errors
+STACK  := 8192
 B      := build
 WAD    := private/DOOM.WAD
-TESTS  := test/doom.test
+TESTS  := $(B)/boot.test
 
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
 # compared tic for tic with the reference build's (make goldens). char is unsigned, as under oocc, so anything in
@@ -49,8 +48,22 @@ all: $(B)/$(NAME).816
 
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. -m writes the map, -Ln the labels (the debugger's --symbols).
-$(B)/$(NAME).816: $(SRC) Makefile $(SDKDEP) | $(B)
-	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/$(NAME).map -Ln $(B)/$(NAME).lbl -o $@ $(SRC) os.lib
+# DOOM for the OO-2: id's game code, i_main.c, the OO-2's system and network layers (src/oo2/), the headless video and
+# sound for now (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
+# tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
+# stack is STACK bytes in bank 0 (doc: oodos.cfg).
+OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c host/i_video_host.c \
+	host/i_sound_host.c src/port/oodata.c
+OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s)))
+OO2FLAGS := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -I$(GEN)
+vpath %.c src/oo2 src/port host doom
+
+$(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
+	@mkdir -p $(B)/oo2
+	$(OO2SDK)/bin/cc65 $(OO2FLAGS) -I $(OO2SDK)/include -o $@ $<
+
+$(B)/$(NAME).816: $(OO2ASM) tools/oo2link.py Makefile $(SDKDEP) | $(B)
+	python3 -I tools/oo2link.py $(OO2SDK) $@ $(STACK) $(B)/oo2/link $(OO2ASM)
 
 # The WAD: fetched only by "make wad", never by a build. A build without it fails and says what to do.
 wad:
@@ -65,22 +78,34 @@ $(WAD):
 	@echo "no $(WAD): run make wad, or put your own copy there (docs/BUILD.md)"; exit 1
 
 # WAD.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD.
-$(B)/WAD.OOF: $(WAD) tools/wadcheck.py | $(B)
+$(B)/WAD.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
 	$(OO2SDK)/bin/mkfs.oofs -s 16M -L WAD -q $@
 	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.WAD
+	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :OODOOM.WAD
+	$(OO2SDK)/bin/oofs $@ cp $(B)/$(NAME).816 :$(NAME).816
 
 card: $(B)/doom.img
 
-$(B)/doom.img: $(B)/$(NAME).816 $(B)/WAD.OOF Makefile $(SDKDEP)
-	$(OO2SDK)/bin/oo2-mkcard --command $(NAME)=$(B)/$(NAME).816 --file WAD.OOF=$(B)/WAD.OOF \
+$(B)/doom.img: $(B)/WAD.OOF Makefile $(SDKDEP)
+	$(OO2SDK)/bin/oo2-mkcard --file WAD.OOF=$(B)/WAD.OOF \
 		--run 'MOUNT WAD: WAD.OOF -RO' $@
 
 run: $(B)/doom.img
 	$(OO2SDK)/bin/oo2-run $(B)/doom.img
 
-test: $(B)/doom.img
+# D2: the card's test is made from the host's start-up, stopped by a demo that isn't there once start-up is done
+$(B)/host/boot.log: $(B)/host/doom $(OOWAD) $(WAD)
+	@mkdir -p $(B)/host/wad
+	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
+	-HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom -playdemo oonone > $@ 2>&1
+
+$(B)/boot.test: $(B)/host/boot.log tools/mkboottest.py
+	python3 -I tools/mkboottest.py $< $@
+
+test: $(B)/doom.img $(TESTS)
 	@for t in $(TESTS); do \
 		echo "== $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 300 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
