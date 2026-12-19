@@ -141,6 +141,8 @@ void I_FinishUpdate(void)
 {
     int32_t i;
 
+    if (summing <= 0)	/* only with -oosum or DOOMSUM: on the OO-2 a frame's hash is 64,000 32-bit multiplies */
+        return;
     frame = 2166136261UL;
     for (i = 0; i < (int32_t)SCREENWIDTH * SCREENHEIGHT; i++)
         frame = (frame ^ screens[0][i]) * 16777619UL;

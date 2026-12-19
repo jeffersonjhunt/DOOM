@@ -24,8 +24,10 @@ OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and READM
 NAME   := DOOM
 # The stack, in bank 0's shared pool (oocc's doc/oodos.md: measure, then ask for that with room). D2 measured it on
 # the card (DOOM prints its deepest use at exit): 1,690 bytes below main on E1M1's load and first frame, under 512
-# above; R_RenderBSPNode takes 11 bytes a level, and the deepest map's tree (E2M4, E3M6: tools/bspdepth.py) is 3
-# levels deeper than E1M1's. 2,235 bytes, and 25% on top (the owner, 2026-12-19): 3 KB. D4 measures it again in play.
+# above. That peak is R_DrawSprite's clip arrays (1,280 bytes), not BSP depth: R_RenderBSPNode takes 11 bytes a
+# level, and the deepest tree (22, E2M4 and E3M6: tools/bspdepth.py) adds 33. 2,235 bytes, and 25% on top (the owner,
+# 2026-12-19): 3 KB. Not yet measured: a sprite re-read from the WAD while drawing, I_Error, sight checks, menus,
+# saves, the intermission and the finale. D4 measures it in play; a stack that overflows fails the card's tests.
 STACK  := 3072
 B      := build
 WAD    := private/DOOM.WAD

@@ -34,7 +34,7 @@ def main(argv):
     def test(name, args, waits):
         with open("%s/%s.test" % (out, name), "w") as f:
             f.write("# Made by tools/mkcardtests.py from the goldens and the host's start-up: never edit.\n")
-            f.write("fail Error:\nwait %s\nusb DOOM %s\\r\n" % (PROMPT, args))
+            f.write("fail Error:\nfail stack: overflow\nwait %s\nusb DOOM %s\\r\n" % (PROMPT, args))
             for w in waits + ["stack: ", PROMPT]:
                 f.write("wait %s\n" % w)
 

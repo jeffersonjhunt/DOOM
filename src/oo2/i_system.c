@@ -121,8 +121,12 @@ static void OO_StackReport (void)
 
     for (p = stacklow; p < stackmark && *(byte*)p == OO_MARK; p++)
         ;
-    printf ("stack: %lu bytes below main, of %lu (and under %u above)\n",
-            (unsigned long)(stackmark - p), (unsigned long)OO_STACKSIZE, OO_MARGIN);
+    if (p == stacklow)	/* the lowest mark is gone: the stack went at least this deep, maybe past its end */
+        printf ("stack: overflow, at least %lu bytes below main, of %lu\n",
+                (unsigned long)(stackmark - p), (unsigned long)OO_STACKSIZE);
+    else
+        printf ("stack: %lu bytes below main, of %lu (and under %u above)\n",
+                (unsigned long)(stackmark - p), (unsigned long)OO_STACKSIZE, OO_MARGIN);
 }
 
 void OO_StackPaint (void)
@@ -155,7 +159,7 @@ char* I_BundleDir (void)
     dir = "SYSTEM:/System/Commands/DOOM.APP";
     if (getcwd (d, 200))	/* short enough for d_main's paths: this, /DOOM.APP and /.doomrc in 256 */
     {
-        if (d[strlen (d) - 1] != '/')
+        if (*d && d[strlen (d) - 1] != '/')
             strcat (d, "/");
         strcat (d, "DOOM.APP");
         memset (fi, 0, sizeof (*fi));

@@ -350,7 +350,7 @@ static void V_DecodePage (int lump, byte* page)
 {
     patch_t*	head;
     byte*	win;
-    byte*	post;
+    unsigned	off;	/* the post's offset in the window */
     byte*	dest;
     int32_t	size;
     int32_t	o;
@@ -382,21 +382,21 @@ static void V_DecodePage (int lump, byte* page)
 	    wlen = size - o < OO_WINDOW ? size - o : OO_WINDOW;
 	    W_ReadLumpPart (lump, wbase, wlen, win);
 	}
-	post = win + (unsigned)(o - wbase);
+	off = (unsigned)(o - wbase);	/* under wlen, at most OO_WINDOW */
 	rows = 0;
 	for (;;)
 	{
-	    if (post + 1 > win + (unsigned)wlen)
+	    if ((int32_t)off + 2 > wlen)
 		I_Error ("V_DecodePage: lump %i's column %i runs off", lump, x);
-	    if (post[0] == 0xff)
+	    if (win[off] == 0xff)
 		break;
-	    n = post[1];
-	    if (post + n + 4 > win + (unsigned)wlen || post[0] != rows || rows + n > SCREENHEIGHT)
+	    n = win[off + 1];
+	    if ((int32_t)off + n + 4 > wlen || win[off] != rows || rows + n > SCREENHEIGHT)
 		I_Error ("V_DecodePage: lump %i's column %i isn't opaque", lump, x);
 	    dest = page + x + (unsigned)rows * SCREENWIDTH;
 	    for (; n > 0; n--, rows++, dest += SCREENWIDTH)
-		*dest = post[3 + rows - post[0]];
-	    post += post[1] + 4;
+		*dest = win[off + 3 + rows - win[off]];
+	    off += win[off + 1] + 4;
 	}
 	if (rows != SCREENHEIGHT)
 	    I_Error ("V_DecodePage: lump %i's column %i isn't opaque", lump, x);

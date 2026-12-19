@@ -585,7 +585,7 @@ void F_CastDrawer (void)
     patch_t*		patch;
     
     // erase the entire screen to a background
-    V_DrawPatch (0,0,0, W_CacheLumpName ("BOSSBACK", PU_CACHE));
+    V_DrawPage (0,"BOSSBACK",PU_CACHE);	/* OO-2: DOOM II's is a page over a zone block (v_video.c) */
 
     F_CastPrint (castorder[castnum].name);
     

@@ -48,6 +48,8 @@ done
 # The title loop's first frames: the last is TITLEPIC, whole (a frame starts after the last one's wipe).
 HOME=/w DOOMWADDIR=/w /w/doomref -oosum -ooquit 10 > title.log 2>&1 || true
 grep '^page ' title.log > title.sum || { echo "goldens: the title loop drew no page: $(tail -1 title.log)" >&2; exit 1; }
+# 811c9dc5 is the hash before any frame is drawn: the last line must be a page drawn
+if tail -1 title.sum | grep -q '811c9dc5$'; then echo "goldens: the title loop drew no page in 10 frames" >&2; exit 1; fi
 tar -cf - demo1.sum demo2.sum demo3.sum levels.sum title.sum
 RUN
 # The image is named by its Dockerfile's hash, so worktrees with different Dockerfiles never share one.

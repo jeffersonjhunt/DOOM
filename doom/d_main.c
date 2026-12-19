@@ -613,7 +613,7 @@ void IdentifyVersion (void)
     home = getenv("HOME");
 #ifdef __OOCC__
     if (!home)
-	home = OO_WADDIR;	/* OO-2: OODOS has no environment; the defaults go in the bundle, as EDIT.APP's do */
+	home = OO_WADDIR;	/* OO-2: OODOS has no environment: the defaults go in the bundle, as EDIT.APP's do; the card's bundle is read-only until D10 */
 #endif
     if (!home)
       I_Error("Please set $HOME to your home directory");
