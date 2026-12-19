@@ -175,7 +175,7 @@ R_RenderMaskedSegRange
 	    }
 			
 	    sprtopscreen = centeryfrac - FixedMul(dc_texturemid, spryscale);
-	    dc_iscale = 0xffffffffu / (unsigned)spryscale;
+	    dc_iscale = 0xffffffffu / (uint32_t)spryscale;	/* OO-2: an unsigned is 16 bits */
 	    
 	    // draw the texture
 	    col = (column_t *)( 
@@ -273,7 +273,7 @@ void R_RenderSegLoop (void)
 
 	    dc_colormap = walllights[index];
 	    dc_x = rw_x;
-	    dc_iscale = 0xffffffffu / (unsigned)rw_scale;
+	    dc_iscale = 0xffffffffu / (uint32_t)rw_scale;	/* OO-2: an unsigned is 16 bits */
 	}
 	
 	// draw the wall tiers

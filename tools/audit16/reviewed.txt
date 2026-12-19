@@ -40,3 +40,36 @@ doom/w_wad.c	lumpcount = LONG(header.numlumps);	warning: implicit conversion los
 doom/w_wad.c	read (handle, fileinfo, length);	warning: implicit conversion loses integer precision: 'int32_t' (aka 'long') to 'unsigned int' [-Wimplicit-int-conversion]	# fits: the directory, 16 bytes a lump: 35,104 for DOOM.WAD, under 64 KB up to 4,095 lumps
 doom/wi_stuff.c	cnt_time = plrs[me].stime / TICRATE;	warning: implicit conversion loses integer precision: 'long' to 'int' [-Wimplicit-int-conversion]	# fits: a level's time in seconds, under 32,768 unless it lasts 9 hours
 doom/d_main.c	, 0, 0, SCREENWIDTH, SCREENHEIGHT, tics);	warning: implicit conversion loses integer precision: 'int32_t' (aka 'long') to 'int' [-Wimplicit-int-conversion]	# fits: tics since the last frame of a wipe, a few
+# Found by ast16 and -Wformat/-Wtautological (the D2 review, 2026-12-19): each fits, or waits for its unit
+doom/d_net.c	c += ((unsigned *)&netbuffer->retransmitfrom)[i] * (i+1);	warning: ast16: '*' done in 16-bit 'unsigned int', then widened to 'unsigned long'	# fits: the net checksum. Both ends compute it alike, and the OO-2 plays no netgames
+doom/d_net.c	skiptics -= newtics;	warning: ast16: '-=' into 16-bit 'int' of a 'long'	# fits: newtics is the tics since the last frame, a handful
+doom/g_game.c	cmd->angleturn += angleturn[tspeed];	warning: ast16: '+=' into 16-bit 'short' of a 'long'	# fits: angleturn[] is a fixed_t table of 320, 640 and 1,280
+doom/g_game.c	cmd->angleturn -= angleturn[tspeed];	warning: ast16: '-=' into 16-bit 'short' of a 'long'	# fits: angleturn[] is a fixed_t table of 320, 640 and 1,280
+doom/g_game.c	forward += forwardmove[speed];	warning: ast16: '+=' into 16-bit 'int' of a 'long'	# fits: forwardmove[] is a fixed_t table of 0x19 and 0x32
+doom/g_game.c	forward -= forwardmove[speed];	warning: ast16: '-=' into 16-bit 'int' of a 'long'	# fits: forwardmove[] is a fixed_t table of 0x19 and 0x32
+doom/g_game.c	if (length > SAVEGAMESIZE)	warning: result of comparison of constant 180224 with expression of type 'int' is always false [-Wtautological-constant-out-of-range-compare]	# later: D10 (saves). A save is over 64 KB, so this check can never fire; the owner accepted it for D10, 2026-12-19, on #7
+doom/g_game.c	side += sidemove[speed];	warning: ast16: '+=' into 16-bit 'int' of a 'long'	# fits: sidemove[] is a fixed_t table of 0x18 and 0x28
+doom/g_game.c	side -= sidemove[speed];	warning: ast16: '-=' into 16-bit 'int' of a 'long'	# fits: sidemove[] is a fixed_t table of 0x18 and 0x28
+doom/p_enemy.c	z = 128 + P_Random()*2*FRACUNIT;	warning: ast16: '*' done in 16-bit 'int', then widened to 'long'	# fits: P_Random()*2 is at most 510
+doom/p_pspr.c	bulletslope + ((P_Random()-P_Random())<<5), damage);	warning: ast16: '<<' done in 16-bit 'int', then widened to 'long'	# fits: (P_Random()-P_Random())<<5 is within 8,160 either way
+doom/r_bsp.c	while (start->last < first-1)	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: first is a screen column, -1 to 320
+doom/r_data.c	+ sizeof(texpatch_t)*(SHORT(mtexture->patchcount)-1),	warning: ast16: '*' done in 16-bit 'unsigned int', then widened to 'long'	# fits: a texture has a few dozen patches at most, of 10 bytes each
+doom/r_draw.c	dc_yh = viewheight - 2;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: viewheight is at most 200
+doom/r_draw.c	if (dc_yh == viewheight-1)	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: viewheight is at most 200
+doom/r_main.c	else if (t>viewwidth+1)	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: viewwidth is at most 320
+doom/r_main.c	t = viewwidth+1;	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: viewwidth is at most 320
+doom/r_segs.c	(ds_p->scale2 - rw_scale) / (stop-start);	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: stop and start are screen columns
+doom/r_segs.c	bottom = floorclip[rw_x]-1;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	if (yl < ceilingclip[rw_x]+1)	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	mid = ceilingclip[rw_x]+1;	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	mid = floorclip[rw_x]-1;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	spryscale = ds->scale1 + (x1 - ds->x1)*rw_scalestep;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: x1 and ds->x1 are screen columns
+doom/r_segs.c	top = ceilingclip[rw_x]+1;	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	yh = floorclip[rw_x]-1;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	yl = ceilingclip[rw_x]+1;	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_things.c	dc_yh = mfloorclip[dc_x]-1;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_things.c	dc_yl = mceilingclip[dc_x]+1;	warning: ast16: '+' done in 16-bit 'int', then widened to 'long'	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_things.c	vis->startfrac += vis->xiscale*(vis->x1-x1);	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: x1 and vis->x1 are screen columns
+doom/s_sound.c	*vol = 15+ ((snd_SfxVolume-15)	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: snd_SfxVolume is 0 to 15
+doom/v_video.c	M_AddToBox (dirtybox, x+width-1, y+height-1);	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: a patch lies within the screen
+doom/w_wad.c	numlumps += header.numlumps;	warning: ast16: '+=' into 16-bit 'int' of a 'long'	# fits: a WAD has a few thousand lumps

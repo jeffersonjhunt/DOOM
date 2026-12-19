@@ -4,8 +4,13 @@
 
 oocc warns of a shift past an int's width, but not of a 32-bit value stored in an int. clang does, with -Wconversion,
 and its MSP430 target has oocc's widths: int 16 bits, long 32, size_t 16, and (with -funsigned-char) char unsigned.
-So the files are checked by clang, in a pinned image (tools/audit16/Dockerfile), and each conversion it reports must
-either be fixed or be listed in tools/audit16/reviewed.txt with the reason the value always fits.
+So the files are checked by clang, in a pinned image (tools/audit16/Dockerfile), for:
+  - a 32-bit value stored in a 16-bit int, unsigned or enum (-Wconversion);
+  - a printf or I_Error format that doesn't fit its argument (-Wformat): %i given a long prints the wrong number;
+  - a comparison that can't be true at 16 bits (-Wtautological-constant-out-of-range-compare);
+  - arithmetic done in a 16-bit int and then widened, an explicit cast to a 16-bit int, and int OP= long
+    (tools/audit16/ast16.py, from clang's syntax tree).
+Each one must be fixed or be listed in tools/audit16/reviewed.txt with the reason the value always fits.
 
 A reviewed entry is the file, the source line's text and the warning, tab-separated, then a reason after "#". Line
 numbers aren't used, so an entry survives edits elsewhere in the file. It fails (exit 1) on:
@@ -42,6 +47,7 @@ def context(sdkinc):
         for d in ("doom", "src/compat"):
             t.add(os.path.join(ROOT, d), d)
         t.add(os.path.join(HERE, "audit16", "audit16.sh"), "audit16.sh")
+        t.add(os.path.join(HERE, "audit16", "ast16.py"), "ast16.py")
         t.add(sdkinc, "sdkinc")
     return buf.getvalue()
 
@@ -54,6 +60,8 @@ def widened(msg):
     """True when the conversion loses bits only because int is 16 bits: a 32-bit value into int, unsigned or an enum
     (boolean included), all 32 bits on the host. Narrowing into char, byte or short loses bits on the host too, as id
     meant, so it isn't this audit's business."""
+    if msg.startswith("ast16:") or "[-Wformat" in msg or "[-Wtautological" in msg:
+        return True  # each of these is about 16 bits by how it is found
     ts = TYPES.findall(msg)
     if len(ts) < 2:
         return True
@@ -86,7 +94,12 @@ def main(argv):
         return 1
     found = {}
     skipped = 0
-    for raw in p.stdout.decode("latin-1").splitlines():
+    out = p.stdout.decode("latin-1").splitlines()
+    failed = [l for l in out if l.startswith("audit16-failed")]
+    if failed:
+        print("audit16: a pass didn't run:\n" + "\n".join(failed), file=sys.stderr)
+        return 1
+    for raw in out:
         m = DIAG.match(raw)
         if not m:
             continue

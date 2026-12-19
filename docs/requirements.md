@@ -118,6 +118,8 @@ That would be a GPU in the sense of oo-2 issue 5, and it should wait until the m
 | --- | --- | --- | --- |
 | **C1** | **Objects and arrays over 64 KB:** indexing and pointer arithmetic that cross a bank, at least for a declared kind of pointer. oocc's pointer arithmetic stays in one bank, and `__far` on objects comes after 1.5. | `lines` (E2M7's 1,764 come to over 100 KB; five maps pass 64 KB) and `segs` (E2M2 and E2M7, up to 78 KB) as plain arrays, instead of chunked ones reached by macros (D2). Also the 84 KB of visplanes and other games' big tables. | oocc (its `spec/abi-65816.md`, §9.10) |
 
+| **C2** | **Warnings for 16-bit `int` bugs:** a 32-bit value stored in an `int` (`-Wconversion`), arithmetic done in `int` and then widened, and printf formats checked against their arguments (a format attribute). | The class of bug behind 9 of the D2 review's findings, from the compiler that builds the code, instead of a second compiler with borrowed widths (`make audit16`). Every C program ported from a 32-bit machine gains. | oocc |
+
 ## Requirements for storage and the system
 
 | # | Feature | Why |

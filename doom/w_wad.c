@@ -255,7 +255,7 @@ void W_Reload (void)
     read (handle, &header, sizeof(header));
     lumpcount = LONG(header.numlumps);
     header.infotableofs = LONG(header.infotableofs);
-    length = lumpcount*sizeof(filelump_t);
+    length = (int32_t)lumpcount*sizeof(filelump_t);	/* OO-2: in 32 bits; an int is 16 */
     fileinfo = alloca (length);
     lseek (handle, header.infotableofs, SEEK_SET);
     read (handle, fileinfo, length);
@@ -460,8 +460,8 @@ W_ReadLump
     c = read (handle, dest, l->size);
 
     if (c < l->size)
-	I_Error ("W_ReadLump: only read %i of %i on lump %i",
-		 c,l->size,lump);	
+	I_Error ("W_ReadLump: only read %li of %li on lump %i",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)c,(long)l->size,lump);	
 
     if (l->handle == -1)
 	close (handle);

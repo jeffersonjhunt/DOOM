@@ -86,7 +86,11 @@ byte* I_AllocLow (int32_t length);	/* OO-2: 32 bits where an int is 16 */
 void I_Tactile (int on, int off, int total);
 
 
-void I_Error (char *error, ...);
+void I_Error (char *error, ...)
+#if defined(__clang__) || defined(__GNUC__)
+    __attribute__ ((format (printf, 1, 2)))	/* OO-2: so audit16 checks its formats */
+#endif
+    ;
 
 
 #endif

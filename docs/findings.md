@@ -305,8 +305,21 @@ view. That is an estimate; D6 measures it.
     (`gametic`, `maketic`, `I_GetTime`...) would wrap after 15.6 minutes;
   - `solidsegs`' sentinel `-0x7fffffff` becoming `1`;
   - the WAD directory's length, 35,104 bytes, going negative.
-- **It can't see** an `int` that only counts past 32,767 at run time, or an `int` product that overflows before it
-  is widened. D4's demos on the card are the proof of those.
+- **The review found what `-Wconversion` misses** (2026-12-19): 4 critical and 5 major bugs, each legal C that means
+  something else at 16 bits. The player was pushed backwards (`forwardmove*2048` is 51,200), every texture column
+  stepped wrongly (`(unsigned)rw_scale`), every screen wipe and some E1 textures corrupted the zone (sizes of 64,000
+  and 32,768 that went negative), and E2M7's lines got a 40,304-byte block for 105,840 bytes. `audit16` now also
+  reads clang's syntax tree (`tools/audit16/ast16.py`) for arithmetic done in a 16-bit `int` and then widened,
+  explicit casts of a 32-bit value to `int` or `unsigned`, and `int op= long`. It also checks printf and `I_Error`
+  formats (`%i` given a `long` prints the wrong number, and every number after it). Before the fixes it reported 98
+  places; each is now fixed or reviewed.
+- **Why compiling with oocc didn't catch them:** a compiler refuses what isn't C, and these are C. oocc warns only of
+  a constant shift past an `int`'s width. It has no `-Wconversion`, no format checking, and an explicit cast is
+  taken as meant. The host build has a 32-bit `int`, so it never runs the 16-bit meaning. A request to oocc for the
+  warnings is C2 in [requirements.md](requirements.md).
+- **Still unseen:** an `int` that only grows past 32,767 at run time (`texturecompositesize`, a sum of heights,
+  reached 32,768; the review found it by reading the WAD). And clang's MSP430 pointers are 2 bytes, where oocc's are
+  4, so `sizeof` of a pointer differs. D4's demos on the card are the proof of these.
 - **oocc has no floating point**, not even in constant expressions. Only the automap used it, for constants; they are
   now the integers gcc folds them to.
 - **oocc's `--signed-chars` can't be used:** the SDK's library is built for an unsigned `char`, and its headers

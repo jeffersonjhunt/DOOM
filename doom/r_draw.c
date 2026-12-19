@@ -119,7 +119,7 @@ void R_DrawColumn (void)
     if ((unsigned)dc_x >= SCREENWIDTH
 	|| dc_yl < 0
 	|| dc_yh >= SCREENHEIGHT) 
-	I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x); 
+	I_Error ("R_DrawColumn: %li to %li at %i", (long)dc_yl, (long)dc_yh, dc_x);	/* OO-2: %li, a long is pushed as 4 bytes */ 
 #endif 
 
     // Framebuffer destination address.
@@ -228,7 +228,7 @@ void R_DrawColumnLow (void)
 	|| dc_yh >= SCREENHEIGHT)
     {
 	
-	I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
+	I_Error ("R_DrawColumn: %li to %li at %i", (long)dc_yl, (long)dc_yh, dc_x);	/* OO-2: %li, a long is pushed as 4 bytes */
     }
     //	dccount++; 
 #endif 
@@ -308,8 +308,8 @@ void R_DrawFuzzColumn (void)
     if ((unsigned)dc_x >= SCREENWIDTH
 	|| dc_yl < 0 || dc_yh >= SCREENHEIGHT)
     {
-	I_Error ("R_DrawFuzzColumn: %i to %i at %i",
-		 dc_yl, dc_yh, dc_x);
+	I_Error ("R_DrawFuzzColumn: %li to %li at %i",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)dc_yl, (long)dc_yh, dc_x);
     }
 #endif
 
@@ -398,8 +398,8 @@ void R_DrawTranslatedColumn (void)
 	|| dc_yl < 0
 	|| dc_yh >= SCREENHEIGHT)
     {
-	I_Error ( "R_DrawColumn: %i to %i at %i",
-		  dc_yl, dc_yh, dc_x);
+	I_Error ( "R_DrawColumn: %li to %li at %i",	/* OO-2: %li, a long is pushed as 4 bytes */
+		  (long)dc_yl, (long)dc_yh, dc_x);
     }
     
 #endif 

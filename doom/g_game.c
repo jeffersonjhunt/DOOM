@@ -1538,7 +1538,7 @@ void G_RecordDemo (char* name)
     maxsize = 0x20000;
     i = M_CheckParm ("-maxdemo");
     if (i && i<myargc-1)
-	maxsize = atoi(myargv[i+1])*1024;
+	maxsize = (int32_t)atoi(myargv[i+1])*1024;	/* OO-2: in 32 bits; an int is 16 */
     demobuffer = Z_Malloc (maxsize,PU_STATIC,NULL); 
     demoend = demobuffer + maxsize;
 	
@@ -1651,8 +1651,8 @@ boolean G_CheckDemoStatus (void)
     if (timingdemo) 
     { 
 	endtime = I_GetTime (); 
-	I_Error ("timed %i gametics in %i realtics",gametic 
-		 , endtime-starttime); 
+	I_Error ("timed %li gametics in %li realtics",(long)gametic	/* OO-2: %li, a long is pushed as 4 bytes */
+		 , (long)(endtime-starttime)); 
     } 
 	 
     if (demoplayback) 

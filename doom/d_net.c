@@ -132,7 +132,7 @@ int32_t ExpandTics (int low)	/* OO-2: 32 bits where an int is 16 */
     if (delta < -64)
 	return (maketic&~0xff) + 256 + low;
 		
-    I_Error ("ExpandTics: strange value %i at maketic %i",low,maketic);
+    I_Error ("ExpandTics: strange value %i at maketic %li",low,(long)maketic);	/* OO-2: %li, a long is pushed as 4 bytes */
     return 0;
 }
 
@@ -174,9 +174,9 @@ HSendPacket
 	else
 	    realretrans = -1;
 
-	fprintf (debugfile,"send (%i + %i, R %i) [%i] ",
-		 ExpandTics(netbuffer->starttic),
-		 netbuffer->numtics, realretrans, doomcom->datalength);
+	fprintf (debugfile,"send (%li + %i, R %li) [%i] ",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)ExpandTics(netbuffer->starttic),
+		 netbuffer->numtics, (long)realretrans, doomcom->datalength);
 	
 	for (i=0 ; i<doomcom->datalength ; i++)
 	    fprintf (debugfile,"%i ",((byte *)netbuffer)[i]);
@@ -241,10 +241,10 @@ boolean HGetPacket (void)
 	    else
 		realretrans = -1;
 	    
-	    fprintf (debugfile,"get %i = (%i + %i, R %i)[%i] ",
+	    fprintf (debugfile,"get %i = (%li + %i, R %li)[%i] ",	/* OO-2: %li, a long is pushed as 4 bytes */
 		     doomcom->remotenode,
-		     ExpandTics(netbuffer->starttic),
-		     netbuffer->numtics, realretrans, doomcom->datalength);
+		     (long)ExpandTics(netbuffer->starttic),
+		     netbuffer->numtics, (long)realretrans, doomcom->datalength);
 
 	    for (i=0 ; i<doomcom->datalength ; i++)
 		fprintf (debugfile,"%i ",((byte *)netbuffer)[i]);
@@ -308,7 +308,7 @@ void GetPackets (void)
 	{
 	    resendto[netnode] = ExpandTics(netbuffer->retransmitfrom);
 	    if (debugfile)
-		fprintf (debugfile,"retransmit from %i\n", resendto[netnode]);
+		fprintf (debugfile,"retransmit from %li\n", (long)resendto[netnode]);	/* OO-2: %li, a long is pushed as 4 bytes */
 	    resendcount[netnode] = RESENDCOUNT;
 	}
 	else
@@ -322,8 +322,8 @@ void GetPackets (void)
 	{
 	    if (debugfile)
 		fprintf (debugfile,
-			 "out of order packet (%i + %i)\n" ,
-			 realstart,netbuffer->numtics);
+			 "out of order packet (%li + %i)\n" ,	/* OO-2: %li, a long is pushed as 4 bytes */
+			 (long)realstart,netbuffer->numtics);
 	    continue;
 	}
 	
@@ -333,8 +333,8 @@ void GetPackets (void)
 	    // stop processing until the other system resends the missed tics
 	    if (debugfile)
 		fprintf (debugfile,
-			 "missed tics from %i (%i - %i)\n",
-			 netnode, realstart, nettics[netnode]);
+			 "missed tics from %i (%li - %li)\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+			 netnode, (long)realstart, (long)nettics[netnode]);
 	    remoteresend[netnode] = true;
 	    continue;
 	}
@@ -682,8 +682,8 @@ void TryRunTics (void)
 
     if (debugfile)
 	fprintf (debugfile,
-		 "=======real: %i  avail: %i  game: %i\n",
-		 realtics, availabletics,counts);
+		 "=======real: %li  avail: %li  game: %li\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)realtics, (long)availabletics, (long)counts);
 
     if (!demoplayback)
     {	

@@ -664,10 +664,10 @@ ST_Responder (event_t* ev)
       else if (cht_CheckCheat(&cheat_mypos, ev->data1))
       {
 	static char	buf[ST_MSGWIDTH];
-	sprintf(buf, "ang=0x%x;x,y=(0x%x,0x%x)",
-		players[consoleplayer].mo->angle,
-		players[consoleplayer].mo->x,
-		players[consoleplayer].mo->y);
+	sprintf(buf, "ang=0x%lx;x,y=(0x%lx,0x%lx)",	/* OO-2: %lx, a long is pushed as 4 bytes */
+		(unsigned long)players[consoleplayer].mo->angle,
+		(unsigned long)players[consoleplayer].mo->x,
+		(unsigned long)players[consoleplayer].mo->y);
 	plyr->message = buf;
       }
     }

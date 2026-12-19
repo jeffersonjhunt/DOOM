@@ -457,7 +457,7 @@ WritePCXfile
     pcx_t*	pcx;
     byte*	pack;
 	
-    pcx = Z_Malloc (width*height*2+1000, PU_STATIC, NULL);
+    pcx = Z_Malloc ((int32_t)width*height*2+1000, PU_STATIC, NULL);	/* OO-2: in 32 bits; an int is 16 */
 
     pcx->manufacturer = 0x0a;		// PCX id
     pcx->version = 5;			// 256 color

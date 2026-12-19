@@ -816,7 +816,7 @@ P_SpawnPuff
 {
     mobj_t*	th;
 	
-    z += ((P_Random()-P_Random())<<10);
+    z += ((fixed_t)(P_Random()-P_Random())<<10);	/* OO-2: in 32 bits; an int is 16 */
 
     th = P_SpawnMobj (x,y,z, MT_PUFF);
     th->momz = FRACUNIT;
@@ -844,7 +844,7 @@ P_SpawnBlood
 {
     mobj_t*	th;
 	
-    z += ((P_Random()-P_Random())<<10);
+    z += ((fixed_t)(P_Random()-P_Random())<<10);	/* OO-2: in 32 bits; an int is 16 */
     th = P_SpawnMobj (x,y,z, MT_BLOOD);
     th->momz = FRACUNIT*2;
     th->tics -= P_Random()&3;

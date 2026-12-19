@@ -199,6 +199,8 @@ Z_Malloc
     memblock_t* newblock;
     memblock_t*	base;
 
+    if (size < 0)	/* OO-2: a size that wrapped in a 16-bit int */
+	I_Error ("Z_Malloc: negative size %li", (long)size);
     asked = size;	/* OO-2: ZONEPAD zeroed bytes after it */
     size += ZONEPAD;
     size = (size + 3) & ~3;
@@ -226,7 +228,7 @@ Z_Malloc
 	if (rover == start)
 	{
 	    // scanned all the way around the list
-	    I_Error ("Z_Malloc: failed on allocation of %i bytes", size);
+	    I_Error ("Z_Malloc: failed on allocation of %li bytes", (long)size);	/* OO-2: %li, a long is pushed as 4 bytes */
 	}
 	
 	if (rover->user)
@@ -340,8 +342,8 @@ Z_DumpHeap
 {
     memblock_t*	block;
 	
-    printf ("zone size: %i  location: %p\n",
-	    mainzone->size,mainzone);
+    printf ("zone size: %li  location: %p\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+	    (long)mainzone->size,mainzone);
     
     printf ("tag range: %i to %i\n",
 	    lowtag, hightag);
@@ -349,8 +351,8 @@ Z_DumpHeap
     for (block = mainzone->blocklist.next ; ; block = block->next)
     {
 	if (block->tag >= lowtag && block->tag <= hightag)
-	    printf ("block:%p    size:%7i    user:%p    tag:%3i\n",
-		    block, block->size, block->user, block->tag);
+	    printf ("block:%p    size:%7li    user:%p    tag:%3i\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+		    block, (long)block->size, block->user, block->tag);
 		
 	if (block->next == &mainzone->blocklist)
 	{
@@ -377,12 +379,12 @@ void Z_FileDumpHeap (FILE* f)
 {
     memblock_t*	block;
 	
-    fprintf (f,"zone size: %i  location: %p\n",mainzone->size,mainzone);
+    fprintf (f,"zone size: %li  location: %p\n",(long)mainzone->size,mainzone);	/* OO-2: %li, a long is pushed as 4 bytes */
 	
     for (block = mainzone->blocklist.next ; ; block = block->next)
     {
-	fprintf (f,"block:%p    size:%7i    user:%p    tag:%3i\n",
-		 block, block->size, block->user, block->tag);
+	fprintf (f,"block:%p    size:%7li    user:%p    tag:%3i\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 block, (long)block->size, block->user, block->tag);
 		
 	if (block->next == &mainzone->blocklist)
 	{
@@ -458,10 +460,10 @@ Z_ChangeTag2
 //
 // Z_FreeMemory
 //
-int Z_FreeMemory (void)
+int32_t Z_FreeMemory (void)	/* OO-2: a sum of block sizes */
 {
     memblock_t*		block;
-    int			free;
+    int32_t		free;
 	
     free = 0;
     

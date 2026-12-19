@@ -1858,7 +1858,7 @@ void A_BrainScream (mobj_t*	mo)
 	y = mo->y - 320*FRACUNIT;
 	z = 128 + P_Random()*2*FRACUNIT;
 	th = P_SpawnMobj (x,y,z, MT_ROCKET);
-	th->momz = P_Random()*512;
+	th->momz = (fixed_t)P_Random()*512;	/* OO-2: in 32 bits; an int is 16 */
 
 	P_SetMobjState (th, S_BRAINEXPLODE1);
 
@@ -1879,11 +1879,11 @@ void A_BrainExplode (mobj_t* mo)
     int32_t		z;	/* OO-2: 32 bits where an int is 16 */
     mobj_t*	th;
 	
-    x = mo->x + (P_Random () - P_Random ())*2048;
+    x = mo->x + (fixed_t)(P_Random () - P_Random ())*2048;	/* OO-2: in 32 bits; an int is 16 */
     y = mo->y;
     z = 128 + P_Random()*2*FRACUNIT;
     th = P_SpawnMobj (x,y,z, MT_ROCKET);
-    th->momz = P_Random()*512;
+    th->momz = (fixed_t)P_Random()*512;	/* OO-2: in 32 bits; an int is 16 */
 
     P_SetMobjState (th, S_BRAINEXPLODE1);
 

@@ -1304,8 +1304,8 @@ boolean PIT_ChangeSector (mobj_t*	thing)
 			  thing->y,
 			  thing->z + thing->height/2, MT_BLOOD);
 	
-	mo->momx = (P_Random() - P_Random ())<<12;
-	mo->momy = (P_Random() - P_Random ())<<12;
+	mo->momx = (fixed_t)(P_Random() - P_Random ())<<12;	/* OO-2: in 32 bits; an int is 16 */
+	mo->momy = (fixed_t)(P_Random() - P_Random ())<<12;	/* OO-2: in 32 bits; an int is 16 */
     }
 
     // keep checking (crush other things)	
