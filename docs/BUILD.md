@@ -40,18 +40,30 @@ skips (CLAUDE.md).
 
 ```
 make            # build/DOOM.816
-make card       # build/doom.img: the SDK's OODOS card, with WAD.OOF mounted as WAD: at boot
-make run        # boot that card in the emulator; type WAD:/DOOM
+make card       # build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot, holding DOOM.APP
+make run        # boot that card in the emulator; type DOOM at the GAMES:/> prompt
 make test       # the card's tests, headless
 make clean
 ```
 
-- `make card` builds `build/WAD.OOF`, a 16 MB read-only OOFS volume holding the WAD (spike S3), the port PWAD
-  `OODOOM.WAD` and `DOOM.816`, and checks the WAD's size and MD5 first (`tools/wadcheck.py`). Without
-  `private/DOOM.WAD` it stops and says to run `make wad`.
+- `make card` builds `build/GAMES.OOF`, a 16 MB read-only OOFS volume (spike S3), and checks the WAD's size and MD5
+  first (`tools/wadcheck.py`). On it is **`DOOM.APP`**, an OODOS bundle (a folder flagged as one) holding
+  everything DOOM needs: `COMMAND.816` (the program), `DOOM.WAD` and the port PWAD `OODOOM.WAD`. At boot the card
+  mounts it as `GAMES:` and makes it the current folder, where the shell finds `DOOM.APP` when you type `DOOM`.
+  DOOM finds its bundle the same way (`I_BundleDir`). Without `private/DOOM.WAD` it stops and says to run
+  `make wad`.
 - `make` compiles each file to assembly in `build/oo2/`, and `tools/oo2link.py` packs their code into code banks
   and links. `build/gen/` and `build/OODOOM.WAD` are made from id's source: never edit them.
-- `make test` runs `build/boot.test`, made from the host build's start-up (`tools/mkboottest.py`).
+- `make test` runs the card's tests, made from the reference build's goldens (`tools/mkcardtests.py`):
+  - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
+    exact frame;
+  - `e1m1.test`, `e2m7.test`: `-warp` loads the level to the reference's state (every thing, player and sector),
+    and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
+
+  Each ends with DOOM's stack report: its deepest use at exit.
+- **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
+  checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
+  one tic a frame, as `-timedemo` does.
 - C is built with `--warnings-as-errors`.
 - **Done for a unit** means `make clean test` passes.
 

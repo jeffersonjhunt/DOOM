@@ -368,4 +368,14 @@ view. That is an estimate; D6 measures it.
   to other banks when one is full, with no block over 65,529 bytes.
 - **Saves:** id builds a save in `screens[1]+0x4000`, safe while the four screens were one block. Each is a block of
   its own since D2's first pull request, so a save over 47,616 bytes runs off it. D10 (#15) owns saves.
+- **E1M1 and E2M7 load on the card to the reference's exact state,** and each draws the reference's exact first
+  frame; the title page draws the reference's exact frame too. On the host, all 27 maps do (D2's third pull
+  request). The title loop, the menus' help pages, the intermission and the finale draw their full-screen pictures
+  from raw 64,000-byte images, decoded once from id's patches: exact, and a plain copy to draw.
+- **DOOM is a bundle, `DOOM.APP`,** on a volume of its own (`GAMES:`), with its WADs inside. OODOS tells no program
+  its own path, so DOOM looks where the shell does, as EDIT.APP does: requirement F3.
+- **The stack:** 1,690 bytes below `main` at most so far (E1M1's load and first frame; the title 550, E2M7 682), and
+  `R_RenderBSPNode` only 11 bytes a level; the deepest BSP tree in E1-E3 is 22 levels. The stack is 3 KB, from 8.
+- **The data bank is full:** 3 KB of `d_main`'s path buffers went to 768 bytes (OODOS paths are at most 255
+  characters) to make room for this pull request's code. `f_finale`'s text (8 KB) is the next to move out.
 

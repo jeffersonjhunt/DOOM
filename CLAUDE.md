@@ -47,8 +47,11 @@ Programmer's Guide.
 - **Every assembly routine keeps a C reference,** and a test that compares the two.
 - **Generated data is made by `tools/`** from the WAD, into `build/`. It is never edited by hand and never committed.
 - **Python** tools run as `python3 -I`, with the standard library unless `tools/requirements.txt` says otherwise.
-- **At the end of each unit,** copy the verified card to the workspace's `images/` folder as
-  `doom-<unit>-<name>.img`. It carries the WAD: it is private, so never upload or share it.
+- **For each pull request and milestone,** copy the verified card to the workspace's `images/` folder as
+  `doom-<unit>-<pr or name>.img`, so the owner can follow the port on their emulator (the owner, 2026-12-19). It
+  carries the WAD: it is private, so never upload or share it.
+- **DOOM is an OODOS bundle,** `DOOM.APP`, with everything it needs inside it: `COMMAND.816` and its data (the
+  owner, 2026-12-19).
 
 ## What verify means here
 

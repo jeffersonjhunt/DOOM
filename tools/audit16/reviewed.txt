@@ -80,3 +80,6 @@ doom/r_main.c	memset (p, 0, size);	warning: implicit conversion loses integer pr
 doom/st_stuff.c	oldweaponsowned[i] = plyr->weaponowned[i];	warning: implicit conversion loses integer precision: 'int' to 'boolean' (aka 'unsigned char') [-Wimplicit-int-conversion]	# fits: weaponowned holds 0 or 1 (d_player.h)
 doom/z_zone.c	if ((uintptr_t)p - (uintptr_t)zones[k] < (uintptr_t)zones[k]->size)	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: uintptr_t is 32 bits under oocc; clang's MSP430 has 16-bit pointers
 doom/m_misc.c	return (unsigned)n;	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: n is capped at OO_PIECE (16 KB) and at the room to the bank's end
+doom/v_video.c	if (post + 1 > win + (unsigned)wlen)	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: wlen is at most OO_WINDOW, 16 KB
+doom/v_video.c	if (post + n + 4 > win + (unsigned)wlen || post[0] != rows || rows + n > SCREENHEIGHT)	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: wlen is at most OO_WINDOW, 16 KB
+doom/v_video.c	post = win + (unsigned)(o - wbase);	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: o is within the window read, so o - wbase is under OO_WINDOW, 16 KB

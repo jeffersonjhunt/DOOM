@@ -75,6 +75,9 @@ V_DrawPatch
   int		scrn,
   patch_t*	patch);
 
+void	V_DrawPage (int scrn, char* name, int tag);	/* OO-2: a full-screen picture (v_video.c) */
+byte*	V_CachePage (char* name, int tag);	/* OO-2: its raw 320x200 image */
+
 void
 V_DrawPatchDirect
 ( int		x,

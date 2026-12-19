@@ -444,14 +444,30 @@ W_ReadLump
 ( int		lump,
   void*		dest )
 {
+    if (lump >= numlumps)
+	I_Error ("W_ReadLump: %i >= numlumps",lump);
+    W_ReadLumpPart (lump, 0, lumpinfo[lump].size, dest);	/* OO-2: the whole lump, as one part */
+}
+
+/* OO-2: length bytes of a lump from offset, so a lump over a bank (a zone block) can be read a piece at a time */
+void
+W_ReadLumpPart
+( int		lump,
+  int32_t	offset,
+  int32_t	length,
+  void*		dest )
+{
     int32_t	c;	/* OO-2: a lump's bytes */
     lumpinfo_t*	l;
     int		handle;
 	
     if (lump >= numlumps)
-	I_Error ("W_ReadLump: %i >= numlumps",lump);
+	I_Error ("W_ReadLumpPart: %i >= numlumps",lump);
 
     l = lumpinfo+lump;
+    if (offset < 0 || length < 0 || offset > l->size || length > l->size - offset)
+	I_Error ("W_ReadLumpPart: %li bytes at %li are past lump %i's %li",
+		 (long)length,(long)offset,lump,(long)l->size);
 	
     // ??? I_BeginRead ();
 	
@@ -464,12 +480,12 @@ W_ReadLump
     else
 	handle = l->handle;
 		
-    lseek (handle, l->position, SEEK_SET);
-    c = M_Read (handle, dest, l->size);	/* OO-2: m_misc.h */
+    lseek (handle, l->position + offset, SEEK_SET);
+    c = M_Read (handle, dest, length);	/* OO-2: m_misc.h */
 
-    if (c < l->size)
+    if (c < length)
 	I_Error ("W_ReadLump: only read %li of %li on lump %i",	/* OO-2: %li, a long is pushed as 4 bytes */
-		 (long)c,(long)l->size,lump);	
+		 (long)c,(long)length,lump);	
 
     if (l->handle == -1)
 	close (handle);

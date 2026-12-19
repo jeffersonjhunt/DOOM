@@ -1,0 +1,48 @@
+"""mkcardtests: the card's tests, made from the reference build's goldens and the host's start-up.
+
+    python3 -I tools/mkcardtests.py GOLDENS HOSTLOG OUTDIR
+
+GOLDENS is make goldens' folder (levels.sum, title.sum: tools/ref/goldens.sh); HOSTLOG a host run's output, for the
+port's own OO_LoadData line (the reference has no port PWAD). Writes OUTDIR/title.test, e1m1.test and e2m7.test,
+oo2-test scripts that type DOOM at the GAMES: prompt (the card makes it the current folder, where DOOM.APP is):
+- title: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's frame;
+- e1m1, e2m7: -warp loads the level to the reference's state (every thing, player and sector), and a tic later
+  draws the reference's first frame; E2M7 has the SIDEDEFS over a zone block.
+Each ends at the prompt again, after DOOM's stack report. Exit 1 if an input lacks what a test needs."""
+import sys
+
+PROMPT = "GAMES:/> "
+START = "811c9dc5"  # the frame hash before any frame is drawn: never a page
+
+
+def main(argv):
+    if len(argv) != 4:
+        print(__doc__, file=sys.stderr)
+        return 2
+    gold, host, out = argv[1:]
+    levels = {}
+    for l in open(gold + "/levels.sum"):
+        name, line = l.rstrip("\n").split(" ", 1)
+        levels.setdefault(name, []).append(line)
+    pages = [l.rstrip("\n") for l in open(gold + "/title.sum") if l.startswith("page ")]
+    data = [l.rstrip("\r\n") for l in open(host, encoding="latin-1") if l.startswith("OO_LoadData: ") and " sum " in l]
+    if len(data) != 1 or not pages or pages[-1].endswith(START) or any(len(levels.get(m, [])) != 2 for m in ("E1M1", "E2M7")):
+        print("mkcardtests: %s or %s lacks the OO_LoadData line, the title's page, E1M1 or E2M7" % (gold, host),
+              file=sys.stderr)
+        return 1
+
+    def test(name, args, waits):
+        with open("%s/%s.test" % (out, name), "w") as f:
+            f.write("# Made by tools/mkcardtests.py from the goldens and the host's start-up: never edit.\n")
+            f.write("fail Error:\nwait %s\nusb DOOM %s\\r\n" % (PROMPT, args))
+            for w in waits + ["stack: ", PROMPT]:
+                f.write("wait %s\n" % w)
+
+    test("title", "-oosum -ooquit 10", [data[0], pages[-1]])
+    test("e1m1", "-warp 1 1 -oosum -oosingle -ooquit 2", [data[0]] + levels["E1M1"])
+    test("e2m7", "-warp 2 7 -oosum -oosingle -ooquit 2", [data[0]] + levels["E2M7"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

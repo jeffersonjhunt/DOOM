@@ -122,9 +122,10 @@ boolean		advancedemo;
 
 
 
-char		wadfile[1024];		// primary wad file
-char		mapdir[1024];           // directory of development maps
-char		basedefault[1024];      // default file
+/* OO-2: OO_PATHMAX, doomdef.h */
+char		wadfile[OO_PATHMAX];		// primary wad file
+char		mapdir[OO_PATHMAX];           // directory of development maps
+char		basedefault[OO_PATHMAX];      // default file
 
 
 void D_CheckNetGame (void);
@@ -434,7 +435,7 @@ void D_PageTicker (void)
 //
 void D_PageDrawer (void)
 {
-    V_DrawPatch (0,0, 0, W_CacheLumpName(pagename, PU_CACHE));
+    V_DrawPage (0, pagename, PU_CACHE);	/* OO-2: v_video.c */
 }
 
 
@@ -578,7 +579,7 @@ void IdentifyVersion (void)
     char *doomwaddir;
     doomwaddir = getenv("DOOMWADDIR");
     if (!doomwaddir)
-	doomwaddir = OO_WADDIR;	/* OO-2: "." on the host; the card's WAD volume on the OO-2 (doomdef.h) */
+	doomwaddir = OO_WADDIR;	/* OO-2: "." on the host; DOOM.APP on the OO-2 (doomdef.h) */
 
     // Commercial.
     doom2wad = malloc(strlen(doomwaddir)+1+9+1);
@@ -612,7 +613,7 @@ void IdentifyVersion (void)
     home = getenv("HOME");
 #ifdef __OOCC__
     if (!home)
-	home = OO_WADDIR;	/* OO-2: OODOS has no environment; the defaults go beside the WAD */
+	home = OO_WADDIR;	/* OO-2: OODOS has no environment; the defaults go in the bundle, as EDIT.APP's do */
 #endif
     if (!home)
       I_Error("Please set $HOME to your home directory");

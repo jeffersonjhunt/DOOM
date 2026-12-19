@@ -638,6 +638,19 @@ F_DrawPatchCol
 }
 
 
+/* OO-2: column col of a page's raw image (V_CachePage) at x, as F_DrawPatchCol draws a patch's */
+static void F_DrawPageCol (int x, byte* page, int col)
+{
+    byte*	source;
+    byte*	dest;
+    int		count;
+
+    source = page + col;
+    dest = screens[0] + x;
+    for (count = SCREENHEIGHT; count > 0; count--, source += SCREENWIDTH, dest += SCREENWIDTH)
+	*dest = *source;
+}
+
 //
 // F_BunnyScroll
 //
@@ -647,12 +660,22 @@ void F_BunnyScroll (void)
     int		x;
     patch_t*	p1;
     patch_t*	p2;
+    byte*	r1;	/* OO-2: the pages' raw images, where they are over a zone block (v_video.c) */
+    byte*	r2;
     char	name[10];
     int		stage;
     static int	laststage;
 		
-    p1 = W_CacheLumpName ("PFUB2", PU_LEVEL);
-    p2 = W_CacheLumpName ("PFUB1", PU_LEVEL);
+    r1 = r2 = NULL;
+    p1 = p2 = NULL;
+    if (W_LumpLength (W_GetNumForName ("PFUB2")) > Z_MaxBlock ())	/* OO-2 */
+	r1 = V_CachePage ("PFUB2", PU_LEVEL);
+    else
+	p1 = W_CacheLumpName ("PFUB2", PU_LEVEL);
+    if (W_LumpLength (W_GetNumForName ("PFUB1")) > Z_MaxBlock ())
+	r2 = V_CachePage ("PFUB1", PU_LEVEL);
+    else
+	p2 = W_CacheLumpName ("PFUB1", PU_LEVEL);
 
     V_MarkRect (0, 0, SCREENWIDTH, SCREENHEIGHT);
 	
@@ -665,7 +688,14 @@ void F_BunnyScroll (void)
     for ( x=0 ; x<SCREENWIDTH ; x++)
     {
 	if (x+scrolled < 320)
-	    F_DrawPatchCol (x, p1, x+scrolled);
+	{
+	    if (r1)	/* OO-2: a raw page */
+		F_DrawPageCol (x, r1, x+scrolled);
+	    else
+		F_DrawPatchCol (x, p1, x+scrolled);
+	}
+	else if (r2)
+	    F_DrawPageCol (x, r2, x+scrolled - 320);
 	else
 	    F_DrawPatchCol (x, p2, x+scrolled - 320);		
     }
@@ -713,22 +743,18 @@ void F_Drawer (void)
 	{
 	  case 1:
 	    if ( gamemode == retail )
-	      V_DrawPatch (0,0,0,
-			 W_CacheLumpName("CREDIT",PU_CACHE));
+	      V_DrawPage (0,"CREDIT",PU_CACHE);	/* OO-2: v_video.c */
 	    else
-	      V_DrawPatch (0,0,0,
-			 W_CacheLumpName("HELP2",PU_CACHE));
+	      V_DrawPage (0,"HELP2",PU_CACHE);
 	    break;
 	  case 2:
-	    V_DrawPatch(0,0,0,
-			W_CacheLumpName("VICTORY2",PU_CACHE));
+	    V_DrawPage(0,"VICTORY2",PU_CACHE);	/* OO-2: v_video.c */
 	    break;
 	  case 3:
 	    F_BunnyScroll ();
 	    break;
 	  case 4:
-	    V_DrawPatch (0,0,0,
-			 W_CacheLumpName("ENDPIC",PU_CACHE));
+	    V_DrawPage (0,"ENDPIC",PU_CACHE);	/* OO-2: v_video.c */
 	    break;
 	}
     }

@@ -755,12 +755,12 @@ void M_DrawReadThis1(void)
     switch ( gamemode )
     {
       case commercial:
-	V_DrawPatchDirect (0,0,0,W_CacheLumpName("HELP",PU_CACHE));
+	V_DrawPage (0,"HELP",PU_CACHE);	/* OO-2: v_video.c */
 	break;
       case shareware:
       case registered:
       case retail:
-	V_DrawPatchDirect (0,0,0,W_CacheLumpName("HELP1",PU_CACHE));
+	V_DrawPage (0,"HELP1",PU_CACHE);	/* OO-2: v_video.c */
 	break;
       default:
 	break;
@@ -781,11 +781,11 @@ void M_DrawReadThis2(void)
       case retail:
       case commercial:
 	// This hack keeps us from having to change menus.
-	V_DrawPatchDirect (0,0,0,W_CacheLumpName("CREDIT",PU_CACHE));
+	V_DrawPage (0,"CREDIT",PU_CACHE);	/* OO-2: v_video.c */
 	break;
       case shareware:
       case registered:
-	V_DrawPatchDirect (0,0,0,W_CacheLumpName("HELP2",PU_CACHE));
+	V_DrawPage (0,"HELP2",PU_CACHE);	/* OO-2: v_video.c */
 	break;
       default:
 	break;
