@@ -33,6 +33,7 @@ static const char rcsid[] = "$Id: r_main.c,v 1.5 1997/02/03 22:45:12 b1 Exp $";
 
 
 #include "doomdef.h"
+#include "z_zone.h"	/* OO-2: R_AllocZeroed */
 #include "d_net.h"
 
 #include "m_bbox.h"
@@ -95,12 +96,12 @@ angle_t			clipangle;
 // maps the visible view angles to screen X coordinates,
 // flattening the arc to a flat projection plane.
 // There will be many angles mapped to the same X. 
-int			viewangletox[FINEANGLES/2];
+int*			viewangletox;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 // The xtoviewangleangle[] table maps a screen pixel
 // to the lowest viewangle that maps back to x ranges
 // from clipangle to -clipangle.
-angle_t			xtoviewangle[SCREENWIDTH+1];
+angle_t*		xtoviewangle;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 
 // UNUSED.
@@ -113,9 +114,9 @@ angle_t			xtoviewangle[SCREENWIDTH+1];
 fixed_t*		finecosine = &finesine[FINEANGLES/4];
 
 
-lighttable_t*		scalelight[LIGHTLEVELS][MAXLIGHTSCALE];
-lighttable_t*		scalelightfixed[MAXLIGHTSCALE];
-lighttable_t*		zlight[LIGHTLEVELS][MAXLIGHTZ];
+lighttable_t*		(*scalelight)[MAXLIGHTSCALE];	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+lighttable_t**		scalelightfixed;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+lighttable_t*		(*zlight)[MAXLIGHTZ];	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 // bumped light from gun blasts
 int			extralight;			
@@ -770,8 +771,27 @@ extern int	screenblocks;
 
 
 
+/* OO-2: an array that was static, as a zeroed block: the data bank holds 64 KB, and a static array starts at 0 */
+void* R_AllocZeroed (int32_t size)
+{
+    void*	p;
+
+    p = Z_Malloc (size, PU_STATIC, NULL);
+    memset (p, 0, size);
+    return p;
+}
+
 void R_Init (void)
 {
+    /* OO-2: the arrays that were static */
+    viewangletox = R_AllocZeroed ((int32_t)FINEANGLES/2*sizeof(*viewangletox));
+    xtoviewangle = R_AllocZeroed ((SCREENWIDTH+1)*sizeof(*xtoviewangle));
+    scalelight = R_AllocZeroed ((int32_t)LIGHTLEVELS*sizeof(*scalelight));
+    scalelightfixed = R_AllocZeroed (MAXLIGHTSCALE*sizeof(*scalelightfixed));
+    zlight = R_AllocZeroed ((int32_t)LIGHTLEVELS*sizeof(*zlight));
+    R_AllocBsp ();
+    R_AllocThings ();
+    R_AllocDraw ();
     R_InitData ();
     printf ("\nR_InitData");
     R_InitPointToAngle ();

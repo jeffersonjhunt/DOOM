@@ -78,8 +78,8 @@ lighttable_t**	spritelights;
 
 // constant arrays
 //  used for psprite clipping and initializing clipping
-short		negonearray[SCREENWIDTH];
-short		screenheightarray[SCREENWIDTH];
+short*		negonearray;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+short*		screenheightarray;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 
 //
@@ -286,7 +286,14 @@ void R_InitSpriteDefs (char** namelist)
 //
 // GAME FUNCTIONS
 //
-vissprite_t	vissprites[MAXVISSPRITES];
+vissprite_t*	vissprites;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+
+void R_AllocThings (void)	/* OO-2: the arrays that were static */
+{
+    negonearray = R_AllocZeroed (SCREENWIDTH*sizeof(*negonearray));
+    screenheightarray = R_AllocZeroed (SCREENWIDTH*sizeof(*screenheightarray));
+    vissprites = R_AllocZeroed ((int32_t)MAXVISSPRITES*sizeof(*vissprites));
+}
 vissprite_t*	vissprite_p;
 int		newvissprite;
 

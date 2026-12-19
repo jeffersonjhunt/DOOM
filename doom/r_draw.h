@@ -87,6 +87,8 @@ void 	R_DrawSpan (void);
 void 	R_DrawSpanLow (void);
 
 
+void R_AllocDraw (void);	/* OO-2 */
+
 void
 R_InitBuffer
 ( int		width,

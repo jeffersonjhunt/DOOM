@@ -50,7 +50,7 @@ line_t*		linedef;
 sector_t*	frontsector;
 sector_t*	backsector;
 
-drawseg_t	drawsegs[MAXDRAWSEGS];
+drawseg_t*	drawsegs;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 drawseg_t*	ds_p;
 
 
@@ -89,7 +89,13 @@ typedef	struct
 
 // newend is one past the last valid seg
 cliprange_t*	newend;
-cliprange_t	solidsegs[MAXSEGS];
+cliprange_t*	solidsegs;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+
+void R_AllocBsp (void)	/* OO-2: the arrays that were static */
+{
+    drawsegs = R_AllocZeroed ((int32_t)MAXDRAWSEGS*sizeof(*drawsegs));
+    solidsegs = R_AllocZeroed ((int32_t)MAXSEGS*sizeof(*solidsegs));
+}
 
 
 
