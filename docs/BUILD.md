@@ -40,14 +40,18 @@ skips (CLAUDE.md).
 
 ```
 make            # build/DOOM.816
-make card       # build/doom.img: DOOM on the SDK's OODOS card, with WAD.OOF mounted as WAD: at boot
-make run        # boot that card in the emulator; type DOOM
-make test       # the tests, headless (test/*.test)
+make card       # build/doom.img: the SDK's OODOS card, with WAD.OOF mounted as WAD: at boot
+make run        # boot that card in the emulator; type WAD:/DOOM
+make test       # the card's tests, headless
 make clean
 ```
 
-- `make card` builds `build/WAD.OOF`, a 16 MB read-only OOFS volume holding the WAD (spike S3), and checks the
-  WAD's size and MD5 first (`tools/wadcheck.py`). Without `private/DOOM.WAD` it stops and says to run `make wad`.
+- `make card` builds `build/WAD.OOF`, a 16 MB read-only OOFS volume holding the WAD (spike S3), the port PWAD
+  `OODOOM.WAD` and `DOOM.816`, and checks the WAD's size and MD5 first (`tools/wadcheck.py`). Without
+  `private/DOOM.WAD` it stops and says to run `make wad`.
+- `make` compiles each file to assembly in `build/oo2/`, and `tools/oo2link.py` packs their code into code banks
+  and links. `build/gen/` and `build/OODOOM.WAD` are made from id's source: never edit them.
+- `make test` runs `build/boot.test`, made from the host build's start-up (`tools/mkboottest.py`).
 - C is built with `--warnings-as-errors`.
 - **Done for a unit** means `make clean test` passes.
 

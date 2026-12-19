@@ -333,3 +333,26 @@ view. That is an estimate; D6 measures it.
   bytes after every block, in the port and the reference, every frame of the three demos matches.
 - **id relies on zeroed padding in `visplane_t`.** As a static array the 128 visplanes started zeroed; `R_MakeSpans`
   reads the bytes around `bottom[]`, which id never writes. Allocated as blocks, they must be zeroed.
+
+## 15. DOOM starts on the card (D2)
+
+- **It links.** 339 KB of code in 6 of oodos.cfg's 14 code banks, 38 KB of the library's, and 65,024 of the data
+  bank's 65,535 bytes (`f_finale`'s story text, 8 KB, is the first to move when room is needed). The SDK's library
+  declares `open`, `read`, `lseek` and `write` but doesn't build them; `src/oo2/posix.c` puts them over OODOS's file
+  calls. `SYSTEM:` can't hold the 492 KB program, so it runs from the WAD volume.
+- **The card found what the host couldn't:**
+  - `W_CheckNumForName` compared names as two `int`s through a union: at 2 bytes it compared bytes 0-1 and 2-3
+    against each lump's 0-1 and 4-5, so no lump was ever found. `R_InitSpriteDefs` compared 2 of a sprite's 4
+    letters, and `R_InitTextures` walked `TEXTURE1`'s 4-byte offsets 2 bytes at a time. `audit16` can't see a
+    value read through a cast pointer.
+  - `read` gives back an `int`: `FINESINE`'s 40,960 bytes came back as -24,576. `M_Read` and `M_Write` move a 32-bit
+    length in 16 KB pieces.
+  - **oocc's enums are a byte** where their values fit one, as cc65's are, so id's `boolean` was a byte:
+    `animdefs`' end marker, -1, read 255 and `P_InitPicAnims` ran into the next table. oocc's `bool` is a typedef
+    too, so it can't turn a non-zero value into 1 as C99's `_Bool` does. The port's `boolean` is a byte holding 0
+    or 1 on both builds, with `(x) != 0` at each store that may hold another value; `audit16` models oocc's enums
+    (`-fshort-enums`) and reports any such store, and `oocheck` fails on oocc's "comparison is always true/false".
+    It found `segtextured`, texture numbers OR'd into a boolean.
+  - With a 1-byte boolean on the host, AddressSanitizer found two more of id's: the mouse and joystick buttons were
+    cleared by a pointer's size, past their arrays, and the status bar read `weaponowned` through an `int*`.
+
