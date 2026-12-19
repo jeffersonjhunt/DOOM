@@ -229,6 +229,10 @@ typedef struct
     int		defaultvalue;
     int		scantranslate;		// PC scan code hack
     int		untranslated;		// lousy hack
+    /* OO-2: a string default's own location and value. id kept them in location and defaultvalue as ints, but a
+       pointer fits an int on neither a 64-bit host nor the OO-2 (16-bit int, 24-bit pointer). */
+    char**	slocation;
+    char*	sdefault;
 } default_t;
 
 default_t	defaults[] =
@@ -254,15 +258,15 @@ default_t	defaults[] =
 
 // UNIX hack, to be removed. 
 #ifdef SNDSERV
-    {"sndserver", (int *) &sndserver_filename, (int) "sndserver"},
+    {"sndserver", 0, 0, 0, 0, &sndserver_filename, "sndserver"},	/* OO-2: a string default */
     {"mb_used", &mb_used, 2},
 #endif
     
 #endif
 
 #ifdef LINUX
-    {"mousedev", (int*)&mousedev, (int)"/dev/ttyS0"},
-    {"mousetype", (int*)&mousetype, (int)"microsoft"},
+    {"mousedev", 0, 0, 0, 0, &mousedev, "/dev/ttyS0"},	/* OO-2: string defaults */
+    {"mousetype", 0, 0, 0, 0, &mousetype, "microsoft"},
 #endif
 
     {"use_mouse",&usemouse, 1},
@@ -285,16 +289,16 @@ default_t	defaults[] =
 
     {"usegamma",&usegamma, 0},
 
-    {"chatmacro0", (int *) &chat_macros[0], (int) HUSTR_CHATMACRO0 },
-    {"chatmacro1", (int *) &chat_macros[1], (int) HUSTR_CHATMACRO1 },
-    {"chatmacro2", (int *) &chat_macros[2], (int) HUSTR_CHATMACRO2 },
-    {"chatmacro3", (int *) &chat_macros[3], (int) HUSTR_CHATMACRO3 },
-    {"chatmacro4", (int *) &chat_macros[4], (int) HUSTR_CHATMACRO4 },
-    {"chatmacro5", (int *) &chat_macros[5], (int) HUSTR_CHATMACRO5 },
-    {"chatmacro6", (int *) &chat_macros[6], (int) HUSTR_CHATMACRO6 },
-    {"chatmacro7", (int *) &chat_macros[7], (int) HUSTR_CHATMACRO7 },
-    {"chatmacro8", (int *) &chat_macros[8], (int) HUSTR_CHATMACRO8 },
-    {"chatmacro9", (int *) &chat_macros[9], (int) HUSTR_CHATMACRO9 }
+    {"chatmacro0", 0, 0, 0, 0, &chat_macros[0], HUSTR_CHATMACRO0 },
+    {"chatmacro1", 0, 0, 0, 0, &chat_macros[1], HUSTR_CHATMACRO1 },
+    {"chatmacro2", 0, 0, 0, 0, &chat_macros[2], HUSTR_CHATMACRO2 },
+    {"chatmacro3", 0, 0, 0, 0, &chat_macros[3], HUSTR_CHATMACRO3 },
+    {"chatmacro4", 0, 0, 0, 0, &chat_macros[4], HUSTR_CHATMACRO4 },
+    {"chatmacro5", 0, 0, 0, 0, &chat_macros[5], HUSTR_CHATMACRO5 },
+    {"chatmacro6", 0, 0, 0, 0, &chat_macros[6], HUSTR_CHATMACRO6 },
+    {"chatmacro7", 0, 0, 0, 0, &chat_macros[7], HUSTR_CHATMACRO7 },
+    {"chatmacro8", 0, 0, 0, 0, &chat_macros[8], HUSTR_CHATMACRO8 },
+    {"chatmacro9", 0, 0, 0, 0, &chat_macros[9], HUSTR_CHATMACRO9 }
 
 };
 
@@ -317,14 +321,13 @@ void M_SaveDefaults (void)
 		
     for (i=0 ; i<numdefaults ; i++)
     {
-	if (defaults[i].defaultvalue > -0xfff
-	    && defaults[i].defaultvalue < 0xfff)
+	if (!defaults[i].slocation)	/* OO-2: not by the value's size */
 	{
 	    v = *defaults[i].location;
 	    fprintf (f,"%s\t\t%i\n",defaults[i].name,v);
 	} else {
 	    fprintf (f,"%s\t\t\"%s\"\n",defaults[i].name,
-		     * (char **) (defaults[i].location));
+		     *defaults[i].slocation);	/* OO-2 */
 	}
     }
 	
@@ -351,7 +354,10 @@ void M_LoadDefaults (void)
     // set everything to base values
     numdefaults = sizeof(defaults)/sizeof(defaults[0]);
     for (i=0 ; i<numdefaults ; i++)
-	*defaults[i].location = defaults[i].defaultvalue;
+	if (defaults[i].slocation)	/* OO-2: a string default */
+	    *defaults[i].slocation = defaults[i].sdefault;
+	else
+	    *defaults[i].location = defaults[i].defaultvalue;
     
     // check for a custom default file
     i = M_CheckParm ("-config");
@@ -388,11 +394,10 @@ void M_LoadDefaults (void)
 		for (i=0 ; i<numdefaults ; i++)
 		    if (!strcmp(def, defaults[i].name))
 		    {
-			if (!isstring)
+			if (!isstring && !defaults[i].slocation)	/* OO-2: each kind only into its own */
 			    *defaults[i].location = parm;
-			else
-			    *defaults[i].location =
-				(int) newstring;
+			else if (isstring && defaults[i].slocation)
+			    *defaults[i].slocation = newstring;
 			break;
 		    }
 	    }

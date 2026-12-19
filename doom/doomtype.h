@@ -37,6 +37,8 @@ typedef unsigned char byte;
 #endif
 
 
+#include <stdint.h>	/* OO-2: intptr_t and uintptr_t, for the places id kept a pointer in an int */
+
 // Predefined with some OS.
 #ifdef LINUX
 #include <values.h>
