@@ -13,14 +13,14 @@
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz
   export OO2SDK=~/oo2-sdk/oo2-sdk-$V-$P
   ```
-- The Makefile (from D0) takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
+- The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
 
 ## The WAD
 
 The port needs the registered DOOM v1.9 IWAD: `DOOM.WAD`, 11,159,840 bytes, MD5
 `1cd63c5ddff1bf8ce844237f580e9cf3`. It is never in git. Put your own copy at `private/DOOM.WAD`, or let
-`make wad` (from D0) fetch it from where `DOOM_WAD_URI` says, and check its MD5:
+`make wad` fetch it from where `DOOM_WAD_URI` says, and check its MD5:
 
 ```
 set -a; . <your private settings file>; set +a      # DOOM_WAD_URI=s3://.../DOOM.WAD, never committed
@@ -35,6 +35,21 @@ testing, and is never published.
 
 **Tests and the WAD:** a test that needs the WAD and doesn't find it **fails** with a message saying so. It never
 skips (CLAUDE.md).
+
+## Building and testing
+
+```
+make            # build/DOOM.816
+make card       # build/doom.img: DOOM on the SDK's OODOS card, with WAD.OOF mounted as WAD: at boot
+make run        # boot that card in the emulator; type DOOM
+make test       # the tests, headless (test/*.test)
+make clean
+```
+
+- `make card` builds `build/WAD.OOF`, a 16 MB read-only OOFS volume holding the WAD (spike S3), and checks the
+  WAD's size and MD5 first (`tools/wadcheck.py`). Without `private/DOOM.WAD` it stops and says to run `make wad`.
+- C is built with `--warnings-as-errors`.
+- **Done for a unit** means `make clean test` passes.
 
 ## The spikes
 
