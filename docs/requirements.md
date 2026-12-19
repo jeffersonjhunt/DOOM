@@ -76,6 +76,12 @@ writing. The rendering estimate falls from about 5.6 M to about 2.4 M a frame: r
 view and full detail**, or more with the other tiers. With M1 as well, the set-up and the planes shrink, and the
 estimate is about 1 M: 10 frames a second. The game logic is the floor below that.
 
+**Exact to linuxdoom (the owner, 2026-12-18).** V7, V8 and the Tier 3 commands step their textures exactly as
+linuxdoom's C does: 16.16 positions and steps, 32-bit adds, the same masks (`& 127` for columns, `& 63` in each
+direction for flats). Then the card's frames match the software renderer's pixel for pixel, and one set of pixel
+tests covers both, as the OO-AP's FXMUL and FXDIV already match `m_fixed.c` bit for bit. A narrower format (7.9,
+6.10) saves the CPU cycles, not the card, so the card has no reason to use one.
+
 ### Tier 3: the card renders the scene from DOOM's own structures
 
 | # | Feature | What DOOM gets | Card cost |
