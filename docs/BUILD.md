@@ -51,6 +51,20 @@ make clean
 - C is built with `--warnings-as-errors`.
 - **Done for a unit** means `make clean test` passes.
 
+## The host build and the demos
+
+```
+make host       # build/host/doom: doom/ built here, headless (host/), with -fsigned-char
+make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3
+make hosttest   # the host build's demos against the goldens, tic for tic
+```
+
+- **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
+  built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with
+  gcc (`tools/ref/Dockerfile`) and runs it under emulation on an ARM machine. It takes a few minutes the first time.
+- The goldens come from the WAD's demos, so they stay in `build/` and are never committed.
+- A run that prints no tics, or stops short, fails. So does a missing WAD.
+
 ## The spikes
 
 `spikes/bench/` is S0. To run it again:

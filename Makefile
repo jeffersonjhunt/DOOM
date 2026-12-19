@@ -6,6 +6,9 @@
 #   make card       build/doom.img: the SDK's OODOS card with DOOM on it, and WAD.OOF mounted as WAD: at boot
 #   make run        boot that card in the emulator: type DOOM at the prompt (Ctrl-] then q to quit)
 #   make test       the tests, headless
+#   make host       build/host/doom: id's code with the port's changes, on this machine, headless
+#   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
+#   make hosttest   the host build's demos against the goldens, tic for tic
 #   make clean
 #
 # The card carries the WAD: it is for testing only, never published or released (CLAUDE.md).
@@ -21,6 +24,15 @@ CFLAGS := -t oodos -O --warnings-as-errors
 B      := build
 WAD    := private/DOOM.WAD
 TESTS  := test/doom.test
+
+# The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
+# compared tic for tic with the reference build's (make goldens). char is signed, as on the DOS and x86 builds the
+# demos come from (findings §13).
+REF        := 0631912
+HOSTCC     ?= cc
+HOSTCFLAGS := -std=gnu89 -O1 -g -w -fsigned-char -DNORMALUNIX -DLINUX
+DOOMSRC    := $(filter-out doom/i_video.c doom/i_sound.c,$(wildcard doom/*.c))
+HOSTSRC    := host/i_video_host.c host/i_sound_host.c
 
 all: $(B)/$(NAME).816
 
@@ -67,10 +79,32 @@ test: $(B)/doom.img
 			|| exit 1; \
 	done
 
+host: $(B)/host/doom
+
+$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) Makefile | $(B)
+	mkdir -p $(B)/host
+	$(HOSTCC) $(HOSTCFLAGS) -Idoom -o $@ $(DOOMSRC) $(HOSTSRC) -lm
+
+# The goldens: the reference build's checksums, made in Docker (tools/ref/goldens.sh). From the WAD: build/ only.
+goldens: $(B)/goldens/demo1.sum
+
+$(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) $(WAD) | $(B)
+	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
+
+# The three demos on the host build, each compared with the goldens on every tic.
+hosttest: $(B)/host/doom $(B)/goldens/demo1.sum
+	@mkdir -p $(B)/host/wad
+	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
+	@for d in 1 2 3; do \
+		HOME=$(abspath $(B)/host) DOOMSUM=1 DOOMWADDIR=$(abspath $(B)/host/wad) \
+			$(B)/host/doom -timedemo demo$$d -nodraw > $(B)/host/demo$$d.log 2>&1; \
+		echo "== demo$$d"; python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/host/demo$$d.log || exit 1; \
+	done
+
 $(B):
 	mkdir -p $(B)
 
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test clean
+.PHONY: all wad card run test host goldens hosttest clean

@@ -269,3 +269,24 @@ view. That is an estimate; D6 measures it.
 - the card's draw commands are exact to linuxdoom's 16.16, so software and hardware frames match
   (requirements.md, Tier 2).
 
+## 13. id's code on a host, and the demos (D1)
+
+- **As released, linuxdoom-1.10 neither builds nor plays the WAD's demos:**
+  - modern gcc refuses its implicit `int`s (`-std=gnu89` takes them);
+  - the demos are v1.9's (version 109), and 1.10 refuses anything but 110;
+  - two memory bugs crash it before the first tic. `IdentifyVersion` allocates `doomu.wad`'s path a byte short,
+    and `sprnames` has no `NULL` at its end, which `R_InitSpriteDefs` looks for. AddressSanitizer found both.
+- **On a 64-bit host there's more:** pointers kept in `int`s, and arrays of pointers sized `n*4`. The OO-2's
+  pointers are 4 bytes, so `n*4` is right there, but `int` is 16 bits, so a pointer kept in one breaks there too.
+  The fixes (`sizeof`, `intptr_t`, separate string defaults) are right on both.
+- **`char` must be signed.** `ticcmd_t`'s `forwardmove` and `sidemove` are plain `char`. On ARM `char` is unsigned,
+  so a recorded `-40` became `216`, and the demo went wrong from its first tic. cc65, so oocc, also defaults to
+  unsigned. The port builds with `-fsigned-char` on the host and `--signed-chars` in oocc.
+- **The reference and the host build agree on every tic** of the three demos: 1,710, 2,347 and 3,863 tics. The
+  reference is id's code with only the minimal patch, as a 32-bit x86 program; the host build is the port's code, on
+  64-bit ARM. The checksum covers the random index and every object's position, angle, health and state.
+- **The demos look in sync with v1.9:** each ends 2.2, 2.2 and 6.6 s after the player dies, where a recording would
+  stop. A demo that desynced would rarely end so.
+- **Left for later:** saves (`p_saveg.c`) still keep pointers in `int`s, so the host build can't save yet. That's
+  D10's.
+
