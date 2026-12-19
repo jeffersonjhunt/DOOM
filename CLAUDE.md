@@ -17,6 +17,9 @@ Programmer's Guide.
 - **The WAD is never committed or published, and neither is anything made from it.** It comes from the private
   assets bucket. Its location is in a private settings file outside the repo, named by `DOOM_WAD_URI`
   ([docs/BUILD.md](docs/BUILD.md#the-wad)).
+  - **Testing with it is fine.** The owner, 2026-12-18: "you can use WAD for testing, we just dont want to make it
+    avaialbe on the website or in a "release" version." So tests and local cards use it freely, but neither it nor a
+    card that carries it goes on a website or into a release.
 - **The SDK:** `OO2SDK`, at the version pinned in the README ([docs/BUILD.md](docs/BUILD.md)).
 - **The OOCS repos** (`oocs`, `oodos`, `oo-2`, `oocc`, `ooap`, `ooe-6502`) are for reading only, at `origin/main`.
   Never commit to them from here. When the port needs something from them, it goes on this repo's issue for the
