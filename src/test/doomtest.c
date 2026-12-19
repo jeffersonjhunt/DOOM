@@ -8,9 +8,10 @@
  *     doomtest: PASS N checks          or          doomtest: FAIL M of N
  * and, as a record, not a test, each routine's time against its reference's.
  *
- * FixedMul's reference is m_fixed.c's C, FixedMulC; FixedDiv's is FixedDivC. FixedDiv of INT_MIN is left out: there
- * the C calls I_Error, as linuxdoom does, and the assembly gives the quotient's low 32 bits; DOOM never divides INT_MIN
- * in play (spikes/s1/README.md). */
+ * FixedMul's reference is m_fixed.c's C, FixedMulC; FixedDiv's is FixedDivC. FixedDiv is also checked at its clamp's
+ * boundary, |a| >> 14 against |b| and one either side, with and without bit 30 of |b|'s range. The pairs where the C
+ * calls I_Error are left out (divides): INT_MIN by any b from -65536 to 65535, where the assembly gives the quotient's
+ * low 32 bits; DOOM never divides INT_MIN in play (spikes/s1/README.md). */
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -73,26 +74,50 @@ static void check (const char* what, int32_t a, int32_t b, int32_t got, int32_t 
         printf ("doomtest: %s(%ld, %ld) is %ld, not %ld\n", what, (long)a, (long)b, (long)got, (long)want);
 }
 
+/* FixedDivC calls I_Error here, as linuxdoom does: a quotient of INT_MIN that doesn't fit 32 bits */
+static int divides (int32_t a, int32_t b)
+{
+    return a != INTMIN || b < -65536L || b >= 65536L;
+}
+
 static void both (int32_t a, int32_t b)
 {
     check ("FixedMul", a, b, FixedMul (a, b), FixedMulC (a, b));
-    if (a != INTMIN)
+    if (divides (a, b))
         check ("FixedDiv", a, b, FixedDiv (a, b), FixedDivC (a, b));
 }
 
-/* The same 64 pairs for every routine timed (no INT_MIN dividend: FixedDivC's I_Error) */
+/* FixedDiv's clamp, (|a| >> 14) >= |b|: b at the boundary and one either side, both signs */
+static void boundary (int32_t a)
+{
+    int32_t	m = (a < 0 ? -a : a) >> 14;
+    int		d;
+
+    if (a == INTMIN)
+        return;
+    for (d = -1; d <= 1; ++d)
+    {
+        both (a, m + d);
+        both (a, -(m + d));
+    }
+}
+
+/* The same 64 pairs for every routine timed (no INT_MIN dividend: FixedDivC's I_Error). With noclamp, every pair
+ * divides in full: |b| > |a| >> 14, so FixedDiv runs its 32-step loop, not the clamp's early return. */
 static int32_t	as[64], bs[64];
 
-static void pairs (void)
+static void pairs (int noclamp)
 {
     unsigned	i;
 
     for (i = 0; i < 64u; ++i)
     {
-        as[i] = pick ();
-        if (as[i] == INTMIN)
-            as[i] = 1;
-        bs[i] = pick ();
+        do
+        {
+            as[i] = pick ();
+            bs[i] = pick ();
+        } while (as[i] == INTMIN
+                 || (noclamp && (bs[i] == INTMIN || ((as[i] < 0 ? -as[i] : as[i]) >> 14) >= (bs[i] < 0 ? -bs[i] : bs[i]))));
     }
 }
 
@@ -125,9 +150,20 @@ int main (void)
             both (edge[i], edge[j]);
     for (i = 0; i < NRANDOM; ++i)
         both (pick (), pick ());
-    pairs ();
+    for (i = 0; i < NEDGE; ++i)
+        boundary (edge[i]);
+    for (i = 0; i < NRANDOM / 10u; ++i)
+    {
+        int32_t	a = pick ();
+
+        boundary (a);
+        boundary (a | 0x40000000L);	/* |b| from 65536: the compare of |b|'s low word */
+    }
+    pairs (0);
     printf ("doomtest: FixedMul, %lu ms; its C, %lu ms (%u calls each)\n", timeit (FixedMul), timeit (FixedMulC), NTIME);
     printf ("doomtest: FixedDiv, %lu ms; its C, %lu ms\n", timeit (FixedDiv), timeit (FixedDivC));
+    pairs (1);
+    printf ("doomtest: FixedDiv, none clamped, %lu ms; its C, %lu ms\n", timeit (FixedDiv), timeit (FixedDivC));
     if (failed)
     {
         printf ("doomtest: FAIL %lu of %lu\n", failed, checks);

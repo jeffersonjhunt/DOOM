@@ -110,10 +110,11 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 
 # DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
 # 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN.
-$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s $(wildcard doom/*.h) \
+$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s \
+		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
 		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
 	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 \
-		-I $(OO2SDK)/include --asm-include-dir $(OO2SDK)/include/ooclib -o $@ \
+		-I $(OO2SDK)/include -o $@ \
 		src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s $(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img

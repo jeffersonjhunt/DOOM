@@ -21,7 +21,7 @@ const char* OO_FixedLoad (const char* path, char* why)
     fx_tbank = (uint16_t)((unsigned long)addr >> 16);
     if ((e = fs_open (path, FSO_READ, &h)) != 0)
     {
-        sprintf (why, "can't open %.40s: error %u", path, e);
+        sprintf (why, "can't open %.56s: error %u", path, e);
         return why;
     }
     for (b = 0; b < 16u; ++b)	/* half a bank a read */
@@ -30,7 +30,7 @@ const char* OO_FixedLoad (const char* path, char* why)
         if ((e = fs_read (h, to, 32768u, &done)) != 0 || done != 32768u)
         {
             fs_close (h);
-            sprintf (why, "%.40s is short: read %u, error %u", path, b, e);
+            sprintf (why, "%.56s is short: %lu bytes, error %u", path, b * 32768UL + done, e);
             return why;
         }
     }
@@ -38,7 +38,7 @@ const char* OO_FixedLoad (const char* path, char* why)
     fs_close (h);
     if (e != 0 || done != 0)
     {
-        sprintf (why, "%.40s is longer than 524288 bytes", path);
+        sprintf (why, "%.56s is longer than 524288 bytes", path);
         return why;
     }
     for (i = 0; i < 512u; ++i)	/* every 256th entry, and the last */
@@ -51,7 +51,7 @@ const char* OO_FixedLoad (const char* path, char* why)
 
         if (got != want)
         {
-            sprintf (why, "%.40s is stale: q(%lu) is %lu", path, s, (unsigned long)got);
+            sprintf (why, "%.50s is stale: q(%lu) is %lu", path, s, (unsigned long)got);
             return why;
         }
     }

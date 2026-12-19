@@ -391,20 +391,24 @@ view. That is an estimate; D6 measures it.
 ## 16. Fixed point in assembly, and where game logic's time goes (D3)
 
 **S1's `FixedMul` and `FixedDiv` are in the OO-2 build** (`src/oo2/fixed.s`), checked by DOOMTEST on the card
-against the C they replace (`m_fixed.c`, the host's code): every pair of 24 edge values, then 10,000 pseudo-random
-pairs each, all equal. With them in, E1M1 and E2M7 still load and draw to the reference's exact state and frame. A
-planted rounding fault (`FixedMul(1, -1)` gave 0) and a stale table both fail DOOMTEST.
+against the C they replace (`m_fixed.c`, the host's code): every pair of 24 edge values, 10,000 pseudo-random pairs
+each, and `FixedDiv`'s clamp boundary (`|a| >> 14` against `|b|`, and one either side), all equal. The only pairs
+left out are those where the C stops with `I_Error`: `INT_MIN` divided by any `b` from -65,536 to 65,535. With them in, E1M1 and E2M7 still load and draw to the reference's exact state and frame. A
+planted rounding fault (`FixedMul(1, -1)` gave 0), a stale table and a clamp off by one (`>` for `>=`) all fail
+DOOMTEST. `DOOM.816` still links the C references, unused, in its code banks (about 1 KB, not the data bank).
 
 | On the card, 10.23 MHz | Assembly | C |
 | --- | --- | --- |
-| `FixedMul`, a call (DOOMTEST, 2,000 calls, the call included) | ~750 cycles | ~3,960 |
-| `FixedDiv`, a call | ~1,620 cycles | ~11,370 |
+| `FixedMul`, a call (DOOMTEST, 2,000 calls, the call included) | ~780 cycles | ~3,990 |
+| `FixedDiv`, a call, random pairs (many take the clamp's early return) | ~1,560 cycles | ~10,860 |
+| `FixedDiv`, a call, none clamped (the full 32-step loop) | ~1,810 cycles | ~12,750 |
 | **DEMO1, game logic only** (`-timedemo demo1 -nodraw`, 1,710 tics) | 455 s: **3.8 tics a second** | 532 s: 3.2 |
 
 **Game logic is the problem, not only rendering.** At 3.8 tics a second a tic takes about 265 ms, 2.7 M cycles,
 where 35 tics a second allows 290,000: about nine times too slow, before any drawing. On the host, DEMO1 makes
-146,697 `FixedMul` and 38,374 `FixedDiv` calls: at the card's costs, about 17 s of the 455, under 4% (they were about
-100 s in C, which fits the 77 s saved). The rest is elsewhere. The host's call counts (gprof, `-nodraw`) point at:
+146,697 `FixedMul` and 38,374 `FixedDiv` calls: at the card's costs, 18 s of the 455 at most (every divide
+unclamped), under 4%. In C they were 98 to 105 s, depending on how many divides clamp, against the 77 s saved: the
+same size, though the mix in DEMO1 isn't measured. The rest is elsewhere. The host's call counts (gprof, `-nodraw`) point at:
 
 | Function | Calls in DEMO1 | What it is |
 | --- | --- | --- |

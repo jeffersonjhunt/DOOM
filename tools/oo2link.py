@@ -59,13 +59,12 @@ def main(argv):
         return 2
     sdk, out, stack, work, sources = argv[1], argv[2], argv[3], argv[4], argv[5:]
     ca65 = os.path.join(sdk, "bin", "ca65")
-    inc = os.path.join(sdk, "include", "ooclib")  # oocc816.inc, for the port's own assembly (src/oo2/*.s)
     os.makedirs(work, exist_ok=True)
     first = BANK - STARTUP - libcode(sdk, "os.lib", work)
     sizes = {}
     for s in sources:
         probe = os.path.join(work, os.path.basename(s)[:-2] + ".probe.o")
-        run([ca65, "-I", inc, "-o", probe, s])
+        run([ca65, "-o", probe, s])
         sizes[s] = codesize(sdk, probe)
         os.remove(probe)
     fill = {b: 0 for b in BANKS}
@@ -87,7 +86,7 @@ def main(argv):
         banked = os.path.join(work, os.path.basename(s))
         open(banked, "w", encoding="latin-1").write(text)
         obj = banked[:-2] + ".o"
-        run([ca65, "-I", inc, "-o", obj, banked])
+        run([ca65, "-o", obj, banked])
         objs.append(obj)
     base = out[:-4]
     run([os.path.join(sdk, "bin", "cl65"), "-t", "oodos", "--stack-size", stack, "-m", base + ".map",
