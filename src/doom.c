@@ -22,13 +22,15 @@ int main(void)
 
     printf("doom: One Off Doom, the scaffold\n");
     if ((e = fs_open(WAD, FSO_READ, &fh)) != 0) return fail(WAD, e);
-    if ((e = fs_read(fh, head, 12, &done)) != 0 || done != 12) return fail("the header", e ? e : 1u);
+    if ((e = fs_read(fh, head, 12, &done)) != 0) return fail("the header", e);
+    if (done != 12) return fail("the header: a short read", 0);
     if (head[0] != 'I' || head[1] != 'W' || head[2] != 'A' || head[3] != 'D') return fail("not an IWAD", 0);
     if ((e = fs_seek(fh, 0, FSS_END, &size)) != 0) return fail("seek", e);
     fs_close(fh);
     nlumps = *(long *)(head + 4);
     ofs = *(long *)(head + 8);
-    if (nlumps <= 0 || ofs < 12 || (unsigned long)ofs + (unsigned long)nlumps * 16UL > size)
+    /* Inside the file, without overflow: ofs first, then the count against the room after it. */
+    if (nlumps <= 0 || ofs < 12 || (unsigned long)ofs > size || (unsigned long)nlumps > (size - (unsigned long)ofs) / 16UL)
         return fail("the directory", 0);
     printf("doom: WAD %ld lumps, %lu bytes\n", nlumps, size);
     printf("doom: ready\n");

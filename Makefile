@@ -10,6 +10,9 @@
 #
 # The card carries the WAD: it is for testing only, never published or released (CLAUDE.md).
 
+# The SDK's tools are prerequisites too, so a new SDK rebuilds everything. Taken before the line below, so that
+# clean and wad, which need no SDK, still run without one.
+SDKDEP := $(if $(OO2SDK),$(OO2SDK)/bin/cl65 $(OO2SDK)/bin/oo2-mkcard)
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := DOOM
@@ -26,15 +29,16 @@ all: $(B)/$(NAME).816
 
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. -m writes the map, -Ln the labels (the debugger's --symbols).
-$(B)/$(NAME).816: $(SRC) | $(B)
+$(B)/$(NAME).816: $(SRC) Makefile $(SDKDEP) | $(B)
 	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/$(NAME).map -Ln $(B)/$(NAME).lbl -o $@ $(SRC) os.lib
 
 # The WAD: fetched only by "make wad", never by a build. A build without it fails and says what to do.
 wad:
 	@test -n "$(DOOM_WAD_URI)" || { echo "make wad: set DOOM_WAD_URI from your private settings (docs/BUILD.md)"; exit 1; }
 	mkdir -p private
-	aws s3 cp --only-show-errors "$(DOOM_WAD_URI)" $(WAD).part
-	python3 -I tools/wadcheck.py $(WAD).part
+	@echo "make wad: fetching the WAD from DOOM_WAD_URI"     # never the URI itself: it names a private bucket
+	@aws s3 cp --only-show-errors "$(DOOM_WAD_URI)" $(WAD).part && python3 -I tools/wadcheck.py $(WAD).part \
+		|| { rm -f $(WAD).part; exit 1; }
 	mv $(WAD).part $(WAD)
 
 $(WAD):
@@ -49,7 +53,7 @@ $(B)/WAD.OOF: $(WAD) tools/wadcheck.py | $(B)
 
 card: $(B)/doom.img
 
-$(B)/doom.img: $(B)/$(NAME).816 $(B)/WAD.OOF
+$(B)/doom.img: $(B)/$(NAME).816 $(B)/WAD.OOF Makefile $(SDKDEP)
 	$(OO2SDK)/bin/oo2-mkcard --command $(NAME)=$(B)/$(NAME).816 --file WAD.OOF=$(B)/WAD.OOF \
 		--run 'MOUNT WAD: WAD.OOF -RO' $@
 
