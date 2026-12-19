@@ -51,6 +51,8 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
   - Draw a test pattern with S1's column loop, flip at vertical blank, and set a 256-colour palette.
   - **Measure:** a full-frame column fill, and a flip.
   - **Done:** `pixel` checks on the pattern pass, sampling points of different colours across tile boundaries.
+  - *Measured 2026-12-18:* a full fill 439 ms (58 cycles a pixel; 57 into RAM); the flip, one `vid_layer`, under a
+    millisecond, then up to a frame for the vertical blank (findings §10).
 - **S3 — Reading the WAD.**
   - Put `DOOM.WAD` on its own OOFS volume (`WAD.OOF`, `--file` and `MOUNT`).
   - Read the directory, then read lumps with `fs_read` into heap blocks.

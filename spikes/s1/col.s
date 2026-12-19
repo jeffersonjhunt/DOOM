@@ -9,7 +9,8 @@
 ; dest in A and X, then src at 4,s, cmap at 8,s, count at 12,s, frac at 14,s and step at 18,s.
 ;
 ; dest is reached through DBR, set to its bank, and X, its offset: the stores are `sta n,x`, unrolled 16 rows at a
-; time. So dest's column must not take X past $FFFF: dest's offset + 16 * count <= $10000. src and cmap are reached
+; time. So dest's column must not take X past $FFFF before its last store: dest's offset + 16 * (count - 1) <= $FFFF.
+; (X may wrap after the last store; nothing is stored there.) src and cmap are reached
 ; by [dp],y. The fraction is stepped as far as it decides the texel: ColFull 24 bits, ColLow 32. Each gives what
 ; id's 32-bit step gives.
 ;
