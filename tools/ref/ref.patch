@@ -1,0 +1,52 @@
+diff --git a/d_main.c b/d_main.c
+index 23427e8..cab6a0f 100644
+--- a/d_main.c
++++ b/d_main.c
+@@ -584,7 +584,7 @@ void IdentifyVersion (void)
+     sprintf(doom2wad, "%s/doom2.wad", doomwaddir);
+ 
+     // Retail.
+-    doomuwad = malloc(strlen(doomwaddir)+1+8+1);
++    doomuwad = malloc(strlen(doomwaddir)+1+9+1);	/* OO-2: "doomu.wad" is 9 characters, not 8 */
+     sprintf(doomuwad, "%s/doomu.wad", doomwaddir);
+     
+     // Registered.
+diff --git a/doomdef.h b/doomdef.h
+index 1850477..2e2be7d 100644
+--- a/doomdef.h
++++ b/doomdef.h
+@@ -30,7 +30,7 @@
+ // Global parameters/defines.
+ //
+ // DOOM version
+-enum { VERSION =  110 };
++enum { VERSION =  109 };	/* OO-2: v1.9's, which the WAD's demos were recorded with; 1.10 refuses them */
+ 
+ 
+ // Game mode handling - identify IWAD version
+diff --git a/info.c b/info.c
+index 230c72b..7748da6 100644
+--- a/info.c
++++ b/info.c
+@@ -37,7 +37,7 @@ rcsid[] = "$Id: info.c,v 1.3 1997/01/26 07:45:00 b1 Exp $";
+ 
+ #include "p_mobj.h"
+ 
+-char *sprnames[NUMSPRITES] = {
++char *sprnames[NUMSPRITES+1] = {	/* OO-2: +1 for the NULL R_InitSpriteDefs looks for at the end */
+     "TROO","SHTG","PUNG","PISG","PISF","SHTF","SHT2","CHGG","CHGF","MISG",
+     "MISF","SAWG","PLSG","PLSF","BFGG","BFGF","BLUD","PUFF","BAL1","BAL2",
+     "PLSS","PLSE","MISL","BFS1","BFE1","BFE2","TFOG","IFOG","PLAY","POSS",
+diff --git a/info.h b/info.h
+index 786a717..c5d768b 100644
+--- a/info.h
++++ b/info.h
+@@ -1156,7 +1156,7 @@ typedef struct
+ } state_t;
+ 
+ extern state_t	states[NUMSTATES];
+-extern char *sprnames[NUMSPRITES];
++extern char *sprnames[NUMSPRITES+1];	/* OO-2: ends in NULL (info.c) */
+ 
+ 
+ 

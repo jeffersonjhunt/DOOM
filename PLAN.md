@@ -73,22 +73,31 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
 - `test/doom.test`: boot, run `DOOM`, wait for `doom: ready`.
 - **Done:** `make clean test` passes from a fresh clone that has only the SDK and `private/DOOM.WAD`.
 
-## D1 — Import and 32-bit cleanup
+## D1 — Import, the reference build and the host build
+
+The owner, 2026-12-18, on issue 6: "as recommended" (the reference build in Docker; the integer pass to D2; `char`
+signed everywhere).
 
 - **Commit 1:** linuxdoom-1.10 copied into `doom/` **unchanged**. The licence stays beside it, and THIRD-PARTY.md is
   updated. Every change after that shows as a diff against id's code.
-- **A host build** (`make host`): the same sources built with the host's `cc`, with a headless `I_` layer.
-- **The integer pass:**
-  - `int` becomes `int32_t` wherever 32 bits matter: `fixed_t`, `angle_t` math, map coordinates, tic counts,
-    `memset` sizes, the zone allocator's sizes.
-  - Under oocc, `FixedMul` and `FixedDiv` become 32-bit versions without `long long`.
-  - **Check:** the host build is compiled with `-DINT16_CHECK`, a header that makes the narrowing visible, plus
-    `-Wconversion` on the files that were touched.
-- **Done:** the host build plays `DEMO1`-`DEMO3` with per-tic checksums identical to unmodified linuxdoom's
-  (spec, "Verification", 1).
+- **The reference build** (`make goldens`): id's code with only `tools/ref/ref.patch` (v1.9's version, and id's
+  two memory bugs), and the headless I_ layer in `host/`. It is built and run as a 32-bit x86 program in Docker,
+  the platform id wrote it for. It writes each demo's per-tic checksums to `build/goldens/`, never committed.
+- **The host build** (`make host`): `doom/` with the port's changes, built natively with `-fsigned-char`. The 64-bit
+  fixes (`intptr_t`, `sizeof`, the string defaults) are correct on the OO-2 too.
+- **Done:** `make hosttest` matches the goldens on every tic of `DEMO1`-`DEMO3` (spec, "Verification", 1).
 
 ## D2 — Memory and code layout on the OO-2
 
+- **The integer pass** (from D1, the owner, 2026-12-18):
+  - `int` becomes `int32_t` wherever 32 bits matter: `fixed_t`, `angle_t` math, map coordinates, tic counts,
+    `memset` sizes, the zone allocator's sizes.
+  - Under oocc, `FixedMul` and `FixedDiv` become 32-bit versions without `long long`.
+  - oocc builds with `--signed-chars`: `ticcmd_t`'s moves are plain `char` (findings §13).
+  - The WAD's structures keep their 4-byte fields: `maptexture_t`'s `masked` and `patch_t`'s `columnofs` become
+    `int32_t` (findings §13).
+  - The host can't show a narrowing, as its `int` is 32 bits. oocc's warnings guide it, and D4's demos on the card
+    prove it.
 - **The zone:** `Z_Init` over `mem_alloc` banks. A block never crosses a bank. The zone cache is purgeable, as id
   made it.
 - **Static data off the data bank:** `tables.c`, `info.c` and the renderer's arrays move to the heap or to banks.
