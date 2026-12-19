@@ -58,6 +58,8 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
   - Read the directory, then read lumps with `fs_read` into heap blocks.
   - **Measure:** the open time, the read speed in KB/s, and the time to read E1M1's lumps.
   - **Done:** the lump count and a CRC of three lumps match the host's.
+  - *Measured 2026-12-18:* open 13 ms, the directory 22 ms, about 1.8 MB/s in sequence, E1M1's lumps 79 ms
+    (findings §11).
 
 ## D0 — Scaffold
 

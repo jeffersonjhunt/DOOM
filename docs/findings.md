@@ -217,3 +217,16 @@ compared ([spikes/s1/README.md](../spikes/s1/README.md)).
     until a draw command names the surface, so a renderer that also draws with commands (the status bar, say) must
     map the surface again, and if the address has moved, find the slots again and rewrite the map.
 
+## 11. Measured: reading the WAD (spike S3)
+
+[spikes/s3/README.md](../spikes/s3/README.md) has the method and the check.
+
+- **The WAD reads correctly on the OO-2.** It sits on a volume of its own, `WAD:`. The lump count, E1M1's lumps and
+  three CRCs match the host's. One of the three, `TITLEPIC`, is over 64 KB and was read across a bank.
+- **Speed, in the emulator:** opening takes 13 ms, the directory 22 ms, and E1M1's ten lumps 79 ms. Reading in
+  sequence runs at about **1.8 MB/s**.
+- **For D2:**
+  - Load per level, as DOOM's zone does. The whole WAD would take about 6 s.
+  - A lump over 64 KB is read in pieces that never cross a bank (`FS_READ` refuses one that does), and C reaches
+    its bytes by address, not by pointer arithmetic.
+
