@@ -21,20 +21,25 @@ requirement goes to the owner, and becomes an oo-2, oodos or ooap issue only on 
 
 ## The model of a frame (to be replaced by measurement)
 
-These are estimates for a typical E1M1 view at full detail, 320×168, with the hot loops already in 65816 assembly
-(spikes S0 and S1). S0 measured the C costs; the assembly costs are estimates until S1. Columns are counted twice
-where a wall has an upper and a lower part.
+These are estimates for a typical E1M1 view at full detail, 320×168, with the hot loops already in 65816 assembly.
+The routines' costs are measured (S1, [findings §9](findings.md#9-measured-the-hot-loops-in-assembly-spike-s1)):
+`FixedMul` 465-716 cycles, a 32-bit divide about 1,800, the column loop 58 cycles a pixel. How many of each a frame
+needs is estimated until P1 profiles a frame. The span loop for floors isn't written yet; it is taken as the column
+loop's cost. Columns are counted twice where a wall has an upper and a lower part.
 
 | Part of the frame | What it does | Estimated cycles a frame | Share |
 | --- | --- | --- | --- |
-| **Pixel fill: walls, floors, sprites** | about 54,000 pixels plus sprite overdraw, at about 22 cycles each | ~1.3 M | ~45% |
-| **Wall columns: set-up** | `R_RenderSegLoop`: per column, a texture offset (FixedMul), a scale step, `dc_iscale` (a 32-bit divide), clipping | ~0.4 M | ~14% |
-| **Planes: spans** | `R_MakeSpans`/`R_MapPlane`: per span, a distance and two steps (FixedMul ×3), set-up | ~0.5 M | ~17% |
-| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine` (`R_PointToAngle`, SlopeDiv), solid-seg clipping | ~0.45 M | ~16% |
-| **Sprites: projection** | `R_ProjectSprite`, sorting, clip arrays | ~0.1 M | ~3% |
-| **Status bar, HUD, flip** | redrawn parts only | ~0.1 M | ~3% |
-| **Sum, rendering** | | **~2.9 M ≈ 0.28 s** | about 3.5 frames a second |
+| **Pixel fill: walls, floors, sprites** | about 54,000 pixels plus sprite overdraw, at about 58-60 cycles each | ~3.3 M | ~58% |
+| **Wall columns: set-up** | `R_RenderSegLoop`: per column, a texture offset (FixedMul), a scale step, `dc_iscale` (a 32-bit divide), clipping: about 2,600 cycles | ~0.8 M | ~14% |
+| **Planes: spans** | `R_MakeSpans`/`R_MapPlane`: per span, a distance and two steps (FixedMul ×3-4), set-up | ~0.7 M | ~12% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine` (`R_PointToAngle`, SlopeDiv), solid-seg clipping | ~0.6 M | ~11% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, clip arrays | ~0.1 M | ~2% |
+| **Status bar, HUD, flip** | redrawn parts only | ~0.1 M | ~2% |
+| **Sum, rendering** | | **~5.6 M ≈ 0.55 s** | about 1.8 frames a second |
 | **Game logic** | `P_Ticker` at 35 tics a second, whatever the frame rate | **unknown: D4 measures it** | |
+
+At low detail the fill and the column set-up halve: about 3.6 M, 2.8 frames a second. With the view reduced as
+SNES DOOM's was, about 2.4 M, 4 frames a second. These figures don't include the game logic.
 
 The CPU has 10.23 M cycles a second. If the game logic needs 0.3 M cycles a tic, it costs 10.5 M a second, the whole
 machine, before any drawing. **The game logic's cost is the model's biggest unknown, and it decides which
@@ -66,9 +71,10 @@ The requirements are listed in tiers, cheapest first.
 | **V8** | **DRAWSPANS:** a batch of textured spans across a 64×64 flat. Each record is y, x1, x2, a 16.16 position and step in each direction, and a light level. | It replaces `R_DrawSpan`: the floors and ceilings. | The same loop, stepping in two directions. |
 | **V9** | **One command list per frame:** commands written into a card-memory buffer, run by one command (CALL), with VSYNC and the flip at its end. | It cuts the ring's per-command cost when there are 600+ columns and spans a frame, and the CPU builds the next frame while the card draws this one. | Firmware: the parser reads from SDRAM instead of the ring. |
 
-**Expected effect (model):** V6-V9 remove about 1.3 M cycles of pixel fill a frame and add about 0.1 M of record
-writing. The rendering estimate falls from about 2.9 M to about 1.6 M a frame: roughly **6 frames a second at full
-view and full detail**, or more with the other tiers. The game logic is the floor below that.
+**Expected effect (model):** V6-V9 remove about 3.3 M cycles of pixel fill a frame and add about 0.1 M of record
+writing. The rendering estimate falls from about 5.6 M to about 2.4 M a frame: roughly **4 frames a second at full
+view and full detail**, or more with the other tiers. With M1 as well, the set-up and the planes shrink, and the
+estimate is about 1 M: 10 frames a second. The game logic is the floor below that.
 
 ### Tier 3: the card renders the scene from DOOM's own structures
 
@@ -79,7 +85,7 @@ view and full detail**, or more with the other tiers. The game logic is the floo
 | **V12** | **DRAWSPRITE:** a scaled masked patch, clipped by the clip arrays as they stand after the walls. | It removes `R_DrawVisSprite`'s work. | It builds on V7's masked variant. |
 
 **Expected effect (model):** with V10-V12 the CPU keeps the BSP walk, the seg clipping, sprite projection and the
-game logic: about 0.6 M cycles a frame of rendering. That is **10-15 frames a second, set by the CPU**. This is the
+game logic: about 0.8 M cycles a frame of rendering, less with M1. That is **10-15 frames a second, set by the CPU**. This is the
 SNES DOOM split, with the video card in the SuperFX's place. Beyond it, the BSP walk itself could move to the card.
 That would be a GPU in the sense of oo-2 issue 5, and it should wait until the measurements ask for it.
 
@@ -87,7 +93,7 @@ That would be a GPU in the sense of oo-2 issue 5, and it should wait until the m
 
 | # | Feature | What DOOM gets | Where it could live |
 | --- | --- | --- | --- |
-| **M1** | **A fast multiply and divide**, reachable in about 20-40 CPU cycles a 16.16 FixedMul. The SNES had a multiplier in its I/O space; the OO-2 has none on the CPU card. | It takes FixedMul and FixedDiv everywhere, game logic included, from about 300 cycles (assembly, estimated) down to about 30. This matters most if D4 finds the game logic too slow. | **The OO-AP's register path:** operands written to its scalar registers, the result read back with /WAIT, with no ring and no reply event. Its 11 µs per call today is the protocol's, not the arithmetic's (1.2 µs). Or a small multiply/divide unit on a card. The north bridge is already tight in its CPLDs (oo-2 `hw/design.md`). |
+| **M1** | **A fast multiply and divide**, reachable in about 20-40 CPU cycles a 16.16 FixedMul. The SNES had a multiplier in its I/O space; the OO-2 has none on the CPU card. | It takes FixedMul and FixedDiv everywhere, game logic included, from 465-716 cycles a FixedMul and 1,000-1,800 a divide (assembly, measured by S1) down to about 30. This matters most if D4 finds the game logic too slow. | **The OO-AP's register path:** operands written to its scalar registers, the result read back with /WAIT, with no ring and no reply event. Its 11 µs per call today is the protocol's, not the arithmetic's (1.2 µs). Or a small multiply/divide unit on a card. The north bridge is already tight in its CPLDs (oo-2 `hw/design.md`). |
 | **M2** | **The OO-AP fitted and reachable** (oo-2 issue 1, APO2; ooap's APE6; OODOS's device group `$15`). | M1, and later the batch jobs (WALLCOLS, PLANEROWS, SPRITEPROJ) if the video card doesn't take that work (V10, V11). | Already on the roadmap. DOOM gives it a measured case. |
 | **M3** | **A second 65816** (oo-2 issue 11, SMP). | The game logic on one CPU and the BSP walk on the other, about doubling what Tier 3 leaves. DOOM's split between tics and frames is clean, and a demo checks it. | Already an open issue. DOOM gives it a workload and a test. |
 

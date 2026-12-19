@@ -150,17 +150,49 @@ machine's 10.23 MHz:
 
 - In plain C, filling only the walls of a full 320×168 view takes about a second: **1 frame per second before any
   BSP, planes or sprites.**
-- A hand-written 65816 column loop should take about 20-25 cycles per pixel. That uses a 16-bit fraction in a
-  register, a long-indirect texel fetch, a colour-map lookup and a stride-16 store. At that speed a full view's
-  pixels cost about 110-130 ms.
-- In low detail (160 columns, doubled), with the view reduced as SNES DOOM did, the fill comes to about 30-50 ms.
-- `FixedMul` in assembly, with 16×16 partial products, should take about 250-400 cycles.
+- *(Estimates, which S1 measured: §9.)* A hand-written column loop was put at about 20-25 cycles a pixel, and
+  `FixedMul` in assembly at about 250-400 cycles. Both were too optimistic.
 
 **So the port is feasible, but only with assembly in the hot loops, low detail and a smaller view by default.** The
-honest software-only target is about **5-10 frames a second** at reduced size on simple maps, while the game logic
+honest software-only target was put at about **5-10 frames a second** at reduced size on simple maps (S1 lowers it to about 2-4: §9), while the game logic
 keeps its 35 Hz tics. The big wins after that are:
 
 1. Textured column and span commands on the video card (R1). These take the pixel fill off the CPU.
 2. The OO-AP for projection math (R3).
 
 The spikes in [PLAN.md](../PLAN.md) measure each of these before we commit to it.
+
+## 9. Measured: the hot loops in assembly (spike S1)
+
+`spikes/s1/`, built and run as S0 was. Each routine gives exactly what its C reference gives, on every input
+compared ([spikes/s1/README.md](../spikes/s1/README.md)).
+
+| What | Cycles | Compared with C |
+| --- | --- | --- |
+| `FixedMul`, quarter squares from a 512 KB table | **465-716** a call (465 when one operand is under 65,536) | about 6× faster |
+| `FixedDiv`, id's clamp, then bit by bit | **982** a call when \|b\| < 65,536, **1,774** above | about 12-22× faster |
+| Column loop, full detail, a 24-bit fraction step (all the texel needs) | **58 a pixel** | about 3.6× faster |
+| Column loop, low detail, one 16-bit store a pair | **63 a pair**, 31.5 a screen pixel | |
+
+**What it means:**
+
+- **The column loop costs 58 cycles a pixel, not 20-25.** The 65816's data bus is 8 bits wide, and stepping the
+  fraction, 24 bits of it, costs about 29 of those cycles. The texel fetch, the colour map and the store cost the rest. A full
+  view's walls, about 54,000 pixels, take about **0.3 s** at full detail, and about 0.17 s at low detail.
+- **Per-column set-up costs more than the model said.** Each wall column has a `FixedMul` and a 32-bit divide
+  (`dc_iscale`), about 2,600 cycles together. 320 columns cost about 0.8 M cycles. That is slightly low: S1's figures are the routines' bodies, without the call and return.
+- **The software baseline is about 2-4 frames a second** before the game logic: about 2 at full view, about 3
+  at low detail, and about 4 at a reduced view in low detail.
+  The earlier 5-10 assumed the estimates above. The rebuilt frame model is in
+  [requirements.md](requirements.md#the-model-of-a-frame).
+- **So the requirements matter sooner than planned:**
+  - The video card's column and span commands (V6-V9) would take about 60% of a frame off the CPU.
+  - A fast multiply and divide (M1) would cut the set-up, the planes and the BSP walk, which take most of the rest.
+- **Faster software is possible, but there isn't much left.** Self-modifying code with the step as immediates, or a
+  texture layout built for the loop, might bring the column loop to about 40-45 cycles. A reciprocal table could
+  halve the divide. Neither changes the conclusion.
+- **`FixedMul`'s table is a 512 KB file,** `DOOM:/FXTAB.BIN`, read at start by `FS_READ` (DMA) in 300 ms. Made
+  in C, it took 4.2 s.
+- **linuxdoom's `double` `FixedDiv2` and exact integer division agree** past the clamp (S1's README). D3 can use
+  the integer division without risk to the demos.
+
