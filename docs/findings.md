@@ -427,3 +427,51 @@ step for D3's second pull request. The sight checks are the first suspect: `P_Di
 16-bit values (`(dy >> FRACBITS) * (dx >> FRACBITS)`), which a 16-by-16 multiply gives exactly, far cheaper than a
 general 32-bit one.
 
+### The profile on the card, and `P_DivlineSide` (D3, pull request 2)
+
+**How:** `tools/ooprof.py` (`make profile`) runs DEMO1 without drawing on the card. Every 100 ms of machine time it
+stops the emulator, reads the program counter and the stack through the debugger, and names the function:
+- **Where the code is:** OODOS puts each segment where it chooses, so the code around the first samples in a bank is
+  matched against the `.816` file.
+- **Which function:** the link's labels and module list name it. The labels give only exported functions, so a
+  sample in a static one is named by its file.
+- **Library routines:** a sample in an oocc helper is charged to the routine its caller's `JSL` names, read from the
+  `.816`'s relocations. oocc's unexported `udiv32` follows `n816_mul32`, so before this its samples read as
+  multiplies.
+
+**Before** (S1's routines in, 5,174 samples, level load included):
+
+| Share | Where | |
+| --- | --- | --- |
+| 43.6% | `n816_mul32`, called by `P_DivlineSide` | oocc's 32-bit multiply: a shift and add a bit of the multiplier, until it is 0, so a negative one takes 32 steps, about 1,400 cycles |
+| 11.5% | `P_DivlineSide` | the sight check's side test, 1.18 M calls in DEMO1 |
+| 6.2%, 2.5% | `P_CrossSubsector`, `P_CrossBSPNode` | the rest of the sight check |
+
+`P_DivlineSide`'s two products are of a fixed_t's top half (`x >> FRACBITS`): 16-bit values, so each fits 32 bits.
+**It is now assembly** (`src/oo2/sight.s`): exact, id's quirk included (with `dy` 0 it compares `x`, not `y`, with
+`node->y`). The products come from FixedMul's quarter-square table. DOOMTEST compares it with id's C on the card:
+- edge points against nine kinds of line;
+- 10,000 random cases;
+- 1,000 points on a line by construction;
+- products of ±2^30, where `right - left` overflows.
+
+| On the card | Assembly | id's C |
+| --- | --- | --- |
+| `P_DivlineSide`, a call (DOOMTEST's loop, about 300 cycles of it the loop's) | ~880 cycles | ~3,375 |
+| **DEMO1, game logic only** (1,710 tics) | 285 s: **6.0 tics a second** | 3.8, with PR 1's `FixedMul`/`FixedDiv` |
+
+**After** (3,472 samples): what's left, and what it is.
+
+| Share | Where | What it is |
+| --- | --- | --- |
+| 17.1% | `P_DivlineSide` | about 500 cycles a call in play, now assembly |
+| 8.6%, 3.8%, 1.4% | `P_CrossSubsector`, `P_CrossBSPNode`, `P_CheckSight` | the rest of sight, in C |
+| 8.0% | `n816_sdiv32` | `P_CheckSight`'s `sector - sectors`: a LARGE pointer difference divides by the structure's size, 32 steps; and `P_UpdateSpecials`'s `leveltime / anim->speed` |
+| 4.4% | `n816_smod32` | `P_UpdateSpecials`'s `% anim->numpics` |
+| 5.7% | `n816_mul16` | an index times a structure's size (`&nodes[bspnum]`): a loop over the multiplier's bits, for a constant |
+| 5.0%, 3.4% | `P_MobjThinker`, `P_RunThinkers` | every thing, every tic |
+| 4.5% | `n816_mul32` | `OO_LoadData` (the level's load) and `P_Move` |
+
+**Sight is still about 40% of game logic.** The 32-bit divides and the multiplies by a constant (18%) are the
+compiler's runtime doing general work for specific cases. These measurements are in oocc's code-generation packet,
+section D. At 6.0 tics a second, game logic alone is about six times too slow for 35, before any drawing.

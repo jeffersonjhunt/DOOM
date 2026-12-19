@@ -51,6 +51,10 @@ int		sightcounts[2];
 // P_DivlineSide
 // Returns side 0 (front), 1 (back), or 2 (on).
 //
+#ifdef __OOCC__
+#define P_DivlineSide	P_DivlineSideC	/* OO-2: on the OO-2 it is assembly (src/oo2/sight.s); this is its reference */
+int P_DivlineSideC (fixed_t x, fixed_t y, divline_t* node);
+#endif
 int
 P_DivlineSide
 ( fixed_t	x,
@@ -97,6 +101,10 @@ P_DivlineSide
 	return 2;
     return 1;		// back side
 }
+#ifdef __OOCC__
+#undef P_DivlineSide
+int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node);	/* OO-2: src/oo2/sight.s, from here on */
+#endif
 
 
 //

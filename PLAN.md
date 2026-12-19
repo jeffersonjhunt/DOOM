@@ -153,7 +153,11 @@ In three pull requests (the owner, 2026-12-18, on #7):
      oocc, and the host's code). `FXTAB.BIN`, FixedMul's 512 KB table, is in `DOOM.APP`, read at start into eight
      banks, and refused if missing, short or stale. `DOOMTEST.816` sits beside `DOOM.APP` on the test card. Measured:
      game logic went from 3.2 to 3.8 tics a second (findings §16): FixedMul and FixedDiv were about a fifth of it.
-  2. **What the measurements show is worth it,** exactly: the 16-bit forms above, and whatever takes the time.
+  2. **What the measurements show is worth it,** exactly. The profile on the card (`make profile`,
+     `tools/ooprof.py`) put half of game logic in `P_DivlineSide`, the sight check's side test, and its two
+     multiplies by oocc's general helper. It is in assembly (`src/oo2/sight.s`), with id's C as its reference in
+     DOOMTEST: game logic went from 3.8 to 6.0 tics a second (findings §16). The 16-bit forms above are left to D6
+     (the owner, 2026-12-19): game logic spends little time there.
 
 ## D4 — Demos sync on the OO-2 (headless)
 
