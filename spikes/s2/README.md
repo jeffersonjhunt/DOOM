@@ -29,33 +29,40 @@ The tile layer shows 320 × 240 doubled to the 640 × 480 screen, in 16 × 16 ti
 - **A buffer** is a TILE surface, 256 × 352 I8 (88 KB), and a MAP surface, 64 × 32 I8 (2 KB).
 - **A flip** is one `vid_layer` that names the other buffer's MAP and TILE. The card takes both at the next
   vertical blank, so a frame is never half one buffer and half the other.
+  - **The buffer just hidden is still on the screen until then**, up to a frame (16.7 ms at 60 Hz). So the next frame
+    can't be drawn into it before the vertical blank: `vid_vsync` waits for that, and the renderer must too.
 
 ## The test
 
 1. The program sets a palette in which each index is a different colour: index *i* is `$0RGB`, with R = *i* >> 4,
    G = *i* & 15, B = 5.
-2. It draws pattern A, index ((y & 127) + 3x) & 255, into buffer 0 and shows it.
-3. `s2.test` checks 260 pixels.
-4. The program draws pattern B (the same, + 101) into buffer 1 and flips to it, and 260 more are checked.
+2. It draws pattern A into buffer 0 with `ColFull` and shows it.
+   - Each column starts at its own place in a texture, steps 1.5 + tx/64 texels a row, and adds 3x.
+   - So the pattern repeats neither down the screen (a texture repeats every 128 texels) nor across it (3x every 256
+     columns), and no two tiles are alike.
+3. `s2.test` checks 600 pixels: two in every one of the 300 tiles.
+4. The program draws pattern B (the same, + 101) into buffer 1 and flips to it, and 600 more are checked.
 
 **The samples:**
-- Both edges of every column of tiles, either side of the tile boundaries down the screen, and across the texture's
-  wrap (y 127/128).
-- Every column of tiles is sampled low on the screen, where a column that crossed a bank would go wrong.
-- `mktest.py` refuses samples that are all one colour, and patterns A and B that look the same.
+- `mktest.py` chooses each tile's two pixels so that no other tile, and no blank one, shows the same two colours there.
+  So a map entry that names any wrong tile fails, and so does a tile left undrawn. No sample expects index 0, which is
+  what a cleared tile shows.
+- It refuses to write a script it can't make that way, and one whose patterns A and B look the same.
 
 **Seen to fail** (planted, one at a time, then removed):
 - one palette entry changed;
 - the flip left out;
-- the slot skip left out. Caught at x 224, in the column that crossed.
+- the slot skip left out. Caught in the column that crossed the bank;
+- one map entry naming the tile 8 rows below. The first sample set, at only the tiles' edges, couldn't see this.
 
 ## Result (2026-12-18, SDK 0.2.0, `cl65 -t oodos -O -Oi`, in the emulator at 10.23 MHz)
 
-- `s2.test`: all 520 pixel checks pass.
-- **A full 320 × 240 fill, through the aperture:** 429 ms, about **57 cycles a pixel**. That is S1's figure: writing
-  into the aperture costs no more than writing into RAM.
-- **The flip:** `vid_layer` takes under a millisecond, and the vertical blank came 2 ms later. Nothing to tune
-  here; what matters is the fill.
+- `s2.test`: all 1,200 pixel checks pass.
+- **A full 320 × 240 fill, through the aperture:** 439 ms, about **58 cycles a pixel**. The same fill into RAM, in
+  the same run, takes 435 ms, about 57. In the emulator, writing into the aperture costs under a cycle a pixel more;
+  the real card's aperture writes are specified at one cycle (oo-2 `hw/design.md`), which agrees.
+- **The flip:** `vid_layer` takes under a millisecond. The vertical blank came 2-4 ms later in these runs, but that
+  is only where the frame happened to be: it can be up to a frame, 16.7 ms.
 
 ## Run it
 

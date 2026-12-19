@@ -8,7 +8,9 @@
  *
  * The run: pattern A in buffer 0, shown; then pattern B in buffer 1, flipped to. After each it prints a line and waits
  * for a key while oo2-test checks the screen's pixels (s2.test, made by mktest.py). Pixel (x, y) of pattern k is
- * palette index ((y & 127) + 3x + k) & 255, and index i is colour 0x0RGB with R = i >> 4, G = i & 15, B = 5. */
+ * palette index (3x + k + t) & 255, t = ((37x & 127) + y * step) & 127: each column its own start in the texture, and
+ * a step of 1.5 + (x >> 4) / 64 a row, so the texture repeats neither down the screen nor across it, and every tile
+ * differs from every other. Index i is colour 0x0RGB with R = i >> 4, G = i & 15, B = 5. It also times the same fill into RAM. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,7 +78,20 @@ static unsigned long draw(struct buffer *b, unsigned k)
     unsigned x;
     unsigned long t0 = tm_ms();
     for (x = 0; x < 320u; ++x)  /* ramp + j: texel t is (t + j) & 255 */
-        ColFull((uint8_t *)(b->col[x >> 4] + (x & 15u)), ramp + ((3u * x + k) & 255u), cmap, 240, 0, 0x10000L);
+        ColFull((uint8_t *)(b->col[x >> 4] + (x & 15u)), ramp + ((3u * x + k) & 255u), cmap, 240,
+                (int32_t)((37u * x) & 127u) << 16,
+                0x18000L + ((int32_t)(x >> 4) << 10));
+    return tm_ms() - t0;
+}
+
+/* The same 320 columns into RAM: one 4 KB block, a column of tiles' room, drawn over for each. */
+static unsigned long draw_ram(uint8_t *ram)
+{
+    unsigned x;
+    unsigned long t0 = tm_ms();
+    for (x = 0; x < 320u; ++x)
+        ColFull(ram + (x & 15u), ramp + ((3u * x) & 255u), cmap, 240, (int32_t)((37u * x) & 127u) << 16,
+                0x18000L + ((int32_t)(x >> 4) << 10));
     return tm_ms() - t0;
 }
 
@@ -97,13 +112,15 @@ static int show(struct buffer *b)
 int main(void)
 {
     static uint16_t pal[256];
+    uint8_t *ram;
     struct vid_layer off;
     unsigned i, e;
     unsigned long ms, t0;
 
     ramp = malloc(384u);
     cmap = malloc(256u);
-    if (!ramp || !cmap) { printf("s2: FAIL no memory\n"); return 1; }
+    ram = malloc(4096u);
+    if (!ramp || !cmap || !ram) { printf("s2: FAIL no memory\n"); return 1; }
     for (i = 0; i < 384u; ++i) ramp[i] = (uint8_t)i;
     for (i = 0; i < 256u; ++i) {
         cmap[i] = (uint8_t)i;
@@ -122,6 +139,8 @@ int main(void)
     if ((e = show(&buf[0])) != 0) { printf("s2: FAIL vid_layer: error %u\n", e); vid_close(); return 1; }
     vid_vsync();
     printf("s2: fill 320 x 240 through the aperture: %lu ms, about %lu cycles a pixel\n", ms, ms * KHZ / 76800UL);
+    ms = draw_ram(ram);
+    printf("s2: the same fill into RAM: %lu ms, about %lu cycles a pixel\n", ms, ms * KHZ / 76800UL);
     printf("s2: A shown\n");
     con_getc();
 

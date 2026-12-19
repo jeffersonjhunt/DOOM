@@ -204,11 +204,16 @@ compared ([spikes/s1/README.md](../spikes/s1/README.md)).
   - Each column of 15 tiles has a 4 KB slot of its own, so a screen column is one run of bytes 16 apart, and S1's
     column loop draws it unchanged.
   - A slot that would cross a bank is skipped, so no column ever does. The map can name any tile.
-  - It was checked by 520 pixels across two buffers and a flip.
-- **The aperture costs nothing extra.** A full 320 × 240 fill through it takes 429 ms, about 57 cycles a pixel: S1's
-  figure for RAM.
-- **The flip is free.** One `vid_layer` names the other buffer, and the card takes it at the next vertical blank.
-- **One rule for D5:** a buffer's slots are found when it is made, from the aperture address `vid_map` gives. The
-  address holds only until a draw command names the surface, so a renderer that also draws with commands (the
-  status bar, say) must map the surface again, and if the address has moved, find the slots again and rewrite the map.
+  - It was checked by 1,200 pixels across two buffers and a flip: two in every tile, chosen so that a map entry naming
+    any wrong tile fails.
+- **The aperture costs almost nothing extra.** A full 320 × 240 fill through it takes 439 ms, about 58 cycles a pixel;
+  the same fill into RAM, in the same run, 435 ms, about 57. These are the emulator's timings.
+- **The flip is one call,** `vid_layer`, under a millisecond. The card takes it at the next vertical blank, and until
+  then the hidden buffer is still on the screen, so the next frame waits for the blank: up to 16.7 ms. A renderer
+  slower than a frame always waits a little; at 2-4 frames a second, that is a few per cent.
+- **Two rules for D5:**
+  - Draw the next frame only after the flip's vertical blank (`vid_vsync`).
+  - A buffer's slots are found when it is made, from the aperture address `vid_map` gives. The address holds only
+    until a draw command names the surface, so a renderer that also draws with commands (the status bar, say) must
+    map the surface again, and if the address has moved, find the slots again and rewrite the map.
 
