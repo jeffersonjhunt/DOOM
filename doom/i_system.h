@@ -38,6 +38,9 @@ void I_Init (void);
 // to get the ammount of memory to malloc
 // for the zone management.
 byte*	I_ZoneBase (int n, int32_t *size);	/* OO-2: the nth of the zone's banks (z_zone.c), and its size */
+#ifdef __OOCC__
+void	OO_StackPaint (void);	/* OO-2: the stack's deepest use, reported at exit (src/oo2/i_system.c) */
+#endif
 
 
 // Called by D_DoomLoop,

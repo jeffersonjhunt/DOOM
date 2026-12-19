@@ -38,6 +38,8 @@ rcsid[] = "$Id: v_video.c,v 1.5 1997/02/03 22:45:13 b1 Exp $";
 #include "m_swap.h"
 
 #include "v_video.h"
+#include "w_wad.h"	/* OO-2: the pages, below */
+#include "z_zone.h"
 
 
 // Each screen is [SCREENWIDTH*SCREENHEIGHT]; 
@@ -327,6 +329,127 @@ V_DrawPatchFlipped
     }			 
 } 
  
+
+
+/* OO-2: the pages. id's full-screen pictures (TITLEPIC, HELP1, WIMAP0 and the rest) are 66,888 to 68,168 bytes as
+ * patches, more than a zone block holds (Z_MaxBlock). Each is 320x200 and opaque, so it is decoded once into a raw
+ * 320x200 image of 64,000 bytes, which fits a block and is cached in the zone as id's lumps are, and copied to the
+ * screen. The decoder refuses a page that isn't 320x200, at 0,0, with every row of every column drawn once and in
+ * order, so a page draws exactly as V_DrawPatch drew it. A page lump that fits a block is drawn by V_DrawPatch. */
+#define OO_PAGES	16	/* the pages cached at once: DOOM.WAD has 10 */
+#define OO_WINDOW	16384	/* a page lump is read this much at a time */
+#define OO_MAXCOL	1024	/* the most a column's posts may take */
+
+static struct
+{
+    int		lump;
+    byte*	data;	/* the raw image's zone block, owned here; NULL once purged */
+} oopages[OO_PAGES];
+
+static void V_DecodePage (int lump, byte* page)
+{
+    patch_t*	head;
+    byte*	win;
+    unsigned	off;	/* the post's offset in the window */
+    byte*	dest;
+    int32_t	size;
+    int32_t	o;
+    int32_t	wbase;
+    int32_t	wlen;
+    int		x;
+    int		rows;
+    int		n;
+
+    size = W_LumpLength (lump);
+    if (size < 8 + 4 * SCREENWIDTH)
+	I_Error ("V_DecodePage: lump %i is too small for a page", lump);
+    head = Z_Malloc (8 + 4 * SCREENWIDTH, PU_STATIC, 0);
+    W_ReadLumpPart (lump, 0, 8 + 4 * SCREENWIDTH, head);
+    if (SHORT(head->width) != SCREENWIDTH || SHORT(head->height) != SCREENHEIGHT
+	|| SHORT(head->leftoffset) != 0 || SHORT(head->topoffset) != 0)
+	I_Error ("V_DecodePage: lump %i isn't a 320x200 page at 0,0", lump);
+    win = Z_Malloc (OO_WINDOW, PU_STATIC, 0);
+    wbase = 0;
+    wlen = 0;
+    for (x = 0; x < SCREENWIDTH; x++)
+    {
+	o = LONG(head->columnofs[x]);
+	if (o < 8 + 4 * SCREENWIDTH || o >= size)
+	    I_Error ("V_DecodePage: lump %i's column %i is at %li", lump, x, (long)o);
+	if (o < wbase || o >= wbase + wlen || (wbase + wlen < size && o + OO_MAXCOL > wbase + wlen))
+	{
+	    wbase = o;
+	    wlen = size - o < OO_WINDOW ? size - o : OO_WINDOW;
+	    W_ReadLumpPart (lump, wbase, wlen, win);
+	}
+	off = (unsigned)(o - wbase);	/* under wlen, at most OO_WINDOW */
+	rows = 0;
+	for (;;)
+	{
+	    if ((int32_t)off + 1 > wlen)	/* the end mark is one byte: the last column's is the lump's last */
+		I_Error ("V_DecodePage: lump %i's column %i runs off", lump, x);
+	    if (win[off] == 0xff)
+		break;
+	    if ((int32_t)off + 2 > wlen)
+		I_Error ("V_DecodePage: lump %i's column %i runs off", lump, x);
+	    n = win[off + 1];
+	    if ((int32_t)off + n + 4 > wlen || win[off] != rows || rows + n > SCREENHEIGHT)
+		I_Error ("V_DecodePage: lump %i's column %i isn't opaque", lump, x);
+	    dest = page + x + (unsigned)rows * SCREENWIDTH;
+	    for (; n > 0; n--, rows++, dest += SCREENWIDTH)
+		*dest = win[off + 3 + rows - win[off]];
+	    off += win[off + 1] + 4;
+	}
+	if (rows != SCREENHEIGHT)
+	    I_Error ("V_DecodePage: lump %i's column %i isn't opaque", lump, x);
+    }
+    Z_Free (win);
+    Z_Free (head);
+}
+
+/* The page's raw image, cached with tag as W_CacheLumpName caches a lump */
+byte* V_CachePage (char* name, int tag)
+{
+    int		lump;
+    int		i;
+    int		f;
+
+    lump = W_GetNumForName (name);
+    f = -1;
+    for (i = 0; i < OO_PAGES; i++)
+    {
+	if (oopages[i].data && oopages[i].lump == lump)
+	{
+	    Z_ChangeTag (oopages[i].data, tag);
+	    return oopages[i].data;
+	}
+	if (!oopages[i].data && f < 0)
+	    f = i;
+    }
+    if (f < 0)
+	I_Error ("V_CachePage: more than %i pages", OO_PAGES);
+    oopages[f].lump = lump;
+    Z_Malloc ((int32_t)SCREENWIDTH * SCREENHEIGHT, PU_STATIC, &oopages[f].data);
+    V_DecodePage (lump, oopages[f].data);
+    Z_ChangeTag (oopages[f].data, tag);
+    return oopages[f].data;
+}
+
+/* A page, where id drew V_DrawPatch (0, 0, scrn, W_CacheLumpName (name, tag)) */
+void V_DrawPage (int scrn, char* name, int tag)
+{
+    int		lump;
+
+    lump = W_GetNumForName (name);
+    if (W_LumpLength (lump) <= Z_MaxBlock ())
+    {
+	V_DrawPatch (0, 0, scrn, W_CacheLumpNum (lump, tag));
+	return;
+    }
+    memcpy (screens[scrn], V_CachePage (name, tag), (size_t)SCREENWIDTH * SCREENHEIGHT);
+    if (!scrn)
+	V_MarkRect (0, 0, SCREENWIDTH, SCREENHEIGHT);
+}
 
 
 //

@@ -76,6 +76,7 @@ int	W_GetNumForName (char* name);
 
 int32_t	W_LumpLength (int lump);	/* OO-2: 32 bits where an int is 16 */
 void    W_ReadLump (int lump, void *dest);
+void    W_ReadLumpPart (int lump, int32_t offset, int32_t length, void *dest);	/* OO-2: w_wad.c */
 
 void*	W_CacheLumpNum (int lump, int tag);
 void*	W_CacheLumpName (char* name, int tag);

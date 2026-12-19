@@ -120,15 +120,24 @@ In three pull requests (the owner, 2026-12-18, on #7):
      uses, over OODOS's (the SDK's library declares them but doesn't build them).
    - **Code banks:** `tools/oo2link.py` packs each file's code into a bank: 339 KB in 6 of the 14. The data bank
      holds 65,024 of its 65,535 bytes.
-   - **On the card,** DOOM runs as `WAD:/DOOM` from the WAD volume (`SYSTEM:` has no room for 492 KB).
+   - **On the card,** DOOM ran as `WAD:/DOOM` from the WAD volume (`SYSTEM:` has no room for 492 KB); from PR 3 it is
+     a bundle, `DOOM.APP`.
    - **Done:** the card's test, made from the host's start-up (`tools/mkboottest.py`), sees DOOM through `R_Init`
      and `ST_Init`, reading the port PWAD to the host's checksum.
-3. **E1M1 loads on the card.** `SIDEDEFS` over 64 KB (E2M7's, 67,560 bytes) is read in pieces by
-   `P_LoadSideDefs`; after `ST_Init`, the card stops today on a 68,168-byte request (`TITLEPIC`), and so does the
-   host, whose zone is a bank a block too. A host run of the title loop joins the tests, so the demos aren't the
-   host's only start. **The stack:** measure the
-   deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin (8 KB until then). **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and
-   sectors, matching the host.
+3. **E1M1 loads on the card** (the owner, 2026-12-19, on #7).
+   - **Lumps over a zone block:** `W_ReadLumpPart` reads part of a lump. `P_LoadSideDefs` reads `SIDEDEFS` 512 at a
+     time (E2M7's is 67,560 bytes). The 10 full-screen pictures (66,888 to 68,168 bytes, all 320×200 and opaque)
+     are decoded once into a raw 64,000-byte image, cached in the zone (`V_DrawPage`, `V_CachePage`); the decoder
+     refuses a page that isn't 320×200 and opaque, so each draws as id's did.
+   - **DOOM.APP** (the owner, 2026-12-19): the card carries DOOM as an OODOS bundle with its WADs inside, on
+     `GAMES:`; DOOM finds it as EDIT.APP finds its own (a program's own path is F3 in
+     [docs/requirements.md](docs/requirements.md)).
+   - **Tests:** the reference build records all 27 maps' state at load and a tic later, with the first frame, and
+     the title loop's page. The host matches all of them (`make hosttest`); the card matches E1M1, E2M7 and the
+     title (`make test`).
+   - **The stack:** DOOM paints it at start and reports its deepest use at exit. E1M1's load and first frame took
+     1,690 bytes below `main`; `R_RenderBSPNode` takes 11 bytes a level, and the deepest tree (E2M4, E3M6: 22, by
+     `tools/bspdepth.py`) is 3 deeper than E1M1's. With 512 above `main` and 25%: 3 KB. D4 measures it in play.
 
 ## D3 — Fixed point and tables in assembly
 

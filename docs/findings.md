@@ -368,4 +368,23 @@ view. That is an estimate; D6 measures it.
   to other banks when one is full, with no block over 65,529 bytes.
 - **Saves:** id builds a save in `screens[1]+0x4000`, safe while the four screens were one block. Each is a block of
   its own since D2's first pull request, so a save over 47,616 bytes runs off it. D10 (#15) owns saves.
+- **E1M1 and E2M7 load on the card to the reference's exact state,** and each draws the reference's exact first
+  frame; the title page draws the reference's exact frame too. On the host, all 27 maps do (D2's third pull
+  request). The title loop, the menus' help pages, the intermission and the finale draw their full-screen pictures
+  from raw 64,000-byte images, decoded once from id's patches: exact, and a plain copy to draw.
+- **DOOM is a bundle, `DOOM.APP`,** on a volume of its own (`GAMES:`), with its WADs inside. OODOS tells no program
+  its own path, so DOOM looks where the shell does, as EDIT.APP does: requirement F3.
+- **The stack:** 1,690 bytes below `main` at most so far (E1M1's load and first frame; the title 550, E2M7 682). The
+  peak is `R_DrawSprite`'s clip arrays (1,280 bytes), not BSP depth: `R_RenderBSPNode` takes only 11 bytes a level,
+  and the deepest BSP tree in E1-E3 is 22 levels. The stack is 3 KB, from 8. Not yet measured: a sprite re-read from
+  the WAD while drawing, `I_Error`, sight checks, menus, saves, the intermission and the finale (D4). DOOM reports an
+  overflow at exit, and the card's tests fail on it. The paint covers all but
+  the stack's lowest ~500 bytes (its exact bottom isn't known: up to 512 bytes may be above `main`), so "overflow"
+  means past the part surely painted: within 500 bytes of the end, or past it. Below that, OODOS's own guard word
+  (2.3) ends a program that reaches its stack's bottom as a fault. Planted arrays of 2,800 and 3,200 bytes, filled,
+  both fail the card's test; one written only at its two ends goes unseen, as a paint can't see bytes not written.
+- **Berserk** counts up every tic in `powers[]`, an `int`: 16 bits under oocc wrap in 15.6 minutes and drop berserk
+  at 31. `powers[]` is `int32_t`.
+- **The data bank is full:** 3 KB of `d_main`'s path buffers went to 768 bytes (OODOS paths are at most 255
+  characters) to make room for this pull request's code. `f_finale`'s text (8 KB) is the next to move out.
 

@@ -105,7 +105,7 @@ typedef struct player_s
     int			armortype;	
 
     // Power ups. invinc and invis are tic counters.
-    int			powers[NUMPOWERS];
+    int32_t		powers[NUMPOWERS];	/* OO-2: P_PlayerThink counts berserk up every tic: 16 bits wrap in 15 minutes */
     boolean		cards[NUMCARDS];
     boolean		backpack;
     

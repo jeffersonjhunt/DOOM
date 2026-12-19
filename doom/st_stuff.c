@@ -1010,7 +1010,7 @@ void ST_doPaletteStuff(void)
     if (plyr->powers[pw_strength])
     {
 	// slowly fade the berzerk out
-  	bzc = 12 - (plyr->powers[pw_strength]>>6);
+  	bzc = 12 - (int)(plyr->powers[pw_strength] < (12<<6) ? plyr->powers[pw_strength]>>6 : 12);	/* OO-2: past 12, bzc only goes below 0, which id ignores; in 16 bits it would wrap */
 
 	if (bzc > cnt)
 	    cnt = bzc;

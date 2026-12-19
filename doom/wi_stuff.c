@@ -339,7 +339,7 @@ static int		NUMCMAPS;
 //
 
 // background (map of levels).
-static patch_t*		bg;
+/* OO-2: bg, the background, is drawn by V_DrawPage (v_video.c) */
 
 // You Are Here graphic
 static patch_t*		yah[2]; 
@@ -1554,8 +1554,7 @@ void WI_loadData(void)
     }
 
     // background
-    bg = W_CacheLumpName(name, PU_CACHE);    
-    V_DrawPatch(0, 0, 1, bg);
+    V_DrawPage(1, name, PU_CACHE);	/* OO-2: v_video.c */
 
 
     // UNUSED unsigned char *pic = screens[1];

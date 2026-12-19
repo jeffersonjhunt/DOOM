@@ -3,7 +3,8 @@
 #   make OO2SDK=~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
 #   make            build/DOOM.816, its map and its labels
 #   make wad        fetch the WAD from where DOOM_WAD_URI says into private/, and check it
-#   make card       build/doom.img: the SDK's OODOS card with DOOM on it, and WAD.OOF mounted as WAD: at boot
+#   make card       build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot and made the
+#                   current folder; on it DOOM.APP, DOOM's bundle (COMMAND.816 and the WADs)
 #   make run        boot that card in the emulator: type DOOM at the prompt (Ctrl-] then q to quit)
 #   make test       the tests, headless
 #   make host       build/host/doom: id's code with the port's changes, on this machine, headless
@@ -21,10 +22,16 @@ SDKDEP := $(if $(OO2SDK),$(OO2SDK)/bin/cl65 $(OO2SDK)/bin/oo2-mkcard)
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := DOOM
-STACK  := 8192
+# The stack, in bank 0's shared pool (oocc's doc/oodos.md: measure, then ask for that with room). D2 measured it on
+# the card (DOOM prints its deepest use at exit): 1,690 bytes below main on E1M1's load and first frame, under 512
+# above. That peak is R_DrawSprite's clip arrays (1,280 bytes), not BSP depth: R_RenderBSPNode takes 11 bytes a
+# level, and the deepest tree (22, E2M4 and E3M6: tools/bspdepth.py) adds 33. 2,235 bytes, and 25% on top (the owner,
+# 2026-12-19): 3 KB. Not yet measured: a sprite re-read from the WAD while drawing, I_Error, sight checks, menus,
+# saves, the intermission and the finale. D4 measures it in play; a stack that overflows fails the card's tests.
+STACK  := 3072
 B      := build
 WAD    := private/DOOM.WAD
-TESTS  := $(B)/boot.test
+TESTS  := $(B)/title.test $(B)/e1m1.test $(B)/e2m7.test
 
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
 # compared tic for tic with the reference build's (make goldens). char is unsigned, as under oocc, so anything in
@@ -55,7 +62,7 @@ all: $(B)/$(NAME).816
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c host/i_video_host.c \
 	host/i_sound_host.c src/port/oodata.c
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s)))
-OO2FLAGS := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -I$(GEN)
+OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -I$(GEN)
 vpath %.c src/oo2 src/port host doom
 
 $(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
@@ -77,38 +84,43 @@ wad:
 $(WAD):
 	@echo "no $(WAD): run make wad, or put your own copy there (docs/BUILD.md)"; exit 1
 
-# WAD.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD.
-$(B)/WAD.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 tools/wadcheck.py | $(B)
+# GAMES.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD. On it, DOOM.APP: an
+# OODOS bundle (a folder flagged as one, run by its COMMAND.816) with everything DOOM needs in it (the owner,
+# 2026-12-19). The shell finds DOOM.APP in the current folder when DOOM is typed, so the card makes GAMES: current.
+$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
-	$(OO2SDK)/bin/mkfs.oofs -s 16M -L WAD -q $@
-	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.WAD
-	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :OODOOM.WAD
-	$(OO2SDK)/bin/oofs $@ cp $(B)/$(NAME).816 :$(NAME).816
+	$(OO2SDK)/bin/mkfs.oofs -s 16M -L GAMES -q $@
+	$(OO2SDK)/bin/oofs $@ mkdir :DOOM.APP
+	$(OO2SDK)/bin/oofs $@ cp $(B)/$(NAME).816 :DOOM.APP/COMMAND.816
+	$(OO2SDK)/bin/oofs $@ settype :DOOM.APP/COMMAND.816 X816
+	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.APP/DOOM.WAD
+	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :DOOM.APP/OODOOM.WAD
+	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
 
 card: $(B)/doom.img
 
-$(B)/doom.img: $(B)/WAD.OOF Makefile $(SDKDEP)
-	$(OO2SDK)/bin/oo2-mkcard --file WAD.OOF=$(B)/WAD.OOF \
-		--run 'MOUNT WAD: WAD.OOF -RO' $@
+$(B)/doom.img: $(B)/GAMES.OOF Makefile $(SDKDEP)
+	$(OO2SDK)/bin/oo2-mkcard --file GAMES.OOF=$(B)/GAMES.OOF \
+		--run 'MOUNT GAMES: GAMES.OOF -RO' --run 'CD GAMES:' $@
 
 run: $(B)/doom.img
 	$(OO2SDK)/bin/oo2-run $(B)/doom.img
 
-# D2: the card's test is made from the host's start-up, stopped by a demo that isn't there once start-up is done
-$(B)/host/boot.log: $(B)/host/doom $(OOWAD) $(WAD)
+# The card's tests, made from the goldens and the host's start of the title loop (tools/mkcardtests.py)
+$(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
 	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
-	-HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom -playdemo oonone > $@ 2>&1
+	HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom -oosum -ooquit 10 > $@ 2>&1
 
-$(B)/boot.test: $(B)/host/boot.log tools/mkboottest.py
-	python3 -I tools/mkboottest.py $< $@
+$(TESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
+	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
 test: $(B)/doom.img $(TESTS)
 	@for t in $(TESTS); do \
 		echo "== $$t"; \
-		$(OO2SDK)/bin/oo2-test --timeout 300 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
+		$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
 			|| exit 1; \
 	done
 
@@ -136,7 +148,7 @@ $(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch t
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
 # The three demos on the host build, each compared with the goldens on every tic.
-hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD)
+hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
 	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
@@ -145,6 +157,13 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD)
 			$(B)/host/doom -timedemo demo$$d > $(B)/host/demo$$d.log 2>&1; \
 		echo "== demo$$d"; python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/host/demo$$d.log || exit 1; \
 	done
+	@echo "== the title"; t=$$(tail -1 $(B)/goldens/title.sum); grep -qxF "$$t" $(B)/host/title.log \
+		|| { echo "the host never drew the reference's title page: $$t"; exit 1; }; echo "$$t"
+	@echo "== the 27 levels"; rm -f $(B)/host/levels.sum; for e in 1 2 3; do for m in 1 2 3 4 5 6 7 8 9; do \
+		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom -warp $$e $$m -oosum -oosingle \
+			-ooquit 2 > $(B)/host/level.log 2>&1; \
+		grep '^tic ' $(B)/host/level.log | sed "s/^/E$${e}M$$m /" >> $(B)/host/levels.sum; \
+	done; done; diff $(B)/goldens/levels.sum $(B)/host/levels.sum && echo "27 levels match"
 
 # Every game file compiled with oocc; fails on errors and on warnings that mean lost bits (tools/oocheck.py).
 oocheck: | $(B)

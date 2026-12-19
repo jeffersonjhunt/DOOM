@@ -23,9 +23,19 @@
 #ifndef __DOOMDEF__
 #define __DOOMDEF__
 
-/* OO-2: where the WADs are when DOOMWADDIR isn't set: the card's WAD volume on the OO-2, which has no environment */
+/* OO-2: d_main's path buffers: 256 under oocc, the most an OODOS path holds, as the data bank (64 KB) has no room
+ * for 3 KB of paths */
 #ifdef __OOCC__
-#define OO_WADDIR	"WAD:"
+#define OO_PATHMAX	256
+#else
+#define OO_PATHMAX	1024
+#endif
+
+/* OO-2: where the WADs are when DOOMWADDIR isn't set. On the OO-2, which has no environment, DOOM's bundle, DOOM.APP
+ * (src/oo2/i_system.c): the WADs are in it, beside COMMAND.816 */
+#ifdef __OOCC__
+char*	I_BundleDir (void);
+#define OO_WADDIR	I_BundleDir ()
 #else
 #define OO_WADDIR	"."
 #endif

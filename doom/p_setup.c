@@ -433,22 +433,33 @@ void P_LoadLineDefs (int lump)
 //
 // P_LoadSideDefs
 //
+/* OO-2: SIDEDEFS is read this many sidedefs at a time: E2M7's is 67,560 bytes, more than a zone block holds */
+#define OO_SIDEPIECE	512
+
 void P_LoadSideDefs (int lump)
 {
     byte*		data;
     int			i;
+    int			k;	/* OO-2: the sidedefs left in the piece read */
     mapsidedef_t*	msd;
     side_t*		sd;
 	
     numsides = W_LumpLength (lump) / sizeof(mapsidedef_t);
     sides = Z_Malloc ((int32_t)numsides*sizeof(side_t),PU_LEVEL,0);	/* OO-2: in 32 bits; an int is 16 */
     memset (sides, 0, numsides*sizeof(side_t));
-    data = W_CacheLumpNum (lump,PU_STATIC);
+    data = Z_Malloc ((int32_t)OO_SIDEPIECE*sizeof(mapsidedef_t),PU_STATIC,0);	/* OO-2: one piece */
 	
     msd = (mapsidedef_t *)data;
     sd = sides;
-    for (i=0 ; i<numsides ; i++, msd++, sd++)
+    for (i=0, k=0 ; i<numsides ; i++, msd++, sd++, k--)
     {
+	if (k == 0)	/* OO-2: the next piece */
+	{
+	    k = numsides - i < OO_SIDEPIECE ? numsides - i : OO_SIDEPIECE;
+	    W_ReadLumpPart (lump, (int32_t)i*sizeof(mapsidedef_t), (int32_t)k*sizeof(mapsidedef_t), data);
+	    msd = (mapsidedef_t *)data;
+	}
+
 	sd->textureoffset = (fixed_t)SHORT(msd->textureoffset)<<FRACBITS;	/* OO-2: 32 bits where an int is 16 */
 	sd->rowoffset = (fixed_t)SHORT(msd->rowoffset)<<FRACBITS;
 	sd->toptexture = R_TextureNumForName(msd->toptexture);

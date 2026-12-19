@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include <unistd.h>
 #include <os.h>
 
 #include "doomdef.h"
@@ -101,6 +102,76 @@ int32_t I_GetTime (void)
 	started = true;
     }
     return (int32_t)((ms - base) * TICRATE / 1000);
+}
+
+/* The stack's deepest use. The stack is in bank 0, OO_STACKSIZE bytes (the Makefile's STACK, the link's
+ * --stack-size), its top above main's frame. OO_StackPaint, main's first call, fills it with a mark from OO_MARGIN
+ * bytes above its bottom (room for what main and crt0 hold above this frame) to just below this frame; at the end,
+ * the lowest byte no longer marked is the deepest the stack went. The report counts from this frame down, so the
+ * stack used is that plus what is above main's frame (crt0's and main's few bytes: under OO_MARGIN). */
+#define OO_MARGIN	512
+#define OO_MARK		0xA5
+
+static uintptr_t	stacklow;	/* the lowest byte marked */
+static uintptr_t	stackmark;	/* the byte above the highest marked */
+
+static void OO_StackReport (void)
+{
+    uintptr_t	p;
+
+    for (p = stacklow; p < stackmark && *(byte*)p == OO_MARK; p++)
+        ;
+    if (p == stacklow)	/* the lowest mark is gone: the stack went at least this deep, maybe past its end */
+        printf ("stack: overflow, at least %lu bytes below main, of %lu\n",
+                (unsigned long)(stackmark - p), (unsigned long)OO_STACKSIZE);
+    else
+        printf ("stack: %lu bytes below main, of %lu (and under %u above)\n",
+                (unsigned long)(stackmark - p), (unsigned long)OO_STACKSIZE, OO_MARGIN);
+}
+
+void OO_StackPaint (void)
+{
+    byte	here;
+    uintptr_t	p;
+
+    stackmark = (uintptr_t)&here - 64;	/* below this frame: the loop's own locals are above it */
+    stacklow = (uintptr_t)&here - (OO_STACKSIZE - OO_MARGIN);
+    for (p = stacklow; p < stackmark; p++)
+        *(byte*)p = OO_MARK;
+    atexit (OO_StackReport);
+}
+
+/* DOOM's bundle, DOOM.APP, which holds COMMAND.816 and the WADs. OODOS tells no program its own path, so this looks
+ * where the shell looks, as EDIT.APP does: DOOM.APP in the current folder, else in SYSTEM:/System/Commands. A call
+ * for a program's own path is in docs/requirements.md. */
+char* I_BundleDir (void)
+{
+    static char*        dir;
+    struct fs_info*     fi;
+    char*               d;
+
+    if (dir)
+        return dir;
+    d = malloc (300);
+    fi = malloc (sizeof (*fi));
+    if (!d || !fi)
+        I_Error ("I_BundleDir: no memory");
+    dir = "SYSTEM:/System/Commands/DOOM.APP";
+    if (getcwd (d, 200))	/* short enough for d_main's paths: this, /DOOM.APP and /.doomrc in 256 */
+    {
+        if (*d && d[strlen (d) - 1] != '/')
+            strcat (d, "/");
+        strcat (d, "DOOM.APP");
+        memset (fi, 0, sizeof (*fi));
+        fi->len = sizeof (*fi);
+        fi->path = d;
+        if (fs_info (fi) == 0 && fi->kind == FSK_FOLDER)
+            dir = d;
+    }
+    free (fi);
+    if (dir != d)
+        free (d);
+    return dir;
 }
 
 void I_Init (void)

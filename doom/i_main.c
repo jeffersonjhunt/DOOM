@@ -30,12 +30,16 @@ rcsid[] = "$Id: i_main.c,v 1.4 1997/02/03 22:45:10 b1 Exp $";
 
 #include "m_argv.h"
 #include "d_main.h"
+#include "i_system.h"	/* OO-2: OO_StackPaint */
 
 int
 main
 ( int		argc,
   char**	argv ) 
 { 
+#ifdef __OOCC__
+    OO_StackPaint ();	/* OO-2: the stack's deepest use, reported at the end (src/oo2/i_system.c) */
+#endif
     myargc = argc; 
     myargv = argv; 
  

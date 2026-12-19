@@ -1,5 +1,8 @@
 #!/bin/sh
-# goldens.sh: the reference build's per-tic checksums of the WAD's three demos, into OUT/demo1.sum .. demo3.sum.
+# goldens.sh: the reference build's per-tic checksums of the WAD's three demos, into OUT/demo1.sum .. demo3.sum; each
+# level's state as P_SetupLevel leaves it and a tic later, with the first frame, into OUT/levels.sum (2 lines a map,
+# "ExMy tic ..."); and the frames of the
+# title loop's start, into OUT/title.sum ("page fb F" lines: host/i_video_host.c).
 #
 #     tools/ref/goldens.sh REF WAD OUT
 #
@@ -33,7 +36,21 @@ for d in 1 2 3; do
     # The demo must run to its end: -timedemo's last line counts the gametics, one tic line each.
     grep -q "timed $n gametics" run$d.log || { echo "goldens: demo$d stopped early: $(tail -1 run$d.log)" >&2; exit 1; }
 done
-tar -cf - demo1.sum demo2.sum demo3.sum
+# Each map, -warp'd: its first tic line is the level as P_SetupLevel left it, its second the state a tic later and
+# the first frame drawn (host/i_video_host.c).
+for e in 1 2 3; do
+    for m in 1 2 3 4 5 6 7 8 9; do
+        HOME=/w DOOMWADDIR=/w /w/doomref -warp $e $m -oosum -oosingle -ooquit 2 > lv.log 2>&1 || true
+        test "$(grep -c '^tic ' lv.log)" -eq 2 || { echo "goldens: E${e}M$m gave no 2 tic lines: $(tail -1 lv.log)" >&2; exit 1; }
+        grep '^tic ' lv.log | sed "s/^/E${e}M$m /" >> levels.sum
+    done
+done
+# The title loop's first frames: the last is TITLEPIC, whole (a frame starts after the last one's wipe).
+HOME=/w DOOMWADDIR=/w /w/doomref -oosum -ooquit 10 > title.log 2>&1 || true
+grep '^page ' title.log > title.sum || { echo "goldens: the title loop drew no page: $(tail -1 title.log)" >&2; exit 1; }
+# 811c9dc5 is the hash before any frame is drawn: the last line must be a page drawn
+if tail -1 title.sum | grep -q '811c9dc5$'; then echo "goldens: the title loop drew no page in 10 frames" >&2; exit 1; fi
+tar -cf - demo1.sum demo2.sum demo3.sum levels.sum title.sum
 RUN
 # The image is named by its Dockerfile's hash, so worktrees with different Dockerfiles never share one.
 IMG=one-off-doom-ref32:$(sha256sum tools/ref/Dockerfile | cut -c1-12)
@@ -46,3 +63,7 @@ for d in 1 2 3; do
     test "$n" -gt 0 || { echo "goldens: demo$d gave no tics" >&2; rm -f "$OUT"/demo?.sum; exit 1; }
     echo "goldens: demo$d $n tics"
 done
+n=$(wc -l < "$OUT/levels.sum")
+test "$n" -eq 54 || { echo "goldens: $n level lines, not 27 levels' 2" >&2; rm -f "$OUT"/*.sum; exit 1; }
+echo "goldens: 27 levels; the title: $(tail -1 "$OUT/title.sum")"
+
