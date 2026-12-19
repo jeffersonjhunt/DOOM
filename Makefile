@@ -28,7 +28,7 @@ TESTS  := test/doom.test
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
 # compared tic for tic with the reference build's (make goldens). char is signed, as on the DOS and x86 builds the
 # demos come from (findings §13).
-REF        := 0631912
+REF        := $(shell cat tools/ref/REF)
 HOSTCC     ?= cc
 HOSTCFLAGS := -std=gnu89 -O1 -g -w -fsigned-char -DNORMALUNIX -DLINUX
 DOOMSRC    := $(filter-out doom/i_video.c doom/i_sound.c,$(wildcard doom/*.c))
@@ -88,7 +88,7 @@ $(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) Makefile | $(B)
 # The goldens: the reference build's checksums, made in Docker (tools/ref/goldens.sh). From the WAD: build/ only.
 goldens: $(B)/goldens/demo1.sum
 
-$(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) $(WAD) | $(B)
+$(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) $(WAD) | $(B)
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
 # The three demos on the host build, each compared with the goldens on every tic.

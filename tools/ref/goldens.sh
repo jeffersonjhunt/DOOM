@@ -3,7 +3,8 @@
 #
 #     tools/ref/goldens.sh REF WAD OUT
 #
-# REF is the git commit of id's code as imported, unchanged (D1's first commit). The reference build is that code
+# REF is the git commit of id's code as imported, unchanged (D1's first commit; tools/ref/REF). It must be in the
+# clone: a squash merge or a shallow clone would lose it. The reference build is that code
 # with tools/ref/ref.patch (v1.9's version and id's two memory bugs, nothing else) and the headless I_ layer in
 # host/, compiled and run as a 32-bit x86 program in Docker: the platform id's linuxdoom was written for.
 #
@@ -27,12 +28,17 @@ cd /w
 for d in 1 2 3; do
     HOME=/w DOOMSUM=1 DOOMWADDIR=/w /w/doomref -timedemo demo$d -nodraw > run$d.log 2>&1 || true
     grep '^tic ' run$d.log > demo$d.sum || true
+    n=$(grep -c '^tic ' run$d.log || true)
+    # The demo must run to its end: -timedemo's last line counts the gametics, one tic line each.
+    grep -q "timed $n gametics" run$d.log || { echo "goldens: demo$d stopped early: $(tail -1 run$d.log)" >&2; exit 1; }
 done
 tar -cf - demo1.sum demo2.sum demo3.sum
 RUN
-docker build -q --platform linux/386 -t one-off-doom-ref32 tools/ref > /dev/null
+# The image is named by its Dockerfile's hash, so worktrees with different Dockerfiles never share one.
+IMG=one-off-doom-ref32:$(sha256sum tools/ref/Dockerfile | cut -c1-12)
+docker build -q --platform linux/386 -t "$IMG" tools/ref > /dev/null
 tar -ch -C "$W/ref" doom doom.wad run.sh \
-    | docker run --rm -i --platform linux/386 one-off-doom-ref32 sh -c 'mkdir /w && tar -x -C /w && sh /w/run.sh' \
+    | docker run --rm -i --platform linux/386 "$IMG" sh -c 'mkdir /w && tar -x -C /w && sh /w/run.sh' \
     | tar -x -C "$OUT"
 for d in 1 2 3; do
     n=$(wc -l < "$OUT/demo$d.sum")

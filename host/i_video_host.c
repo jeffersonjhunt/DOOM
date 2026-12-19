@@ -4,9 +4,13 @@
  * the minimal patch (tools/ref, make goldens). Both print the same lines, so they can be compared tic for tic.
  *
  * With DOOMSUM set in the environment, I_StartFrame prints one line per frame while a level is on:
- *     tic N rnd R mobjs M sum S
- * R is P_Random's index; M the map objects; S an FNV-1a hash of every map object's position, angle, health and
- * state. With -timedemo, DOOM runs one tic a frame, so each line is a tic. */
+ *     tic N gt G rnd R prnd P mobjs M sum S
+ * G is gametic; R and P are M_Random's and P_Random's indexes; M the map objects; S an FNV-1a hash of:
+ *   - every map object: type, position, momentum, angle, flags, health, state and its tics;
+ *   - every player in the game: health, armour, ammo and its maximums, weapons owned, the weapon up and the one
+ *     coming, powers, keys, the kill, item and secret counts, the view height, and both weapon sprites' states;
+ *   - every sector: floor and ceiling heights, light level and special.
+ * With -timedemo, DOOM runs one tic a frame, so each line is a tic. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +20,7 @@
 #include "i_video.h"
 #include "v_video.h"
 #include "p_local.h"
+#include "r_state.h"
 
 extern int prndindex;
 
@@ -27,11 +32,16 @@ static void sum(unsigned *h, unsigned v)
     *h *= 16777619u;
 }
 
+static unsigned stateof(state_t *s)
+{
+    return s ? (unsigned)(s - states) : 0xFFFFFFFFu;
+}
+
 void I_StartFrame(void)
 {
     thinker_t *th;
     unsigned h = 2166136261u;
-    int n = 0;
+    int n = 0, p, i;
 
     /* gamestate starts at GS_LEVEL (0) before any level is set up, so check the thinker list is made too. */
     if (!getenv("DOOMSUM") || gamestate != GS_LEVEL || !thinkercap.next)
@@ -39,15 +49,54 @@ void I_StartFrame(void)
     for (th = thinkercap.next; th != &thinkercap; th = th->next)
         if (th->function.acp1 == (actionf_p1)P_MobjThinker) {
             mobj_t *m = (mobj_t *)th;
+            sum(&h, (unsigned)m->type);
             sum(&h, (unsigned)m->x);
             sum(&h, (unsigned)m->y);
             sum(&h, (unsigned)m->z);
+            sum(&h, (unsigned)m->momx);
+            sum(&h, (unsigned)m->momy);
+            sum(&h, (unsigned)m->momz);
             sum(&h, (unsigned)m->angle);
+            sum(&h, (unsigned)m->flags);
             sum(&h, (unsigned)m->health);
-            sum(&h, (unsigned)(m->state - states));
+            sum(&h, stateof(m->state));
+            sum(&h, (unsigned)m->tics);
             n++;
         }
-    printf("tic %lu rnd %d mobjs %d sum %08x\n", tic++, prndindex, n, h);
+    for (p = 0; p < MAXPLAYERS; p++)
+        if (playeringame[p]) {
+            player_t *pl = &players[p];
+            sum(&h, (unsigned)pl->health);
+            sum(&h, (unsigned)pl->armorpoints);
+            sum(&h, (unsigned)pl->armortype);
+            for (i = 0; i < NUMAMMO; i++) {
+                sum(&h, (unsigned)pl->ammo[i]);
+                sum(&h, (unsigned)pl->maxammo[i]);
+            }
+            for (i = 0; i < NUMWEAPONS; i++)
+                sum(&h, (unsigned)pl->weaponowned[i]);
+            sum(&h, (unsigned)pl->readyweapon);
+            sum(&h, (unsigned)pl->pendingweapon);
+            for (i = 0; i < NUMPOWERS; i++)
+                sum(&h, (unsigned)pl->powers[i]);
+            for (i = 0; i < NUMCARDS; i++)
+                sum(&h, (unsigned)pl->cards[i]);
+            sum(&h, (unsigned)pl->killcount);
+            sum(&h, (unsigned)pl->itemcount);
+            sum(&h, (unsigned)pl->secretcount);
+            sum(&h, (unsigned)pl->viewz);
+            for (i = 0; i < NUMPSPRITES; i++) {
+                sum(&h, stateof(pl->psprites[i].state));
+                sum(&h, (unsigned)pl->psprites[i].tics);
+            }
+        }
+    for (i = 0; i < numsectors; i++) {
+        sum(&h, (unsigned)sectors[i].floorheight);
+        sum(&h, (unsigned)sectors[i].ceilingheight);
+        sum(&h, (unsigned)sectors[i].lightlevel);
+        sum(&h, (unsigned)sectors[i].special);
+    }
+    printf("tic %lu gt %d rnd %d prnd %d mobjs %d sum %08x\n", tic++, gametic, rndindex, prndindex, n, h);
 }
 
 void I_InitGraphics(void) {}

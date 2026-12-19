@@ -278,7 +278,9 @@ view. That is an estimate; D6 measures it.
     and `sprnames` has no `NULL` at its end, which `R_InitSpriteDefs` looks for. AddressSanitizer found both.
 - **On a 64-bit host there's more:** pointers kept in `int`s, and arrays of pointers sized `n*4`. The OO-2's
   pointers are 4 bytes, so `n*4` is right there, but `int` is 16 bits, so a pointer kept in one breaks there too.
-  The fixes (`sizeof`, `intptr_t`, separate string defaults) are right on both.
+  The fixes (`sizeof`, `intptr_t`, separate string defaults, `int32_t` for the WAD's 4-byte field) hold on both.
+- **WAD structures with `int` fields** are 4 bytes in the WAD but 2 under oocc: `maptexture_t`'s `masked` (a
+  `boolean`, an enum) and `patch_t`'s `columnofs`. They are D2's integer pass.
 - **`char` must be signed.** `ticcmd_t`'s `forwardmove` and `sidemove` are plain `char`. On ARM `char` is unsigned,
   so a recorded `-40` became `216`, and the demo went wrong from its first tic. cc65, so oocc, also defaults to
   unsigned. The port builds with `-fsigned-char` on the host and `--signed-chars` in oocc.

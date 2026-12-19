@@ -87,7 +87,7 @@ typedef struct
     boolean		masked;	
     short		width;
     short		height;
-    int			columndirectory;	// OBSOLETE	/* OO-2: 4 bytes in the WAD, whatever a pointer's size */
+    int32_t		columndirectory;	// OBSOLETE	/* OO-2: 4 bytes in the WAD, whatever a pointer's or an int's size */
     short		patchcount;
     mappatch_t	patches[1];
 } maptexture_t;

@@ -94,6 +94,8 @@ signed everywhere).
     `memset` sizes, the zone allocator's sizes.
   - Under oocc, `FixedMul` and `FixedDiv` become 32-bit versions without `long long`.
   - oocc builds with `--signed-chars`: `ticcmd_t`'s moves are plain `char` (findings §13).
+  - The WAD's structures keep their 4-byte fields: `maptexture_t`'s `masked` and `patch_t`'s `columnofs` become
+    `int32_t` (findings §13).
   - The host can't show a narrowing, as its `int` is 32 bits. oocc's warnings guide it, and D4's demos on the card
     prove it.
 - **The zone:** `Z_Init` over `mem_alloc` banks. A block never crosses a bank. The zone cache is purgeable, as id
