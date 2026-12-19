@@ -16,6 +16,7 @@ struct lump { int32_t pos, size; char name[8]; };
 static unsigned fh;
 static struct lump *dir;
 static unsigned nlumps;
+static unsigned long wadsize;
 static uint32_t crctab[256];
 
 static int fail(const char *what, unsigned e)
@@ -58,6 +59,10 @@ static unsigned long load(unsigned i)
     void *p;
     unsigned long size = (unsigned long)dir[i].size, pages = (size + 255UL) / 256UL;
     unsigned e;
+    if (dir[i].pos < 0 || dir[i].size < 0 || (unsigned long)dir[i].pos + size > wadsize) {
+        printf("s3: FAIL lump %u: %ld bytes at %ld, past the file's end\n", i, (long)dir[i].size, (long)dir[i].pos);
+        return 0;
+    }
     if (pages == 0) pages = 1;
     if ((e = mem_alloc((unsigned)pages, size > 0x10000UL ? MAF_CROSS : 0u, 0, &p)) != 0) { fail("mem_alloc", e); return 0; }
     if ((e = fs_seek(fh, dir[i].pos, FSS_SET, 0)) != 0) { fail("seek", e); mem_free(p); return 0; }
@@ -105,17 +110,22 @@ int main(void)
     ms = tm_ms() - t0;
     if ((e = fs_read(fh, head, 12, &done)) != 0 || done != 12 || memcmp(head, "IWAD", 4) != 0)
         return fail("header", e ? e : 1u), 1;
+    if ((e = fs_seek(fh, 0, FSS_END, &wadsize)) != 0) return fail("seek", e), 1;
+    /* A directory the program can hold: one malloc block, under 64 KB (size_t is 16 bits), and inside the file. */
+    if (*(int32_t *)(head + 4) <= 0 || *(int32_t *)(head + 4) > 4000L || *(int32_t *)(head + 8) < 12L
+        || (unsigned long)*(int32_t *)(head + 8) + (unsigned long)*(int32_t *)(head + 4) * 16UL > wadsize)
+        return fail("the header's directory", 0), 1;
     nlumps = (unsigned)*(int32_t *)(head + 4);
     ofs = (unsigned long)*(int32_t *)(head + 8);
     printf("s3: open %lu ms\n", ms);
 
     t0 = tm_ms();
-    dir = malloc(nlumps * sizeof *dir);
+    dir = malloc((size_t)((unsigned long)nlumps * sizeof *dir));     /* under 64,000 bytes: checked above */
     if (!dir) return fail("no memory for the directory", 0), 1;
     if ((e = fs_seek(fh, (long)ofs, FSS_SET, 0)) != 0) return fail("seek", e), 1;
     if (!readto((unsigned long)dir, (unsigned long)nlumps * sizeof *dir)) return 1;
     printf("s3: directory %u bytes in %lu ms\n", nlumps * (unsigned)sizeof *dir, tm_ms() - t0);
-    printf("s3: lumps %u\n", nlumps);
+    printf("s3: %u lumps\n", nlumps);
 
     /* The sequential speed: the first 1 MB of the file, into one 64 KB block, 32 KB a read. */
     if ((e = mem_alloc(256u, 0, 0, &buf)) != 0) return fail("mem_alloc", e), 1;
@@ -128,7 +138,7 @@ int main(void)
     mem_free(buf);
 
     /* E1M1: its marker, then the ten lumps after it. */
-    if ((m = find("E1M1", 0)) < 0) return fail("no E1M1", 0), 1;
+    if ((m = find("E1M1", 0)) < 0 || (unsigned)m + 10u >= nlumps) return fail("no E1M1 and ten lumps after it", 0), 1;
     t0 = tm_ms();
     total = 0;
     for (i = 1; i <= 10u; ++i) {

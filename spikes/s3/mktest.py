@@ -31,13 +31,13 @@ def main(argv):
 
     m = names.index("E1M1")
     total = sum(lumps[m + i][1] for i in range(1, 11))
-    expect = ["s3: lumps %d" % n, "s3: E1M1 10 lumps %d bytes" % total,
+    expect = ["s3: %d lumps" % n, "s3: E1M1 10 lumps %d bytes" % total,
               crc(names.index("PLAYPAL")), crc(names.index("SIDEDEFS", m)), crc(names.index("TITLEPIC"))]
     out = ["# S3: made by mktest.py from the WAD; never committed.", "fail s3: FAIL", "wait SYSTEM:/> ",
            "usb S3TEST\\r"] + ["wait " + e for e in expect] + ["wait s3: done", "wait SYSTEM:/> "]
     with open(argv[2], "w") as f:
         f.write("\n".join(out) + "\n")
-    print("mktest: %d lumps; checks %s" % (n, ", ".join(e.split()[2] if "crc" in e else e.split()[1] for e in expect)))
+    print("mktest: %d lumps; checks the count, E1M1's total and three CRCs" % n)
     return 0
 
 

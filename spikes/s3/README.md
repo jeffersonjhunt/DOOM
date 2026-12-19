@@ -34,6 +34,10 @@ error, never a skip.**
 - no volume on the card;
 - one byte of `TITLEPIC` changed, in its second bank: a different CRC;
 - reads allowed to cross a bank: `FS_READ` refuses `TITLEPIC`'s.
+- `PLAYPAL`'s size in the directory set past the file's end: the program refuses the lump.
+
+The program also refuses a header whose directory it can't hold (over 4,000 lumps, or outside the file), and an
+E1M1 without ten lumps after it.
 
 ## Result (2026-12-18, SDK 0.2.0, in the emulator at 10.23 MHz)
 
