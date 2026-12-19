@@ -41,9 +41,7 @@ rcsid[] = "$Id: r_data.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #include "doomstat.h"
 #include "r_sky.h"
 
-#if defined(LINUX) || defined(__OOCC__)	/* OO-2: alloca, from src/compat */
-#include  <alloca.h>
-#endif
+/* OO-2: no alloca (R_InitTextures) */
 
 
 #include "r_data.h"
@@ -319,7 +317,7 @@ void R_GenerateLookup (int texnum)
     //  that are covered by more than one patch.
     // Fill in the lump / offset, so columns
     //  with only a single patch are all done.
-    patchcount = (byte *)alloca (texture->width);
+    patchcount = (byte *)Z_Malloc (texture->width, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     memset (patchcount, 0, texture->width);
     patch = texture->patches;
 		
@@ -352,6 +350,7 @@ void R_GenerateLookup (int texnum)
 	{
 	    printf ("R_GenerateLookup: column without a patch (%s)\n",
 		    texture->name);
+	    Z_Free (patchcount);	/* OO-2: alloca's, freed */
 	    return;
 	}
 	// I_Error ("R_GenerateLookup: column without a patch");
@@ -371,6 +370,7 @@ void R_GenerateLookup (int texnum)
 	    texturecompositesize[texnum] += texture->height;
 	}
     }	
+    Z_Free (patchcount);	/* OO-2: alloca's, freed */
 }
 
 
@@ -448,7 +448,7 @@ void R_InitTextures (void)
     names = W_CacheLumpName ("PNAMES", PU_STATIC);
     nummappatches = LONG ( *((int *)names) );
     name_p = names+4;
-    patchlookup = alloca (nummappatches*sizeof(*patchlookup));
+    patchlookup = Z_Malloc ((int32_t)nummappatches*sizeof(*patchlookup), PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     
     for (i=0 ; i<nummappatches ; i++)
     {
@@ -561,6 +561,7 @@ void R_InitTextures (void)
     Z_Free (maptex1);
     if (maptex2)
 	Z_Free (maptex2);
+    Z_Free (patchlookup);	/* OO-2: alloca's, freed */
     
     // Precalculate whatever possible.	
     for (i=0 ; i<numtextures ; i++)
@@ -759,7 +760,7 @@ void R_PrecacheLevel (void)
 	return;
     
     // Precache flats.
-    flatpresent = alloca(numflats);
+    flatpresent = Z_Malloc (numflats, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     memset (flatpresent,0,numflats);	
 
     for (i=0 ; i<numsectors ; i++)
@@ -781,7 +782,7 @@ void R_PrecacheLevel (void)
     }
     
     // Precache textures.
-    texturepresent = alloca(numtextures);
+    texturepresent = Z_Malloc (numtextures, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     memset (texturepresent,0, numtextures);
 	
     for (i=0 ; i<numsides ; i++)
@@ -816,7 +817,7 @@ void R_PrecacheLevel (void)
     }
     
     // Precache sprites.
-    spritepresent = alloca(numsprites);
+    spritepresent = Z_Malloc (numsprites, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     memset (spritepresent,0, numsprites);
 	
     for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
@@ -842,6 +843,9 @@ void R_PrecacheLevel (void)
 	    }
 	}
     }
+    Z_Free (flatpresent);	/* OO-2: alloca's, freed */
+    Z_Free (texturepresent);
+    Z_Free (spritepresent);
 }
 
 

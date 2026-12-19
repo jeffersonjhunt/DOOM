@@ -34,7 +34,7 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #include <malloc.h>
 #include <fcntl.h>
 #include <sys/stat.h>
-#include <alloca.h>
+/* OO-2: no alloca (W_AddFile) */
 #define O_BINARY		0
 #endif
 
@@ -151,6 +151,7 @@ void W_AddFile (char *filename)
     int			startlump;
     filelump_t*		fileinfo;
     filelump_t		singleinfo;
+    filelump_t*		directory = NULL;	/* OO-2: alloca's, from the zone */
     int			storehandle;
     
     // open the file and add to directory
@@ -199,7 +200,7 @@ void W_AddFile (char *filename)
 	header.numlumps = LONG(header.numlumps);
 	header.infotableofs = LONG(header.infotableofs);
 	length = header.numlumps*sizeof(filelump_t);
-	fileinfo = alloca (length);
+	fileinfo = directory = Z_Malloc (length, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
 	lseek (handle, header.infotableofs, SEEK_SET);
 	read (handle, fileinfo, length);
 	numlumps += header.numlumps;
@@ -224,6 +225,8 @@ void W_AddFile (char *filename)
 	strncpy (lump_p->name, fileinfo->name, 8);
     }
 	
+    if (directory)
+	Z_Free (directory);	/* OO-2: alloca's, freed */
     if (reloadname)
 	close (handle);
 }
@@ -245,6 +248,7 @@ void W_Reload (void)
     int			handle;
     int32_t		length;	/* OO-2: 32 bits where an int is 16 */
     filelump_t*		fileinfo;
+    filelump_t*		directory;	/* OO-2: alloca's, from the zone */
 	
     if (!reloadname)
 	return;
@@ -256,7 +260,7 @@ void W_Reload (void)
     lumpcount = LONG(header.numlumps);
     header.infotableofs = LONG(header.infotableofs);
     length = (int32_t)lumpcount*sizeof(filelump_t);	/* OO-2: in 32 bits; an int is 16 */
-    fileinfo = alloca (length);
+    fileinfo = directory = Z_Malloc (length, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     lseek (handle, header.infotableofs, SEEK_SET);
     read (handle, fileinfo, length);
     
@@ -274,6 +278,7 @@ void W_Reload (void)
 	lump_p->size = LONG(fileinfo->size);
     }
 	
+    Z_Free (directory);	/* OO-2: alloca's, freed */
     close (handle);
 }
 
