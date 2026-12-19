@@ -196,3 +196,19 @@ compared ([spikes/s1/README.md](../spikes/s1/README.md)).
 - **linuxdoom's `double` `FixedDiv2` and exact integer division agree** past the clamp (S1's README). D3 can use
   the integer division without risk to the demos.
 
+## 10. Measured: the tile-layer frame buffer (spike S2)
+
+[spikes/s2/README.md](../spikes/s2/README.md) has the layout and the test.
+
+- **The layout works as planned.** The screen is the tile layer, 320 × 240 doubled.
+  - Each column of 15 tiles has a 4 KB slot of its own, so a screen column is one run of bytes 16 apart, and S1's
+    column loop draws it unchanged.
+  - A slot that would cross a bank is skipped, so no column ever does. The map can name any tile.
+  - It was checked by 520 pixels across two buffers and a flip.
+- **The aperture costs nothing extra.** A full 320 × 240 fill through it takes 429 ms, about 57 cycles a pixel: S1's
+  figure for RAM.
+- **The flip is free.** One `vid_layer` names the other buffer, and the card takes it at the next vertical blank.
+- **One rule for D5:** a buffer's slots are found when it is made, from the aperture address `vid_map` gives. The
+  address holds only until a draw command names the surface, so a renderer that also draws with commands (the
+  status bar, say) must map the surface again, and if the address has moved, find the slots again and rewrite the map.
+
