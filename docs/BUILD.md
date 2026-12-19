@@ -57,6 +57,10 @@ make clean
 - `DOOM.APP` also holds `FXTAB.BIN`, FixedMul's 512 KB quarter-square table (`tools/mkfxtab.py`, from code, not
   the WAD), and the card has `DOOMTEST.816` beside the bundle: the port's assembly against its C references
   (`src/test/doomtest.c`). Type `DOOMTEST` at the `GAMES:/>` prompt.
+- `make profile` runs DEMO1 without drawing on the card and samples where the time goes (`tools/ooprof.py`): the
+  share of samples in each function, and for oocc's helpers the functions that call them. It writes
+  `build/profile.txt`, and `build/profile.txt.raw`, which `tools/ooprof.py` takes in place of the card to report
+  the same run again.
 - `make test` runs `test/doomtest.test` (DOOMTEST passes), then the card's tests made from the reference build's
   goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's

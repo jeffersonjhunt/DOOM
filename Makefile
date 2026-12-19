@@ -62,8 +62,9 @@ all: $(B)/$(NAME).816
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
 	host/i_video_host.c host/i_sound_host.c src/port/oodata.c
-# The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference
-OO2OWN   := src/oo2/fixed.s
+# The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
+# p_sight.c's
+OO2OWN   := src/oo2/fixed.s src/oo2/sight.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
 OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -I$(GEN)
 vpath %.c src/oo2 src/port host doom
@@ -110,14 +111,20 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 
 # DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
 # 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN.
-$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s \
+$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/fixed.s src/oo2/sight.s \
 		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
 		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
 	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 \
 		-I $(OO2SDK)/include -o $@ \
-		src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s $(OO2SDK)/lib/os.lib
+		src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/fixed.s src/oo2/sight.s $(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img
+
+# Where DEMO1's game logic spends its time on the card (tools/ooprof.py): the program counter read every 100 ms of
+# machine time, each sample named by its function. A record, not a test. Writes build/profile.txt and .raw.
+profile: $(B)/doom.img
+	python3 -I tools/ooprof.py $(OO2SDK) $(B)/doom.img $(B)/$(NAME).816 $(B)/$(NAME).lbl $(B)/$(NAME).map \
+		'DOOM -timedemo demo1 -nodraw' realtics 100 $(B)/profile.txt
 
 $(B)/doom.img: $(B)/GAMES.OOF Makefile $(SDKDEP)
 	$(OO2SDK)/bin/oo2-mkcard --file GAMES.OOF=$(B)/GAMES.OOF \
