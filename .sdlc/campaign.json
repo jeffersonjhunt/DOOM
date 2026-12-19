@@ -1,0 +1,64 @@
+{
+  "task": "One Off Doom: DOOM (linuxdoom-1.10) on the OO-2 under OODOS 2.x with sound and music, software first, then on each new OO-2 capability to 30 fps (PLAN.md: S1-S3, D0-D11, P1-P2, X1-X7)",
+  "tier": "campaign",
+  "class": "behaviour",
+  "class_why": "",
+  "dial": {
+    "what": "code that decides what the system does",
+    "testing": "the suites mapped to what changed, per unit; ONE gate at the end of the branch",
+    "review": "one adversarial round after the gate; a second only for real findings in a fix",
+    "guards": "a new guard must be shown to fail \u2014 unless that is obvious from reading it"
+  },
+  "why": "a whole program over 24 units and months; GPL source imported and changed; several artifacts (the bundle, a sound bank, rendered music, card images); each unit undeployed (verified in the emulator, ships nothing to a runtime); feeds requirements to oo-2, oodos and ooap",
+  "issue": "1",
+  "needs_acceptance": true,
+  "required_phases": [
+    "survey",
+    "intake",
+    "plan",
+    "isolate",
+    "implement",
+    "verify",
+    "review",
+    "land",
+    "deploy",
+    "observe",
+    "release"
+  ],
+  "completed": [
+    "survey",
+    "intake"
+  ],
+  "evidence": {
+    "survey": {
+      "text": "Surveyed 2026-12-18: id's DOOM release (linuxdoom-1.10 at a77dfb96, ~45k lines, 32-bit int and long long assumptions, 64 KB of static tables); the registered v1.9 IWAD (MD5 1cd63c5d..., 2,194 lumps, 11 over 64 KB, 122 DMX sounds, 45 MUS songs); the OO-2 SDK 0.2.0 (oocc 1.5: 16-bit int, no long long, no float, objects within one bank, 64 KB data bank; OODOS 2.9); oo-2 hw/design.md Video (layers incl. tile 320x240 doubled, aperture, draw commands, no textured column/span) and video-card-hw.md (ECP5, soft core, 170 MB/s SDRAM); Sound (ES5503 16 voices, 8 MB store, no live voice changes, streams); ooap (16.16 FXMUL/FXDIV, DOOM.MC sketched, not yet fitted or in OODOS). Measured in the emulator: FixedMul in C ~2,400 cycles, the column loop in C ~190 cycles a pixel (spikes/bench); the 33rd sound load is E_FULL with 99.6% of the store free, OODOS's SND_OBJECTS (spikes/sndlim). Written up in docs/findings.md, docs/requirements.md, reference/sound-objects.md.",
+      "at": "2026-12-19T02:03:55Z"
+    },
+    "intake": {
+      "text": "Issue 1 filed (the campaign: goal, phases, the owner's decisions of 2026-12-18 quoted, five numbered questions with recommendations), in Waiting on owner on the DOOM board; the 24 units filed as issues 2-25 with milestones (Software baseline, Requirements, One Off Doom 1.0), labels and their dependencies",
+      "at": "2026-12-19T02:04:02Z"
+    }
+  },
+  "started": "2026-12-19T02:03:55Z",
+  "config": {
+    "claude_md": "/home/codemonkey/workspace/Edda/games/DOOM.worktrees/chore-1-campaign/CLAUDE.md",
+    "overrides": {
+      "tracker": "gitea",
+      "roles.coordinator": "claude-coord",
+      "roles.builder": "claude-builder",
+      "release.merge_by": "host",
+      "verify.require_negative": "true"
+    },
+    "override_problems": [],
+    "merge_by": "host",
+    "require_negative": true,
+    "release_model": "branch",
+    "tracker": "gitea",
+    "merge_via": "pull-request",
+    "acceptance": "required",
+    "roles": {
+      "coordinator": "claude-coord",
+      "builder": "claude-builder"
+    }
+  }
+}
