@@ -58,6 +58,8 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
   - Read the directory, then read lumps with `fs_read` into heap blocks.
   - **Measure:** the open time, the read speed in KB/s, and the time to read E1M1's lumps.
   - **Done:** the lump count and a CRC of three lumps match the host's.
+  - *Measured 2026-12-18:* open 13 ms, the directory 22 ms, about 1.8 MB/s in sequence, E1M1's lumps 79 ms
+    (findings §11).
 
 ## D0 — Scaffold
 
@@ -104,6 +106,9 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
 ## D3 — Fixed point and tables in assembly
 
 - S1's `FixedMul`/`FixedDiv` go into the build. `SlopeDiv` and `R_PointToAngle` follow if they measure hot.
+- **The exact 16-bit forms** (findings §12): a `FixedMul` for one 16-bit factor (angles and sines, map values),
+  sine and cosine as a 16-bit magnitude and a sign, angles kept to their top 16 bits where only those are used.
+  Each changes no result, so the demos stay in sync.
 - Each has a C reference, and a test program (`DOOMTEST`) that compares the two on 10,000 inputs on the card.
 - **Measure:** game-logic tics a second on `DEMO1`, headless.
 - **Done:** DOOMTEST passes on the card.
@@ -130,6 +135,11 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
 
 - `R_DrawColumn`, `R_DrawSpan`, the fuzz column and the translated column, in assembly, over the tile layout.
 - Low detail is the default, and the view size is set by `screenblocks` as in DOOM.
+- **One exact renderer** (the owner, 2026-12-18): it matches linuxdoom pixel for pixel, and the pixel tests run
+  on it. The steppers that run across the screen (`rw_scale`, `topfrac`, `bottomfrac`) stay 32-bit.
+- **A lossy setting, only if it measures:** 7.9 columns and 6.10 spans, as a variant of the inner loops (like low
+  detail), never a second renderer. D6 times it against the exact loop. It goes in only if the gain is worth it,
+  is off for the pixel tests, and retires when X2 puts the columns and spans on the card.
 - **Measure:** frames a second, and per-frame time in the BSP walk, the walls, the planes and the sprites. Use E1M1
   and `DEMO1`, at each of three view sizes.
 - **Done:** E1M1's first `DEMO1` frame matches the host renderer's image at the sampled points, and a full `DEMO1`

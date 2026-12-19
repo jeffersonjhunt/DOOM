@@ -217,3 +217,55 @@ compared ([spikes/s1/README.md](../spikes/s1/README.md)).
     until a draw command names the surface, so a renderer that also draws with commands (the status bar, say) must
     map the surface again, and if the address has moved, find the slots again and rewrite the map.
 
+## 11. Measured: reading the WAD (spike S3)
+
+[spikes/s3/README.md](../spikes/s3/README.md) has the method and the check.
+
+- **The WAD reads correctly on the OO-2.** It sits on a volume of its own, `WAD:`. The lump count, E1M1's lumps and
+  three CRCs match the host's. One of the three, `TITLEPIC`, is over 64 KB and was read across a bank.
+- **Speed, in the emulator:** opening takes 13 ms, the directory 22 ms, and E1M1's ten lumps 79 ms. Reading in
+  sequence runs at about **1.8 MB/s**.
+- **For D2:**
+  - Load per level, as DOOM's zone does. The whole WAD would take about 6 s.
+  - A lump over 64 KB is read in pieces that never cross a bank (`FS_READ` refuses one that does), and C reaches
+    its bytes by address, not by pointer arithmetic.
+
+## 12. 16-bit arithmetic: what can be narrowed
+
+A review of id's source (from a Claude chat session, 2026-12-18), checked here against linuxdoom and S1's
+measurements. Doom8088, which runs DOOM on 16-bit PCs, does much of this and is a reference (GPL-2.0, like
+linuxdoom).
+
+**Exact: no result changes, so the demos still sync.**
+- **Angles:** the sine table's index uses only the top 13 bits of a 32-bit angle, so the top 16 are enough there.
+  The player's turning is already 16-bit.
+- **Sine and cosine:** never beyond ±65,535, so a 16-bit magnitude and a sign hold them.
+- **Map vertices, lines and sector heights:** whole 16-bit numbers in the WAD.
+- **Multiplies with one 16-bit side** cost less. S1's `FixedMul` already skips the zero halves: 465 cycles with
+  one 16-bit side, against 716. A routine made for the case would skip its tests too.
+
+**Lossy: some pixels change against linuxdoom.**
+- **Columns in 7.9:** about 3% of wall pixels take the next texel, never more than one off. 7.9 also wraps at 128
+  by itself, which is DOOM's `& 127`. 8.8 doubles the errors.
+- **Spans in 6.10:** some floor and ceiling pixels change. The DOS version's assembly used 6.10, but linuxdoom's C
+  steps each direction in full 16.16 (`r_draw.c`), and linuxdoom is the reference here.
+- **Wall scale in 7.9,** where it's used in a multiply: wall edges move about 0.04 pixels on average.
+
+**Must stay wide.**
+- **Steppers across the screen** (`rw_scale`, `topfrac`, `bottomfrac`): their rounding adds up over as many as 320
+  columns. In 8.8, wall edges were off by 5.5 pixels on average and 79 at worst.
+- **The view position, object positions and momentum:** narrower would desync the demos.
+- **`finetangent` near its ends, and some divides:** the values don't fit in 16 bits.
+
+**The saving, against S1.** The review estimated 20 cycles a pixel saved by a 16-bit fraction step. S1's column
+loop already steps only 24 bits, and the fraction can't stay in the accumulator because the texture and colour-map
+look-ups need it. So a 7.9 loop would save about 7-10 of S1's 58 cycles a pixel: about 35-50 ms a frame at full
+view. That is an estimate; D6 measures it.
+
+**What the port does** (the owner, 2026-12-18; PLAN.md D3 and D6):
+- the exact forms go in, in D3;
+- the lossy column and span formats are a setting, only if D6 measures them worth it, and they retire when X2
+  puts the columns and spans on the card;
+- the card's draw commands are exact to linuxdoom's 16.16, so software and hardware frames match
+  (requirements.md, Tier 2).
+
