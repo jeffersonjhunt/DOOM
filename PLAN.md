@@ -124,7 +124,9 @@ In three pull requests (the owner, 2026-12-18, on #7):
    - **Done:** the card's test, made from the host's start-up (`tools/mkboottest.py`), sees DOOM through `R_Init`
      and `ST_Init`, reading the port PWAD to the host's checksum.
 3. **E1M1 loads on the card.** `SIDEDEFS` over 64 KB (E2M7's, 67,560 bytes) is read in pieces by
-   `P_LoadSideDefs`; after `ST_Init`, the card stops today on a 68,168-byte request. **The stack:** measure the
+   `P_LoadSideDefs`; after `ST_Init`, the card stops today on a 68,168-byte request (`TITLEPIC`), and so does the
+   host, whose zone is a bank a block too. A host run of the title loop joins the tests, so the demos aren't the
+   host's only start. **The stack:** measure the
    deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin (8 KB until then). **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and
    sectors, matching the host.
 

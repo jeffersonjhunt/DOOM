@@ -102,8 +102,21 @@ M_DrawText
 
 
 
-/* OO-2: m_misc.h. The pieces are counted from buf as integers, so a buffer may cross a bank. */
+/* OO-2: m_misc.h. The pieces are counted from buf as integers, so a buffer may cross a bank, and each stops at a
+ * bank's end, as OODOS's file calls take a buffer within one bank. */
 #define OO_PIECE	0x4000
+
+static unsigned OO_Piece (void* buf, int32_t done, int32_t length)
+{
+    int32_t	n = length - done;
+    int32_t	room = 0x10000L - (int32_t)(((uintptr_t)buf + done) & 0xffff);	/* to the bank's end */
+
+    if (n > OO_PIECE)
+	n = OO_PIECE;
+    if (n > room)
+	n = room;
+    return (unsigned)n;
+}
 
 int32_t M_Read (int handle, void* buf, int32_t length)
 {
@@ -112,7 +125,7 @@ int32_t M_Read (int handle, void* buf, int32_t length)
 
     for (done = 0; done < length; done += n)
     {
-	n = read (handle, (void*)((uintptr_t)buf + done), (unsigned)(length - done < OO_PIECE ? length - done : OO_PIECE));
+	n = read (handle, (void*)((uintptr_t)buf + done), OO_Piece (buf, done, length));
 	if (n <= 0)
 	    break;
     }
@@ -126,7 +139,7 @@ int32_t M_Write (int handle, void* buf, int32_t length)
 
     for (done = 0; done < length; done += n)
     {
-	n = write (handle, (void*)((uintptr_t)buf + done), (unsigned)(length - done < OO_PIECE ? length - done : OO_PIECE));
+	n = write (handle, (void*)((uintptr_t)buf + done), OO_Piece (buf, done, length));
 	if (n <= 0)
 	    break;
     }

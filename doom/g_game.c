@@ -1539,6 +1539,8 @@ void G_RecordDemo (char* name)
     i = M_CheckParm ("-maxdemo");
     if (i && i<myargc-1)
 	maxsize = (int32_t)atoi(myargv[i+1])*1024;	/* OO-2: in 32 bits; an int is 16 */
+    if (maxsize > Z_MaxBlock ())	/* OO-2: a block is at most a bank (z_zone.c): a shorter demo, not an error */
+	maxsize = Z_MaxBlock ();
     demobuffer = Z_Malloc (maxsize,PU_STATIC,NULL); 
     demoend = demobuffer + maxsize;
 	

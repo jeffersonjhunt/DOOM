@@ -50,6 +50,7 @@ void	Z_Init (void);
 void*	Z_Malloc (int32_t size, int tag, void *ptr);	/* OO-2: 32 bits where an int is 16 */
 void    Z_Free (void *ptr);
 void    Z_FreeTags (int lowtag, int hightag);
+int32_t Z_MaxBlock (void);	/* OO-2: the most one block holds, as a zone is a bank (z_zone.c), on the host too */
 void    Z_DumpHeap (int lowtag, int hightag);
 void    Z_FileDumpHeap (FILE *f);
 void    Z_CheckHeap (void);

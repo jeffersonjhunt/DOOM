@@ -28,8 +28,10 @@ FATAL = [
     ("always true or false", re.compile(r"Result of comparison is always (true|false)")),
 ]
 
-# lines[ or segs[, lines + or segs +, & or - before either: not a struct's member (sec->lines[i]), not a longer name
-STRAY = re.compile(r"(?:^|[^>.\w])(?:lines|segs)\s*[\[+]|[-&]\s*(?:lines|segs)\b")
+# lines[ or segs[, lines + or segs +, &, - or + before either, or either assigned to a pointer (li = lines;): not a
+# struct's member (sec->lines[i]), not a longer name
+# and = lines; (id's li = lines; ... li++), or + lines
+STRAY = re.compile(r"(?:^|[^>.\w])(?:lines|segs)\s*[\[+]|[-&+]\s*(?:lines|segs)\b|=\s*(?:lines|segs)\s*[;,)]")
 
 
 def stray(f):

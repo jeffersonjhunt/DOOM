@@ -86,7 +86,9 @@ extern seg_t*		segs;
  * and an element is reached from its number by these, never by segs[i], segs+i or a pointer stepped over them. */
 #ifdef __OOCC__
 /* Numbers here, as oocc warns that the host's choice below is always true or false, and make oocheck fails on that.
- * Each typedef fails to compile if its element outgrows its power of two. */
+ * Each typedef fails to compile if its element outgrows its power of two. seg_t is exactly 32 bytes, so a bank's last
+ * seg includes the bank's last byte, which oocc keeps C objects from (its ABI 9.3) so that a pointer one past an
+ * object stays in its bank: nothing forms such a pointer to a seg or a line, only LINE, SEG, LINENUM and SEGNUM. */
 #define SEGLOG		5
 #define LINELOG		6
 typedef char oo_seglog[sizeof (seg_t) <= (1 << SEGLOG) ? 1 : -1];

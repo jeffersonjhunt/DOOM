@@ -68,8 +68,6 @@ doom/s_sound.c	*vol = 15+ ((snd_SfxVolume-15)	warning: ast16: '-' done in 16-bit
 doom/v_video.c	M_AddToBox (dirtybox, x+width-1, y+height-1);	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# fits: a patch lies within the screen
 doom/w_wad.c	numlumps += header.numlumps;	warning: ast16: '+=' into 16-bit 'int' of a 'long'	# fits: a WAD has a few thousand lumps
 doom/m_menu.c	G_DeferedInitNew(choice,epi+1,1);	warning: implicit conversion loses integer precision: 'int' to 'skill_t' [-Wimplicit-int-conversion]	# fits: a skill menu choice, 0 to 4
-doom/m_misc.c	n = read (handle, (void*)((uintptr_t)buf + done), (unsigned)(length - done < OO_PIECE ? length - done : OO_PIECE));	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: at most OO_PIECE, 16 KB
-doom/m_misc.c	n = write (handle, (void*)((uintptr_t)buf + done), (unsigned)(length - done < OO_PIECE ? length - done : OO_PIECE));	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: at most OO_PIECE, 16 KB
 doom/p_enemy.c	d[2]=tdir;	warning: implicit conversion loses integer precision: 'int' to 'dirtype_t' [-Wimplicit-int-conversion]	# fits: a direction, DI_EAST to DI_NODIR, 0 to 8
 doom/p_enemy.c	olddir = actor->movedir;	warning: implicit conversion loses integer precision: 'int' to 'dirtype_t' [-Wimplicit-int-conversion]	# fits: movedir holds a direction, 0 to 8
 doom/p_inter.c	P_GiveAmmo (player, i, 1);	warning: implicit conversion loses integer precision: 'int' to 'ammotype_t' [-Wimplicit-int-conversion]	# fits: i counts the ammo types, below NUMAMMO
@@ -81,3 +79,4 @@ doom/r_data.c	numtextures2 = LONG(*maptex2);	warning: implicit conversion loses 
 doom/r_main.c	memset (p, 0, size);	warning: implicit conversion loses integer precision: 'int32_t' (aka 'long') to 'unsigned int' [-Wimplicit-int-conversion]	# fits: Z_Malloc has refused a size over a bank's room
 doom/st_stuff.c	oldweaponsowned[i] = plyr->weaponowned[i];	warning: implicit conversion loses integer precision: 'int' to 'boolean' (aka 'unsigned char') [-Wimplicit-int-conversion]	# fits: weaponowned holds 0 or 1 (d_player.h)
 doom/z_zone.c	if ((uintptr_t)p - (uintptr_t)zones[k] < (uintptr_t)zones[k]->size)	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: uintptr_t is 32 bits under oocc; clang's MSP430 has 16-bit pointers
+doom/m_misc.c	return (unsigned)n;	warning: ast16: explicit cast of 'long' to 16-bit 'unsigned int'	# fits: n is capped at OO_PIECE (16 KB) and at the room to the bank's end

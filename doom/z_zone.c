@@ -71,6 +71,7 @@ memzone_t*	mainzone;	/* OO-2: the zone being worked on, one of zones[] */
 #define ZONES		96
 static memzone_t*	zones[ZONES];
 static int		lastzone;	/* where the last Z_Malloc found room: the next starts there */
+static boolean		nopurge;	/* Z_MallocZone takes only free room, evicting nothing (Z_Malloc) */
 
 static memzone_t* Z_ZoneOf (void* p)	/* OO-2: the zone holding p */
 {
@@ -256,7 +257,7 @@ Z_MallocZone	/* OO-2: id's Z_Malloc, in mainzone; NULL where it had no room */
 	
 	if (rover->user)
 	{
-	    if (rover->tag < PU_PURGELEVEL)
+	    if (rover->tag < PU_PURGELEVEL || nopurge)	/* OO-2: nopurge, Z_Malloc's */
 	    {
 		// hit a block that can't be purged,
 		//  so move base past it
@@ -323,7 +324,17 @@ Z_MallocZone	/* OO-2: id's Z_Malloc, in mainzone; NULL where it had no room */
     return (void *) ((byte *)base + sizeof(memblock_t));
 }
 
-/* OO-2: Z_MallocZone in each zone in turn, from where the last found room */
+/* OO-2: the most one block can hold: a zone's room, less its headers, ZONEPAD and rounding (z_zone.h) */
+int32_t Z_MaxBlock (void)
+{
+    return zones[0]->size - (int32_t)sizeof(memzone_t) - (int32_t)sizeof(memblock_t) - ZONEPAD - 4;
+}
+
+/* OO-2: Z_MallocZone in each zone in turn. The zone the last request found room in is tried for free room only; then
+ * each zone after it, evicting cached blocks as id's rover did, and the zone that gives room is where the next request
+ * starts. So eviction goes round all the zones in turn, as id's rover went round its one zone, and doesn't stay in
+ * one bank while the others keep stale cache. Evicting starts at a zone's first block: id's search stops after one
+ * lap from the rover, so from part-way along it can't join the blocks before the rover to those after. */
 void*
 Z_Malloc
 ( int32_t		size,
@@ -333,12 +344,17 @@ Z_Malloc
     void*	p;
     int		k;
 
-    if (size < 0 || size > zones[0]->size - (int32_t)sizeof(memzone_t) - (int32_t)sizeof(memblock_t) - ZONEPAD - 4)
+    if (size < 0 || size > Z_MaxBlock ())
 	I_Error ("Z_Malloc: %li bytes is more than a bank holds", (long)size);
-    for (k = 0; k < ZONES; k++)
+    for (k = 0; k <= ZONES; k++)
     {
 	mainzone = zones[(lastzone + k) % ZONES];
-	if ((p = Z_MallocZone (size, tag, user)) != NULL)
+	nopurge = k == 0;
+	if (k)	/* evicting: from the zone's first block, so all of it can be joined into one (a bank's worth) */
+	    mainzone->rover = mainzone->blocklist.next;
+	p = Z_MallocZone (size, tag, user);
+	nopurge = false;
+	if (p)
 	{
 	    lastzone = (lastzone + k) % ZONES;
 	    return p;

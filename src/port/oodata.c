@@ -22,7 +22,7 @@ static actionf_v actions[] = {
 #define NUMACTIONS ((int)(sizeof(actions) / sizeof(actions[0])))
 
 static const byte* in;          /* the lump being read */
-static uint32_t sum;            /* FNV-1a of every value read, printed so a test can compare it with the host's */
+static uint32_t sum;            /* FNV-1a of every value stored, printed so a test can compare it with the host's */
 
 static int32_t Take (int32_t v)
 {
@@ -42,7 +42,7 @@ static int32_t Get32 (void)
 
     v = in[0] | ((uint32_t)in[1] << 8) | ((uint32_t)in[2] << 16) | ((uint32_t)in[3] << 24);
     in += 4;
-    return Take ((int32_t)v);
+    return (int32_t)v;
 }
 
 static int Get16 (void)
@@ -51,7 +51,7 @@ static int Get16 (void)
 
     v = in[0] | ((unsigned)in[1] << 8);
     in += 2;
-    return (int)Take ((int16_t)v);
+    return (int16_t)v;
 }
 
 /* The lump, checked to be n records of size bytes, cached until the caller frees it */
@@ -80,6 +80,19 @@ static void* Longs (char* name, int32_t n)
     return t;
 }
 
+/* An action's number from its function, 0 for none: the sum is of what was stored, not of what was read */
+static int ActionNum (actionf_p1 f)
+{
+    int k;
+
+    if (!f)
+        return 0;
+    for (k = 0; k < NUMACTIONS; k++)
+        if ((actionf_p1)actions[k] == f)
+            return k + 1;
+    return -1;
+}
+
 #define SIZE16(f) + 2
 #define SIZE32(f) + 4
 
@@ -91,7 +104,6 @@ void OO_LoadData (void)
     state_t* st;
     mobjinfo_t* mi;
 
-    sum = 2166136261UL;
     finetangent = Longs (OO_FINETAN, FINEANGLES / 2);
     finesine = Longs (OO_FINESINE, 5L * FINEANGLES / 4);
     finecosine = &finesine[FINEANGLES / 4];
@@ -125,5 +137,29 @@ void OO_LoadData (void)
 #undef GET32
     }
     Z_Free (l);
+
+    /* The sum of every value as stored: a field too narrow for its value, under oocc or the host, changes it */
+    sum = 2166136261UL;
+    for (i = 0; i < FINEANGLES / 2; i++)
+        Take (finetangent[i]);
+    for (i = 0; i < 5 * (FINEANGLES / 4); i++)
+        Take (finesine[i]);
+    for (i = 0; i <= SLOPERANGE; i++)
+        Take ((int32_t)tantoangle[i]);
+    for (i = 0; i < NUMSTATES; i++)
+    {
+        st = &states[i];
+#define SUMF(f) Take ((int32_t)st->f);
+#define SUMACT(f) Take (ActionNum (st->f.acp1));
+        OO_STATE_FIELDS (SUMF, SUMF, SUMACT)
+#undef SUMF
+    }
+    for (i = 0; i < NUMMOBJTYPES; i++)
+    {
+        mi = &mobjinfo[i];
+#define SUMF(f) Take ((int32_t)mi->f);
+        OO_MOBJINFO_FIELDS (SUMF, SUMF)
+#undef SUMF
+    }
     printf ("OO_LoadData: tables, %i states, %i things: sum %08lx\n", NUMSTATES, NUMMOBJTYPES, (unsigned long)sum);
 }
