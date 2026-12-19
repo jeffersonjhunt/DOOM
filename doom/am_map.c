@@ -730,7 +730,7 @@ AM_Responder
 	}
     }
 
-    return rc;
+    return rc != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
 
 }
 

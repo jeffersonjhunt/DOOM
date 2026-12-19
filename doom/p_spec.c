@@ -152,7 +152,7 @@ void P_InitPicAnims (void)
     
     //	Init animation
     lastanim = anims;
-    for (i=0 ; animdefs[i].istexture != -1 ; i++)
+    for (i=0 ; animdefs[i].istexture != (boolean)-1 ; i++)	/* OO-2: the end's -1, as a boolean holds it (doomtype.h) */
     {
 	if (animdefs[i].istexture)
 	{

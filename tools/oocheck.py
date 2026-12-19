@@ -6,7 +6,9 @@ Each FILE is compiled to OUTDIR/<name>.s with CC65 and FLAGS. It fails (exit 1) 
 that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
   - a shift by 16 or more of an int, which gives 0;
   - a signed constant overflowing;
-  - a pointer converted to an int, which loses its bank, or an int to a pointer.
+  - a pointer converted to an int, which loses its bank, or an int to a pointer;
+  - a comparison oocc finds always true or always false: under oocc an enum (id's boolean too, doomtype.h) is a byte
+    where its values fit one, so a test such as animdefs' istexture != -1 can never end.
 Other warnings are counted, not failed: oocc can't warn of every narrowing (an int32_t assigned to an int is silent),
 so this check is a floor, and the demos on the card (D4) are the proof.
 """
@@ -21,6 +23,7 @@ FATAL = [
     ("constant overflow", re.compile(r"Signed integer constant overflow")),
     ("pointer to int", re.compile(r"loses its bank|Converting pointer to integer")),
     ("int to pointer", re.compile(r"Converting integer to pointer")),
+    ("always true or false", re.compile(r"Result of comparison is always (true|false)")),
 ]
 
 

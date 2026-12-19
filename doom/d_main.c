@@ -338,7 +338,7 @@ void D_Display (void)
 	} while (!tics);
 	wipestart = nowtime;
 	done = wipe_ScreenWipe(wipe_Melt
-			       , 0, 0, SCREENWIDTH, SCREENHEIGHT, tics);
+			       , 0, 0, SCREENWIDTH, SCREENHEIGHT, tics) != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
 	I_UpdateNoBlit ();
 	M_Drawer ();                            // menu is drawn even on top of wipes
 	I_FinishUpdate ();                      // page flip or blit buffer
@@ -816,10 +816,10 @@ void D_DoomMain (void)
     setbuf (stdout, NULL);
     modifiedgame = false;
 	
-    nomonsters = M_CheckParm ("-nomonsters");
-    respawnparm = M_CheckParm ("-respawn");
-    fastparm = M_CheckParm ("-fast");
-    devparm = M_CheckParm ("-devparm");
+    nomonsters = M_CheckParm ("-nomonsters") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    respawnparm = M_CheckParm ("-respawn") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    fastparm = M_CheckParm ("-fast") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    devparm = M_CheckParm ("-devparm") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
     if (M_CheckParm ("-altdeath"))
 	deathmatch = 2;
     else if (M_CheckParm ("-deathmatch"))

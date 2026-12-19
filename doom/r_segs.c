@@ -614,7 +614,7 @@ R_StoreWallRange
     }
     
     // calculate rw_offset (only needed for textured lines)
-    segtextured = midtexture | toptexture | bottomtexture | maskedtexture;
+    segtextured = (midtexture | toptexture | bottomtexture | maskedtexture) != 0;	/* OO-2: texture numbers, 0 or 1 in a boolean (doomtype.h) */
 
     if (segtextured)
     {

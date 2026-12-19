@@ -116,7 +116,7 @@ typedef struct player_s
     // Is wp_nochange if not changing.
     weapontype_t	pendingweapon;
 
-    boolean		weaponowned[NUMWEAPONS];
+    int			weaponowned[NUMWEAPONS];	/* OO-2: int, as id's boolean was: the status bar reads it through an int* (st_stuff.c) */
     int			ammo[NUMAMMO];
     int			maxammo[NUMAMMO];
 
