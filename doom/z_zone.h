@@ -27,6 +27,8 @@
 #ifndef __Z_ZONE__
 #define __Z_ZONE__
 
+#include "doomtype.h"	/* OO-2: int32_t */
+
 #include <stdio.h>
 
 //
@@ -45,7 +47,7 @@
 
 
 void	Z_Init (void);
-void*	Z_Malloc (int size, int tag, void *ptr);
+void*	Z_Malloc (int32_t size, int tag, void *ptr);	/* OO-2: 32 bits where an int is 16 */
 void    Z_Free (void *ptr);
 void    Z_FreeTags (int lowtag, int hightag);
 void    Z_DumpHeap (int lowtag, int hightag);
@@ -57,10 +59,10 @@ int     Z_FreeMemory (void);
 
 typedef struct memblock_s
 {
-    int			size;	// including the header and possibly tiny fragments
+    int32_t			size;	// including the header and possibly tiny fragments	/* OO-2: 32 bits where an int is 16 */
     void**		user;	// NULL if a free block
     int			tag;	// purgelevel
-    int			id;	// should be ZONEID
+    int32_t			id;	// should be ZONEID	/* OO-2: 32 bits where an int is 16 */
     struct memblock_s*	next;
     struct memblock_s*	prev;
 } memblock_t;

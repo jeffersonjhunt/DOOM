@@ -45,7 +45,7 @@ rcsid[] = "$Id: p_map.c,v 1.5 1997/02/03 22:45:11 b1 Exp $";
 
 fixed_t		tmbbox[4];
 mobj_t*		tmthing;
-int		tmflags;
+int32_t		tmflags;	/* OO-2: 32 bits where an int is 16 */
 fixed_t		tmx;
 fixed_t		tmy;
 

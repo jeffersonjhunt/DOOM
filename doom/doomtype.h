@@ -39,6 +39,13 @@ typedef unsigned char byte;
 
 #include <stdint.h>	/* OO-2: intptr_t and uintptr_t, for the places id kept a pointer in an int */
 
+#ifdef __OOCC__
+/* OO-2: id takes abs() of fixed_t values; oocc's abs() takes a 16-bit int, labs() a 32-bit long. */
+#include <stdlib.h>
+#undef abs
+#define abs(x)	labs(x)
+#endif
+
 // Predefined with some OS.
 #ifdef LINUX
 #include <values.h>
@@ -47,13 +54,13 @@ typedef unsigned char byte;
 #define MAXSHORT	((short)0x7fff)
 
 // Max pos 32-bit int.
-#define MAXINT		((int)0x7fffffff)	
+#define MAXINT		((int32_t)0x7fffffff)	/* OO-2: 32 bits, as id meant, where an int is 16 */
 #define MAXLONG		((long)0x7fffffff)
 #define MINCHAR		((char)0x80)
 #define MINSHORT	((short)0x8000)
 
 // Max negative 32-bit integer.
-#define MININT		((int)0x80000000)	
+#define MININT		((int32_t)0x80000000)	/* OO-2: as MAXINT */
 #define MINLONG		((long)0x80000000)
 #endif
 

@@ -471,7 +471,7 @@ A_Punch
 {
     angle_t	angle;
     int		damage;
-    int		slope;
+    int32_t		slope;	/* OO-2: 32 bits where an int is 16 */
 	
     damage = (P_Random ()%10+1)<<1;
 
@@ -479,7 +479,7 @@ A_Punch
 	damage *= 10;
 
     angle = player->mo->angle;
-    angle += (P_Random()-P_Random())<<18;
+    angle += (angle_t)(P_Random()-P_Random())<<18;	/* OO-2: 32 bits where an int is 16 */
     slope = P_AimLineAttack (player->mo, angle, MELEERANGE);
     P_LineAttack (player->mo, angle, MELEERANGE, slope, damage);
 
@@ -505,11 +505,11 @@ A_Saw
 {
     angle_t	angle;
     int		damage;
-    int		slope;
+    int32_t		slope;	/* OO-2: 32 bits where an int is 16 */
 
     damage = 2*(P_Random ()%10+1);
     angle = player->mo->angle;
-    angle += (P_Random()-P_Random())<<18;
+    angle += (angle_t)(P_Random()-P_Random())<<18;	/* OO-2: 32 bits where an int is 16 */
     
     // use meleerange + 1 se the puff doesn't skip the flash
     slope = P_AimLineAttack (player->mo, angle, MELEERANGE+1);
@@ -608,11 +608,11 @@ void P_BulletSlope (mobj_t*	mo)
 
     if (!linetarget)
     {
-	an += 1<<26;
+	an += (angle_t)1<<26;	/* OO-2: 32 bits where an int is 16 */
 	bulletslope = P_AimLineAttack (mo, an, 16*64*FRACUNIT);
 	if (!linetarget)
 	{
-	    an -= 2<<26;
+	    an -= (angle_t)2<<26;
 	    bulletslope = P_AimLineAttack (mo, an, 16*64*FRACUNIT);
 	}
     }
@@ -634,7 +634,7 @@ P_GunShot
     angle = mo->angle;
 
     if (!accurate)
-	angle += (P_Random()-P_Random())<<18;
+	angle += (angle_t)(P_Random()-P_Random())<<18;	/* OO-2: 32 bits where an int is 16 */
 
     P_LineAttack (mo, angle, MISSILERANGE, bulletslope, damage);
 }
@@ -717,7 +717,7 @@ A_FireShotgun2
     {
 	damage = 5*(P_Random ()%3+1);
 	angle = player->mo->angle;
-	angle += (P_Random()-P_Random())<<19;
+	angle += (angle_t)(P_Random()-P_Random())<<19;	/* OO-2: 32 bits where an int is 16 */
 	P_LineAttack (player->mo,
 		      angle,
 		      MISSILERANGE,

@@ -26,6 +26,7 @@
 
 // Needed for action function pointer handling.
 #include "d_think.h"
+#include "doomtype.h"	/* OO-2: int32_t */
 
 typedef enum
 {
@@ -1319,13 +1320,13 @@ typedef struct
     int	deathstate;
     int	xdeathstate;
     int	deathsound;
-    int	speed;
-    int	radius;
-    int	height;
-    int	mass;
+    int32_t	speed;	/* OO-2: 32 bits where an int is 16 */
+    int32_t	radius;
+    int32_t	height;
+    int32_t	mass;
     int	damage;
     int	activesound;
-    int	flags;
+    int32_t	flags;
     int	raisestate;
 
 } mobjinfo_t;

@@ -23,6 +23,8 @@
 #ifndef __W_WAD__
 #define __W_WAD__
 
+#include "doomtype.h"	/* OO-2: int32_t */
+
 
 #ifdef __GNUG__
 #pragma interface
@@ -36,16 +38,16 @@ typedef struct
 {
     // Should be "IWAD" or "PWAD".
     char		identification[4];		
-    int			numlumps;
-    int			infotableofs;
+    int32_t			numlumps;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			infotableofs;	/* OO-2: 32 bits where an int is 16 */
     
 } wadinfo_t;
 
 
 typedef struct
 {
-    int			filepos;
-    int			size;
+    int32_t			filepos;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			size;	/* OO-2: 32 bits where an int is 16 */
     char		name[8];
     
 } filelump_t;
@@ -57,8 +59,8 @@ typedef struct
 {
     char	name[8];
     int		handle;
-    int		position;
-    int		size;
+    int32_t		position;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		size;	/* OO-2: 32 bits where an int is 16 */
 } lumpinfo_t;
 
 
@@ -72,7 +74,7 @@ void    W_Reload (void);
 int	W_CheckNumForName (char* name);
 int	W_GetNumForName (char* name);
 
-int	W_LumpLength (int lump);
+int32_t	W_LumpLength (int lump);	/* OO-2: 32 bits where an int is 16 */
 void    W_ReadLump (int lump, void *dest);
 
 void*	W_CacheLumpNum (int lump, int tag);

@@ -84,7 +84,7 @@ typedef struct
 typedef struct
 {
     char		name[8];
-    boolean		masked;	
+    int32_t		masked;	/* OO-2: 4 bytes in the WAD; a boolean is 2 under oocc */
     short		width;
     short		height;
     int32_t		columndirectory;	// OBSOLETE	/* OO-2: 4 bytes in the WAD, whatever a pointer's or an int's size */
@@ -382,7 +382,7 @@ void R_GenerateLookup (int texnum)
 byte*
 R_GetColumn
 ( int		tex,
-  int		col )
+  int32_t		col )	/* OO-2: 32 bits where an int is 16 */
 {
     int		lump;
     int		ofs;
@@ -553,7 +553,7 @@ void R_InitTextures (void)
 	    j<<=1;
 
 	texturewidthmask[i] = j-1;
-	textureheight[i] = texture->height<<FRACBITS;
+	textureheight[i] = (fixed_t)texture->height<<FRACBITS;
 		
 	totalwidth += texture->width;
     }
@@ -619,9 +619,9 @@ void R_InitSpriteLumps (void)
 	    printf (".");
 
 	patch = W_CacheLumpNum (firstspritelump+i, PU_CACHE);
-	spritewidth[i] = SHORT(patch->width)<<FRACBITS;
-	spriteoffset[i] = SHORT(patch->leftoffset)<<FRACBITS;
-	spritetopoffset[i] = SHORT(patch->topoffset)<<FRACBITS;
+	spritewidth[i] = (fixed_t)SHORT(patch->width)<<FRACBITS;
+	spriteoffset[i] = (fixed_t)SHORT(patch->leftoffset)<<FRACBITS;
+	spritetopoffset[i] = (fixed_t)SHORT(patch->topoffset)<<FRACBITS;
     }
 }
 

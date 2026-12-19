@@ -328,11 +328,11 @@ fixed_t	P_FindHighestFloorSurrounding(sector_t *sec)
 fixed_t
 P_FindNextHighestFloor
 ( sector_t*	sec,
-  int		currentheight )
+  int32_t		currentheight )	/* OO-2: 32 bits where an int is 16 */
 {
     int			i;
     int			h;
-    int			min;
+    int32_t			min;	/* OO-2: 32 bits where an int is 16 */
     line_t*		check;
     sector_t*		other;
     fixed_t		height = currentheight;
@@ -1078,7 +1078,7 @@ void P_PlayerInSpecialSector (player_t* player)
 // Animate planes, scroll walls, etc.
 //
 boolean		levelTimer;
-int		levelTimeCount;
+int32_t		levelTimeCount;	/* OO-2: 32 bits where an int is 16 */
 
 void P_UpdateSpecials (void)
 {
@@ -1260,8 +1260,8 @@ void P_SpawnSpecials (void)
     i = M_CheckParm("-timer");
     if (i && deathmatch)
     {
-	int	time;
-	time = atoi(myargv[i+1]) * 60 * 35;
+	int32_t	time;	/* OO-2: 32 bits where an int is 16 */
+	time = (int32_t)atoi(myargv[i+1]) * 60 * 35;	/* OO-2: the product in 32 bits */
 	levelTimer = true;
 	levelTimeCount = time;
     }

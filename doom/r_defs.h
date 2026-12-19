@@ -121,7 +121,7 @@ typedef	struct
     degenmobj_t	soundorg;
 
     // if == validcount, already checked
-    int		validcount;
+    int32_t		validcount;	/* OO-2: 32 bits where an int is 16 */
 
     // list of mobjs in sector
     mobj_t*	thinglist;
@@ -208,7 +208,7 @@ typedef struct line_s
     sector_t*	backsector;
 
     // if == validcount, already checked
-    int		validcount;
+    int32_t		validcount;	/* OO-2: 32 bits where an int is 16 */
 
     // thinker_t for reversable actions
     void*	specialdata;		
@@ -359,7 +359,7 @@ typedef struct
     short		height; 
     short		leftoffset;	// pixels to the left of origin 
     short		topoffset;	// pixels below the origin 
-    int			columnofs[8];	// only [width] used
+    int32_t		columnofs[8];	// only [width] used	/* OO-2: 32 bits where an int is 16 */
     // the [0] is &columnofs[width] 
 } patch_t;
 
@@ -404,7 +404,7 @@ typedef struct vissprite_s
     //  maxbright frames as well
     lighttable_t*	colormap;
    
-    int			mobjflags;
+    int32_t			mobjflags;	/* OO-2: 32 bits where an int is 16 */
     
 } vissprite_t;
 

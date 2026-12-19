@@ -42,7 +42,7 @@ byte*	I_ZoneBase (int *size);
 
 // Called by D_DoomLoop,
 // returns current time in tics.
-int I_GetTime (void);
+int32_t I_GetTime (void);	/* OO-2: 32 bits where an int is 16 */
 
 
 //

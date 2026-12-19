@@ -23,7 +23,7 @@
 #define __AMMAP_H__
 
 // Used by ST StatusBar stuff.
-#define AM_MSGHEADER (('a'<<24)+('m'<<16))
+#define AM_MSGHEADER (((int32_t)'a'<<24)+((int32_t)'m'<<16))	/* OO-2: 32 bits where an int is 16 */
 #define AM_MSGENTERED (AM_MSGHEADER | ('e'<<8))
 #define AM_MSGEXITED (AM_MSGHEADER | ('x'<<8))
 

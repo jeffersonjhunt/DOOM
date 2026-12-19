@@ -1350,8 +1350,8 @@ boolean M_Responder (event_t* ev)
 {
     int             ch;
     int             i;
-    static  int     joywait = 0;
-    static  int     mousewait = 0;
+    static  int32_t     joywait = 0;	/* OO-2: 32 bits where an int is 16 */
+    static  int32_t     mousewait = 0;	/* OO-2: 32 bits where an int is 16 */
     static  int     mousey = 0;
     static  int     lasty = 0;
     static  int     mousex = 0;

@@ -151,7 +151,7 @@ void P_MovePlayer (player_t* player)
 	
     cmd = &player->cmd;
 	
-    player->mo->angle += (cmd->angleturn<<16);
+    player->mo->angle += ((angle_t)(int32_t)cmd->angleturn<<16);
 
     // Do not let the player control movement
     //  if not onground.

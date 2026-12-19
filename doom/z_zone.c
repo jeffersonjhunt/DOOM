@@ -24,9 +24,15 @@
 static const char
 rcsid[] = "$Id: z_zone.c,v 1.4 1997/02/03 16:47:58 b1 Exp $";
 
+#include <string.h>	/* OO-2: memset, for ZONEPAD */
 #include "z_zone.h"
 #include "i_system.h"
 #include "doomdef.h"
+
+/* OO-2: zeroed bytes after every block. The column drawers read up to 127 bytes past a texture's data; past a
+   block's end that read lands in the next block's header, whose pointers make the pixel depend on memory
+   addresses. With the padding it reads zeros on every build (the owner, 2026-12-19, on #7). */
+#define ZONEPAD		128
 
 
 //
@@ -46,7 +52,7 @@ rcsid[] = "$Id: z_zone.c,v 1.4 1997/02/03 16:47:58 b1 Exp $";
 typedef struct
 {
     // total bytes malloced, including header
-    int		size;
+    int32_t		size;	/* OO-2: 32 bits where an int is 16 */
 
     // start / end cap for linked list
     memblock_t	blocklist;
@@ -93,7 +99,7 @@ void Z_ClearZone (memzone_t* zone)
 void Z_Init (void)
 {
     memblock_t*	block;
-    int		size;
+    int32_t		size;	/* OO-2: 32 bits where an int is 16 */
 
     mainzone = (memzone_t *)I_ZoneBase (&size);
     mainzone->size = size;
@@ -182,16 +188,19 @@ void Z_Free (void* ptr)
 
 void*
 Z_Malloc
-( int		size,
+( int32_t		size,	/* OO-2: 32 bits where an int is 16 */
   int		tag,
   void*		user )
 {
-    int		extra;
+    int32_t		asked;	/* OO-2: the size asked for, before ZONEPAD */
+    int32_t		extra;	/* OO-2: 32 bits where an int is 16 */
     memblock_t*	start;
     memblock_t* rover;
     memblock_t* newblock;
     memblock_t*	base;
 
+    asked = size;	/* OO-2: ZONEPAD zeroed bytes after it */
+    size += ZONEPAD;
     size = (size + 3) & ~3;
     
     // scan through the block list,
@@ -285,6 +294,7 @@ Z_Malloc
 	
     base->id = ZONEID;
     
+    memset ((byte *)base + sizeof(memblock_t) + asked, 0, ZONEPAD);	/* OO-2: see ZONEPAD */
     return (void *) ((byte *)base + sizeof(memblock_t));
 }
 

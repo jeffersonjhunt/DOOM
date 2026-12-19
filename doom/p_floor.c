@@ -371,7 +371,7 @@ EV_DoFloor
 
 	  case raiseToTexture:
 	  {
-	      int	minsize = MAXINT;
+	      int32_t	minsize = MAXINT;	/* OO-2: 32 bits where an int is 16 */
 	      side_t*	side;
 				
 	      floor->direction = 1;
@@ -455,7 +455,7 @@ EV_BuildStairs
   stair_e	type )
 {
     int			secnum;
-    int			height;
+    int32_t			height;	/* OO-2: 32 bits where an int is 16 */
     int			i;
     int			newsecnum;
     int			texture;

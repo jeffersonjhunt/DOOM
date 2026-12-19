@@ -55,7 +55,7 @@
 #define ANGLETOFINESHIFT	19		
 
 // Effective size is 10240.
-extern  fixed_t		finesine[5*FINEANGLES/4];
+extern  fixed_t		finesine[5L*FINEANGLES/4];	/* OO-2: 5*8192 overflows a 16-bit int */
 
 // Re-use data, is just PI/2 pahse shift.
 extern  fixed_t*	finecosine;
@@ -75,7 +75,7 @@ extern fixed_t		finetangent[FINEANGLES/2];
 #define SLOPEBITS		11
 #define DBITS			(FRACBITS-SLOPEBITS)
 
-typedef unsigned angle_t;
+typedef uint32_t angle_t;	/* OO-2: 32 bits where an int is 16 */
 
 
 // Effective size is 2049;
@@ -88,8 +88,8 @@ extern angle_t		tantoangle[SLOPERANGE+1];
 //  called by R_PointToAngle.
 int
 SlopeDiv
-( unsigned	num,
-  unsigned	den);
+( uint32_t	num,	/* OO-2: 32 bits where an int is 16 */
+  uint32_t	den);	/* OO-2: 32 bits where an int is 16 */
 
 
 #endif

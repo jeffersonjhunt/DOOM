@@ -52,7 +52,7 @@ extern fixed_t		centerxfrac;
 extern fixed_t		centeryfrac;
 extern fixed_t		projection;
 
-extern int		validcount;
+extern int32_t		validcount;	/* OO-2: 32 bits where an int is 16 */
 
 extern int		linecount;
 extern int		loopcount;

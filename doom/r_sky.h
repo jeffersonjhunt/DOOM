@@ -35,7 +35,7 @@
 #define ANGLETOSKYSHIFT		22
 
 extern  int		skytexture;
-extern int		skytexturemid;
+extern int32_t		skytexturemid;	/* OO-2: 32 bits where an int is 16 */
 
 // Called whenever the view size changes.
 void R_InitSkyMap (void);

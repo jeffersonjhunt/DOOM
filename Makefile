@@ -9,6 +9,8 @@
 #   make host       build/host/doom: id's code with the port's changes, on this machine, headless
 #   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
 #   make hosttest   the host build's demos against the goldens, tic for tic
+#   make oocheck    id's game code compiled with oocc: no errors, and no warning that means lost bits
+#   make audit16    id's game code checked with oocc's widths for values that lose bits (Docker)
 #   make clean
 #
 # The card carries the WAD: it is for testing only, never published or released (CLAUDE.md).
@@ -26,13 +28,17 @@ WAD    := private/DOOM.WAD
 TESTS  := test/doom.test
 
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
-# compared tic for tic with the reference build's (make goldens). char is signed, as on the DOS and x86 builds the
-# demos come from (findings §13).
+# compared tic for tic with the reference build's (make goldens). char is unsigned, as under oocc, so anything in
+# id's code that needs a signed char shows against the goldens (the owner, 2026-12-18, on #7).
 REF        := $(shell cat tools/ref/REF)
 HOSTCC     ?= cc
-HOSTCFLAGS := -std=gnu89 -O1 -g -w -fsigned-char -DNORMALUNIX -DLINUX
+HOSTCFLAGS := -std=gnu89 -O1 -g -w -funsigned-char -DNORMALUNIX -DLINUX
 DOOMSRC    := $(filter-out doom/i_video.c doom/i_sound.c,$(wildcard doom/*.c))
 HOSTSRC    := host/i_video_host.c host/i_sound_host.c
+
+# id's game code under oocc: every file but the platform's (i_*.c), with what it needs to be exact on the OO-2.
+GAMESRC    := $(filter-out doom/i_%.c,$(wildcard doom/*.c))
+OOFLAGS    := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat
 
 all: $(B)/$(NAME).816
 
@@ -97,9 +103,17 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
 	@for d in 1 2 3; do \
 		HOME=$(abspath $(B)/host) DOOMSUM=1 DOOMWADDIR=$(abspath $(B)/host/wad) \
-			$(B)/host/doom -timedemo demo$$d -nodraw > $(B)/host/demo$$d.log 2>&1; \
+			$(B)/host/doom -timedemo demo$$d > $(B)/host/demo$$d.log 2>&1; \
 		echo "== demo$$d"; python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/host/demo$$d.log || exit 1; \
 	done
+
+# Every game file compiled with oocc; fails on errors and on warnings that mean lost bits (tools/oocheck.py).
+oocheck: | $(B)
+	python3 -I tools/oocheck.py $(OO2SDK)/bin/cc65 $(B)/oo $(OOFLAGS) -I $(OO2SDK)/include -- $(GAMESRC)
+
+# id's game code checked by clang with oocc's widths: no conversion that loses bits, unless reviewed (tools/audit16.py).
+audit16:
+	python3 -I tools/audit16.py $(OO2SDK)/include $(GAMESRC)
 
 $(B):
 	mkdir -p $(B)
@@ -107,4 +121,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test host goldens hosttest clean
+.PHONY: all wad card run test host goldens hosttest oocheck audit16 clean

@@ -57,7 +57,7 @@ int		midtexture;
 
 angle_t		rw_normalangle;
 // angle to line origin
-int		rw_angle1;	
+int32_t		rw_angle1;		/* OO-2: 32 bits where an int is 16 */
 
 //
 // regular wall
@@ -73,10 +73,10 @@ fixed_t		rw_midtexturemid;
 fixed_t		rw_toptexturemid;
 fixed_t		rw_bottomtexturemid;
 
-int		worldtop;
-int		worldbottom;
-int		worldhigh;
-int		worldlow;
+int32_t		worldtop;	/* OO-2: 32 bits where an int is 16 */
+int32_t		worldbottom;	/* OO-2: 32 bits where an int is 16 */
+int32_t		worldhigh;	/* OO-2: 32 bits where an int is 16 */
+int32_t		worldlow;	/* OO-2: 32 bits where an int is 16 */
 
 fixed_t		pixhigh;
 fixed_t		pixlow;
@@ -105,7 +105,7 @@ R_RenderMaskedSegRange
   int		x1,
   int		x2 )
 {
-    unsigned	index;
+    uint32_t	index;	/* OO-2: 32 bits where an int is 16 */
     column_t*	col;
     int		lightnum;
     int		texnum;
@@ -206,13 +206,13 @@ R_RenderMaskedSegRange
 void R_RenderSegLoop (void)
 {
     angle_t		angle;
-    unsigned		index;
-    int			yl;
-    int			yh;
-    int			mid;
+    uint32_t		index;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			yl;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			yh;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			mid;	/* OO-2: 32 bits where an int is 16 */
     fixed_t		texturecolumn;
-    int			top;
-    int			bottom;
+    int32_t			top;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			bottom;	/* OO-2: 32 bits where an int is 16 */
 
     //texturecolumn = 0;				// shut up compiler warning
 	

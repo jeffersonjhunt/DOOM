@@ -350,8 +350,8 @@ fixed_t		sprtopscreen;
 
 void R_DrawMaskedColumn (column_t* column)
 {
-    int		topscreen;
-    int 	bottomscreen;
+    int32_t		topscreen;	/* OO-2: 32 bits where an int is 16 */
+    fixed_t 	bottomscreen;	/* OO-2: 32 bits where an int is 16 */
     fixed_t	basetexturemid;
 	
     basetexturemid = dc_texturemid;
@@ -374,7 +374,7 @@ void R_DrawMaskedColumn (column_t* column)
 	if (dc_yl <= dc_yh)
 	{
 	    dc_source = (byte *)column + 3;
-	    dc_texturemid = basetexturemid - (column->topdelta<<FRACBITS);
+	    dc_texturemid = basetexturemid - ((fixed_t)column->topdelta<<FRACBITS);
 	    // dc_source = (byte *)column + 3 - column->topdelta;
 
 	    // Drawn by either R_DrawColumn
@@ -472,7 +472,7 @@ void R_ProjectSprite (mobj_t* thing)
     unsigned		rot;
     boolean		flip;
     
-    int			index;
+    int32_t			index;	/* OO-2: 32 bits where an int is 16 */
 
     vissprite_t*	vis;
     
@@ -692,7 +692,7 @@ void R_DrawPSprite (pspdef_t* psp)
     // store information in a vissprite
     vis = &avis;
     vis->mobjflags = 0;
-    vis->texturemid = (BASEYCENTER<<FRACBITS)+FRACUNIT/2-(psp->sy-spritetopoffset[lump]);
+    vis->texturemid = ((fixed_t)BASEYCENTER<<FRACBITS)+FRACUNIT/2-(psp->sy-spritetopoffset[lump]);
     vis->x1 = x1 < 0 ? 0 : x1;
     vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;	
     vis->scale = pspritescale<<detailshift;

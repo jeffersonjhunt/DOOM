@@ -60,16 +60,16 @@ doomdata_t*	netbuffer;		// points inside doomcom
 ticcmd_t	localcmds[BACKUPTICS];
 
 ticcmd_t        netcmds[MAXPLAYERS][BACKUPTICS];
-int         	nettics[MAXNETNODES];
+int32_t         	nettics[MAXNETNODES];	/* OO-2: 32 bits where an int is 16 */
 boolean		nodeingame[MAXNETNODES];		// set false as nodes leave game
 boolean		remoteresend[MAXNETNODES];		// set when local needs tics
-int		resendto[MAXNETNODES];			// set when remote needs tics
+int32_t		resendto[MAXNETNODES];			// set when remote needs tics	/* OO-2: 32 bits where an int is 16 */
 int		resendcount[MAXNETNODES];
 
 int		nodeforplayer[MAXPLAYERS];
 
-int             maketic;
-int		lastnettic;
+int32_t             maketic;	/* OO-2: 32 bits where an int is 16 */
+int32_t		lastnettic;	/* OO-2: 32 bits where an int is 16 */
 int		skiptics;
 int		ticdup;		
 int		maxsend;	// BACKUPTICS/(2*ticdup)-1
@@ -95,9 +95,9 @@ int NetbufferSize (void)
 //
 // Checksum 
 //
-unsigned NetbufferChecksum (void)
+uint32_t NetbufferChecksum (void)	/* OO-2: 32 bits where an int is 16 */
 {
-    unsigned		c;
+    uint32_t		c;	/* OO-2: 32 bits where an int is 16 */
     int		i,l;
 
     c = 0x1234567;
@@ -117,7 +117,7 @@ unsigned NetbufferChecksum (void)
 //
 //
 //
-int ExpandTics (int low)
+int32_t ExpandTics (int low)	/* OO-2: 32 bits where an int is 16 */
 {
     int	delta;
 	
@@ -142,7 +142,7 @@ int ExpandTics (int low)
 void
 HSendPacket
  (int	node,
-  int	flags )
+  int32_t	flags )	/* OO-2: 32 bits where an int is 16 */
 {
     netbuffer->checksum = NetbufferChecksum () | flags;
 
@@ -166,7 +166,7 @@ HSendPacket
     if (debugfile)
     {
 	int		i;
-	int		realretrans;
+	int32_t		realretrans;	/* OO-2: 32 bits where an int is 16 */
 	if (netbuffer->checksum & NCMD_RETRANSMIT)
 	    realretrans = ExpandTics (netbuffer->retransmitfrom);
 	else
@@ -227,7 +227,7 @@ boolean HGetPacket (void)
 
     if (debugfile)
     {
-	int		realretrans;
+	int32_t		realretrans;	/* OO-2: 32 bits where an int is 16 */
 	int	i;
 			
 	if (netbuffer->checksum & NCMD_SETUP)
@@ -263,8 +263,8 @@ void GetPackets (void)
     int		netconsole;
     int		netnode;
     ticcmd_t	*src, *dest;
-    int		realend;
-    int		realstart;
+    int32_t		realend;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		realstart;	/* OO-2: 32 bits where an int is 16 */
 				 
     while ( HGetPacket() )
     {
@@ -339,7 +339,7 @@ void GetPackets (void)
 
 	// update command store from the packet
         {
-	    int		start;
+	    int32_t		start;	/* OO-2: 32 bits where an int is 16 */
 
 	    remoteresend[netnode] = false;
 		
@@ -363,15 +363,15 @@ void GetPackets (void)
 // Builds ticcmds for console player,
 // sends out a packet
 //
-int      gametime;
+int32_t      gametime;	/* OO-2: 32 bits where an int is 16 */
 
 void NetUpdate (void)
 {
-    int             nowtime;
-    int             newtics;
+    int32_t             nowtime;	/* OO-2: 32 bits where an int is 16 */
+    int32_t             newtics;	/* OO-2: 32 bits where an int is 16 */
     int				i,j;
-    int				realstart;
-    int				gameticdiv;
+    int32_t				realstart;	/* OO-2: 32 bits where an int is 16 */
+    int32_t				gameticdiv;	/* OO-2: 32 bits where an int is 16 */
     
     // check time
     nowtime = I_GetTime ()/ticdup;
@@ -453,7 +453,7 @@ void NetUpdate (void)
 void CheckAbort (void)
 {
     event_t *ev;
-    int		stoptic;
+    int32_t		stoptic;	/* OO-2: 32 bits where an int is 16 */
 	
     stoptic = I_GetTime () + 2; 
     while (I_GetTime() < stoptic) 
@@ -629,19 +629,19 @@ void D_QuitNetGame (void)
 int	frametics[4];
 int	frameon;
 int	frameskip[4];
-int	oldnettics;
+int32_t	oldnettics;	/* OO-2: 32 bits where an int is 16 */
 
 extern	boolean	advancedemo;
 
 void TryRunTics (void)
 {
     int		i;
-    int		lowtic;
-    int		entertic;
-    static int	oldentertics;
-    int		realtics;
-    int		availabletics;
-    int		counts;
+    int32_t		lowtic;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		entertic;	/* OO-2: 32 bits where an int is 16 */
+    static int32_t	oldentertics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		realtics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		availabletics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		counts;	/* OO-2: 32 bits where an int is 16 */
     int		numplaying;
     
     // get real tics		

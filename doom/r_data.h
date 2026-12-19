@@ -35,7 +35,7 @@
 byte*
 R_GetColumn
 ( int		tex,
-  int		col );
+  int32_t		col );	/* OO-2: 32 bits where an int is 16 */
 
 
 // I/O, setting up the stuff.

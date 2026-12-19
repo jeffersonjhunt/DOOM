@@ -52,7 +52,7 @@ static const char rcsid[] = "$Id: r_main.c,v 1.5 1997/02/03 22:45:12 b1 Exp $";
 int			viewangleoffset;
 
 // increment every time a check is made
-int			validcount = 1;		
+int32_t			validcount = 1;	/* OO-2: 32 bits where an int is 16 */		
 
 
 lighttable_t*		fixedcolormap;
@@ -66,7 +66,7 @@ fixed_t			centeryfrac;
 fixed_t			projection;
 
 // just for profiling purposes
-int			framecount;	
+int32_t			framecount;	/* OO-2: 32 bits where an int is 16 */
 
 int			sscount;
 int			linecount;
@@ -453,12 +453,12 @@ void R_InitPointToAngle (void)
 fixed_t R_ScaleFromGlobalAngle (angle_t visangle)
 {
     fixed_t		scale;
-    int			anglea;
-    int			angleb;
-    int			sinea;
-    int			sineb;
+    angle_t		anglea;	/* OO-2: 32 bits where an int is 16 */
+    angle_t		angleb;
+    int32_t			sinea;	/* OO-2: 32 bits where an int is 16 */
+    int32_t			sineb;	/* OO-2: 32 bits where an int is 16 */
     fixed_t		num;
-    int			den;
+    int32_t			den;	/* OO-2: 32 bits where an int is 16 */
 
     // UNUSED
 #if 0
@@ -545,7 +545,7 @@ void R_InitTextureMapping (void)
 {
     int			i;
     int			x;
-    int			t;
+    int32_t			t;	/* OO-2: 32 bits where an int is 16 */
     fixed_t		focallength;
     
     // Use tangent table to generate viewangletox:
@@ -584,7 +584,7 @@ void R_InitTextureMapping (void)
 	i = 0;
 	while (viewangletox[i]>x)
 	    i++;
-	xtoviewangle[x] = (i<<ANGLETOFINESHIFT)-ANG90;
+	xtoviewangle[x] = ((angle_t)i<<ANGLETOFINESHIFT)-ANG90;	/* OO-2: 32 bits where an int is 16 */
     }
     
     // Take out the fencepost cases from viewangletox.
@@ -615,9 +615,9 @@ void R_InitLightTables (void)
 {
     int		i;
     int		j;
-    int		level;
+    int32_t		level;	/* OO-2: 32 bits where an int is 16 */
     int		startmap; 	
-    int		scale;
+    int32_t		scale;	/* OO-2: 32 bits where an int is 16 */
     
     // Calculate the light levels to use
     //  for each level / distance combination.
@@ -626,7 +626,7 @@ void R_InitLightTables (void)
 	startmap = ((LIGHTLEVELS-1-i)*2)*NUMCOLORMAPS/LIGHTLEVELS;
 	for (j=0 ; j<MAXLIGHTZ ; j++)
 	{
-	    scale = FixedDiv ((SCREENWIDTH/2*FRACUNIT), (j+1)<<LIGHTZSHIFT);
+	    scale = FixedDiv ((SCREENWIDTH/2*FRACUNIT), (fixed_t)(j+1)<<LIGHTZSHIFT);
 	    scale >>= LIGHTSCALESHIFT;
 	    level = startmap - scale/DISTMAP;
 	    
@@ -695,8 +695,8 @@ void R_ExecuteSetViewSize (void)
 	
     centery = viewheight/2;
     centerx = viewwidth/2;
-    centerxfrac = centerx<<FRACBITS;
-    centeryfrac = centery<<FRACBITS;
+    centerxfrac = (fixed_t)centerx<<FRACBITS;	/* OO-2: 32 bits where an int is 16 */
+    centeryfrac = (fixed_t)centery<<FRACBITS;
     projection = centerxfrac;
 
     if (!detailshift)
@@ -729,7 +729,7 @@ void R_ExecuteSetViewSize (void)
     // planes
     for (i=0 ; i<viewheight ; i++)
     {
-	dy = ((i-viewheight/2)<<FRACBITS)+FRACUNIT/2;
+	dy = ((fixed_t)(i-viewheight/2)<<FRACBITS)+FRACUNIT/2;	/* OO-2: 32 bits where an int is 16 */
 	dy = abs(dy);
 	yslope[i] = FixedDiv ( (viewwidth<<detailshift)/2*FRACUNIT, dy);
     }

@@ -104,16 +104,16 @@ static const char rcsid[] = "$Id: am_map.c,v 1.4 1997/02/03 21:24:33 b1 Exp $";
 #define AM_NUMMARKPOINTS 10
 
 // scale on entry
-#define INITSCALEMTOF (.2*FRACUNIT)
+#define INITSCALEMTOF ((fixed_t)13107)	/* OO-2: .2*FRACUNIT, as gcc folds it; oocc has no floating point */
 // how much the automap moves window per tic in frame-buffer coordinates
 // moves 140 pixels in 1 second
 #define F_PANINC	4
 // how much zoom-in per tic
 // goes to 2x in 1 second
-#define M_ZOOMIN        ((int) (1.02*FRACUNIT))
+#define M_ZOOMIN        ((fixed_t)66846)	/* OO-2: (int) (1.02*FRACUNIT), as gcc folds it; oocc has no floating point */
 // how much zoom-out per tic
 // pulls out to 0.5x in 1 second
-#define M_ZOOMOUT       ((int) (FRACUNIT/1.02))
+#define M_ZOOMOUT       ((fixed_t)64250)	/* OO-2: (int) (FRACUNIT/1.02), as above */
 
 // translates between frame-buffer and map distances
 #define FTOM(x) FixedMul(((x)<<16),scale_ftom)
@@ -194,18 +194,18 @@ mline_t cheat_player_arrow[] = {
 
 #define R (FRACUNIT)
 mline_t triangle_guy[] = {
-    { { -.867*R, -.5*R }, { .867*R, -.5*R } },
-    { { .867*R, -.5*R } , { 0, R } },
-    { { 0, R }, { -.867*R, -.5*R } }
+    { { -56819, -32768 }, { 56819, -32768 } },	/* OO-2: .867*R, .5*R and .7*R as gcc folds them; oocc folds no float constants */
+    { { 56819, -32768 } , { 0, R } },	/* OO-2: .867*R, .5*R and .7*R as gcc folds them; oocc folds no float constants */
+    { { 0, R }, { -56819, -32768 } }	/* OO-2: .867*R, .5*R and .7*R as gcc folds them; oocc folds no float constants */
 };
 #undef R
 #define NUMTRIANGLEGUYLINES (sizeof(triangle_guy)/sizeof(mline_t))
 
 #define R (FRACUNIT)
 mline_t thintriangle_guy[] = {
-    { { -.5*R, -.7*R }, { R, 0 } },
-    { { R, 0 }, { -.5*R, .7*R } },
-    { { -.5*R, .7*R }, { -.5*R, -.7*R } }
+    { { -32768, -45875 }, { R, 0 } },	/* OO-2: .867*R, .5*R and .7*R as gcc folds them; oocc folds no float constants */
+    { { R, 0 }, { -32768, 45875 } },	/* OO-2: .867*R, .5*R and .7*R as gcc folds them; oocc folds no float constants */
+    { { -32768, 45875 }, { -32768, -45875 } }	/* OO-2: .867*R, .5*R and .7*R as gcc folds them; oocc folds no float constants */
 };
 #undef R
 #define NUMTHINTRIANGLEGUYLINES (sizeof(thintriangle_guy)/sizeof(mline_t))
@@ -310,7 +310,7 @@ AM_getIslope
 ( mline_t*	ml,
   islope_t*	is )
 {
-    int dx, dy;
+    int32_t dx, dy;	/* OO-2: 32 bits where an int is 16 */
 
     dy = ml->a.y - ml->b.y;
     dx = ml->b.x - ml->a.x;
@@ -545,7 +545,7 @@ void AM_LevelInit(void)
     AM_clearMarks();
 
     AM_findMinMaxBoundaries();
-    scale_mtof = FixedDiv(min_scale_mtof, (int) (0.7*FRACUNIT));
+    scale_mtof = FixedDiv(min_scale_mtof, (fixed_t)45875);	/* OO-2: (int) (0.7*FRACUNIT), as gcc folds it */
     if (scale_mtof > max_scale_mtof)
 	scale_mtof = min_scale_mtof;
     scale_ftom = FixedDiv(FRACUNIT, scale_mtof);

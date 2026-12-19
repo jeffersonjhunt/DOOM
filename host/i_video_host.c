@@ -4,12 +4,14 @@
  * the minimal patch (tools/ref, make goldens). Both print the same lines, so they can be compared tic for tic.
  *
  * With DOOMSUM set in the environment, I_StartFrame prints one line per frame while a level is on:
- *     tic N gt G rnd R prnd P mobjs M sum S
+ *     tic N gt G rnd R prnd P mobjs M sum S fb F
  * G is gametic; R and P are M_Random's and P_Random's indexes; M the map objects; S an FNV-1a hash of:
  *   - every map object: type, position, momentum, angle, flags, health, state and its tics;
  *   - every player in the game: health, armour, ammo and its maximums, weapons owned, the weapon up and the one
  *     coming, powers, keys, the kill, item and secret counts, the view height, and both weapon sprites' states;
  *   - every sector: floor and ceiling heights, light level and special.
+ * and F, an FNV-1a hash of the last frame drawn (I_FinishUpdate) and the palette it was shown with, so the
+ * renderer is compared too.
  * With -timedemo, DOOM runs one tic a frame, so each line is a tic. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +27,8 @@
 extern int prndindex;
 
 static unsigned long tic;
+static unsigned frame = 2166136261u;	/* the last frame's hash */
+static byte palette_shown[768];	/* a copy: id passes a purgeable lump's memory */
 
 static void sum(unsigned *h, unsigned v)
 {
@@ -96,13 +100,23 @@ void I_StartFrame(void)
         sum(&h, (unsigned)sectors[i].lightlevel);
         sum(&h, (unsigned)sectors[i].special);
     }
-    printf("tic %lu gt %d rnd %d prnd %d mobjs %d sum %08x\n", tic++, gametic, rndindex, prndindex, n, h);
+    printf("tic %lu gt %d rnd %d prnd %d mobjs %d sum %08x fb %08x\n", tic++, (int)gametic, rndindex, prndindex, n, h,
+           frame);
 }
 
 void I_InitGraphics(void) {}
 void I_ShutdownGraphics(void) {}
 void I_StartTic(void) {}
 void I_UpdateNoBlit(void) {}
-void I_FinishUpdate(void) {}
+void I_FinishUpdate(void)
+{
+    int i;
+
+    frame = 2166136261u;
+    for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++)
+        frame = (frame ^ screens[0][i]) * 16777619u;
+    for (i = 0; i < 768; i++)
+        frame = (frame ^ palette_shown[i]) * 16777619u;
+}
 void I_ReadScreen(byte *scr) { memcpy(scr, screens[0], SCREENWIDTH * SCREENHEIGHT); }
-void I_SetPalette(byte *palette) { (void)palette; }
+void I_SetPalette(byte *palette) { memcpy(palette_shown, palette, sizeof(palette_shown)); }

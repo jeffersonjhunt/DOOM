@@ -221,7 +221,7 @@ typedef struct mobj_s
     //More drawing info: to determine current sprite.
     angle_t		angle;	// orientation
     spritenum_t		sprite;	// used to find patch_t and flip value
-    int			frame;	// might be ORed with FF_FULLBRIGHT
+    int32_t			frame;	/* OO-2: 32 bits where an int is 16 */	// might be ORed with FF_FULLBRIGHT
 
     // Interaction info, by BLOCKMAP.
     // Links in blocks (if needed).
@@ -244,14 +244,14 @@ typedef struct mobj_s
     fixed_t		momz;
 
     // If == validcount, already checked.
-    int			validcount;
+    int32_t			validcount;	/* OO-2: 32 bits where an int is 16 */
 
     mobjtype_t		type;
     mobjinfo_t*		info;	// &mobjinfo[mobj->type]
     
     int			tics;	// state tic counter
     state_t*		state;
-    int			flags;
+    int32_t			flags;	/* OO-2: 32 bits where an int is 16 */
     int			health;
 
     // Movement direction, movement generation (zig-zagging).
@@ -264,7 +264,7 @@ typedef struct mobj_s
 
     // Reaction time: if non 0, don't attack yet.
     // Used by player to freeze a bit after teleporting.
-    int			reactiontime;   
+    int32_t			reactiontime;	/* OO-2: 32 bits where an int is 16 */   
 
     // If >0, the target will be chased
     // no matter what (even if shot)

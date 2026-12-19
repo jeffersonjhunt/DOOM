@@ -607,7 +607,7 @@ P_TouchSpecialThing
 	break;
 	
       case SPR_MGUN:
-	if (!P_GiveWeapon (player, wp_chaingun, special->flags&MF_DROPPED) )
+	if (!P_GiveWeapon (player, wp_chaingun, (special->flags&MF_DROPPED) != 0)	/* OO-2: bit 17, lost in a 16-bit boolean */ )
 	    return;
 	player->message = GOTCHAINGUN;
 	sound = sfx_wpnup;	
@@ -635,14 +635,14 @@ P_TouchSpecialThing
 	break;
 	
       case SPR_SHOT:
-	if (!P_GiveWeapon (player, wp_shotgun, special->flags&MF_DROPPED ) )
+	if (!P_GiveWeapon (player, wp_shotgun, (special->flags&MF_DROPPED) != 0 ) )	/* OO-2: as above */
 	    return;
 	player->message = GOTSHOTGUN;
 	sound = sfx_wpnup;	
 	break;
 		
       case SPR_SGN2:
-	if (!P_GiveWeapon (player, wp_supershotgun, special->flags&MF_DROPPED ) )
+	if (!P_GiveWeapon (player, wp_supershotgun, (special->flags&MF_DROPPED) != 0 ) )	/* OO-2: as above */
 	    return;
 	player->message = GOTSHOTGUN2;
 	sound = sfx_wpnup;	
@@ -778,7 +778,7 @@ P_DamageMobj
   mobj_t*	source,
   int 		damage )
 {
-    unsigned	ang;
+    angle_t	ang;	/* OO-2: 32 bits where an int is 16 */
     int		saved;
     player_t*	player;
     fixed_t	thrust;
