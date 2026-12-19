@@ -45,7 +45,7 @@ Checked with `cc65 -t oodos -O` (SDK 0.2.0, `cc65 (oocc) 1.5.0 - Git d986d9d`):
 - **One opt-in group, `-W +port32`,** for items 1, 2, 3 and 6. Code written for the 65816 means its 16-bit `int`s,
   and would be noisy under them.
 - **Items 4 and 5 on by default.** They are bugs at any width.
-- **Item 2 is the noisy one.** In DOOM it fired at 139 places, but most were constant expressions (the automap's
+- **Item 2 is the noisy one.** In DOOM it fired at 139 places, but about half were constant expressions (the automap's
   scale constants) or values that always fit, like a screen row ± 1. With "an operand isn't a constant", it fired at
   70, of which 40 were bugs.
 - `--warnings-as-errors` should apply to all six, so a project can make them fail its build.
