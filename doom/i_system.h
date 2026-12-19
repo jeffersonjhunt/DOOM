@@ -81,7 +81,7 @@ void I_Quit (void);
 
 // Allocates from low memory under dos,
 // just mallocs under unix
-byte* I_AllocLow (int length);
+byte* I_AllocLow (int32_t length);	/* OO-2: 32 bits where an int is 16 */
 
 void I_Tactile (int on, int off, int total);
 

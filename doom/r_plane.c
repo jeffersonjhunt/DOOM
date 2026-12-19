@@ -50,8 +50,10 @@ planefunction_t		ceilingfunc;
 
 // Here comes the obnoxious "visplane".
 #define MAXVISPLANES	128
-visplane_t		visplanes[MAXVISPLANES];
-visplane_t*		lastvisplane;
+/* OO-2: a block each, reached by a table, and lastvisplane is an index: the 128 of them are 84 KB, more than a
+   64 KB bank, and the OO-2's pointer arithmetic stays in one bank. */
+visplane_t*		visplanes[MAXVISPLANES];
+int			lastvisplane;
 visplane_t*		floorplane;
 visplane_t*		ceilingplane;
 
@@ -101,6 +103,14 @@ fixed_t			cachedystep[SCREENHEIGHT];
 void R_InitPlanes (void)
 {
   // Doh!
+    int		i;
+
+    for (i=0 ; i<MAXVISPLANES ; i++)	/* OO-2: see visplanes */
+    {
+	visplanes[i] = Z_Malloc (sizeof(visplane_t), PU_STATIC, NULL);
+	/* zeroed, as the static array was: R_MakeSpans reads the pads around bottom[], and id never writes them */
+	memset (visplanes[i], 0, sizeof(visplane_t));
+    }
 }
 
 
@@ -194,7 +204,7 @@ void R_ClearPlanes (void)
 	ceilingclip[i] = -1;
     }
 
-    lastvisplane = visplanes;
+    lastvisplane = 0;	/* OO-2: an index */
     lastopening = openings;
     
     // texture calculation
@@ -221,6 +231,7 @@ R_FindPlane
   int		lightlevel )
 {
     visplane_t*	check;
+    int		i;	/* OO-2: visplanes is a table */
 	
     if (picnum == skyflatnum)
     {
@@ -228,8 +239,9 @@ R_FindPlane
 	lightlevel = 0;
     }
 	
-    for (check=visplanes; check<lastvisplane; check++)
+    for (i=0; i<lastvisplane; i++)	/* OO-2: by index; see visplanes */
     {
+	check = visplanes[i];
 	if (height == check->height
 	    && picnum == check->picnum
 	    && lightlevel == check->lightlevel)
@@ -239,13 +251,13 @@ R_FindPlane
     }
     
 			
-    if (check < lastvisplane)
+    if (i < lastvisplane)
 	return check;
 		
-    if (lastvisplane - visplanes == MAXVISPLANES)
+    if (lastvisplane == MAXVISPLANES)
 	I_Error ("R_FindPlane: no more visplanes");
 		
-    lastvisplane++;
+    check = visplanes[lastvisplane++];
 
     check->height = height;
     check->picnum = picnum;
@@ -310,11 +322,14 @@ R_CheckPlane
     }
 	
     // make a new visplane
-    lastvisplane->height = pl->height;
-    lastvisplane->picnum = pl->picnum;
-    lastvisplane->lightlevel = pl->lightlevel;
+    /* OO-2: by index. id wrote past the array here when it was full; a table can't be written past safely. */
+    if (lastvisplane == MAXVISPLANES)
+	I_Error ("R_CheckPlane: no more visplanes");
+    visplanes[lastvisplane]->height = pl->height;
+    visplanes[lastvisplane]->picnum = pl->picnum;
+    visplanes[lastvisplane]->lightlevel = pl->lightlevel;
     
-    pl = lastvisplane++;
+    pl = visplanes[lastvisplane++];
     pl->minx = start;
     pl->maxx = stop;
 
@@ -367,6 +382,7 @@ R_MakeSpans
 void R_DrawPlanes (void)
 {
     visplane_t*		pl;
+    int			plnum;	/* OO-2: visplanes is a table */
     int			light;
     int			x;
     int			stop;
@@ -377,17 +393,18 @@ void R_DrawPlanes (void)
 	I_Error ("R_DrawPlanes: drawsegs overflow (%i)",
 		 ds_p - drawsegs);
     
-    if (lastvisplane - visplanes > MAXVISPLANES)
+    if (lastvisplane > MAXVISPLANES)	/* OO-2: an index */
 	I_Error ("R_DrawPlanes: visplane overflow (%i)",
-		 lastvisplane - visplanes);
+		 lastvisplane);
     
     if (lastopening - openings > MAXOPENINGS)
 	I_Error ("R_DrawPlanes: opening overflow (%i)",
 		 lastopening - openings);
 #endif
 
-    for (pl = visplanes ; pl < lastvisplane ; pl++)
+    for (plnum = 0 ; plnum < lastvisplane ; plnum++)	/* OO-2: by index */
     {
+	pl = visplanes[plnum];
 	if (pl->minx > pl->maxx)
 	    continue;
 

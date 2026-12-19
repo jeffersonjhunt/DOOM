@@ -1254,7 +1254,7 @@ void P_SpawnSpecials (void)
     if (i && deathmatch)
     {
 	levelTimer = true;
-	levelTimeCount = 20 * 60 * 35;
+	levelTimeCount = (int32_t)20 * 60 * 35;	/* OO-2: 42000 passes a 16-bit int */
     }
 	
     i = M_CheckParm("-timer");

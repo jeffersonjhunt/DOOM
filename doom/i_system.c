@@ -144,7 +144,7 @@ void I_EndRead(void)
 {
 }
 
-byte*	I_AllocLow(int length)
+byte*	I_AllocLow(int32_t length)	/* OO-2: 32 bits where an int is 16 */
 {
     byte*	mem;
         

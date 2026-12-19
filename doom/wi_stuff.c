@@ -405,7 +405,7 @@ static patch_t**	lnames;
 
 void WI_slamBackground(void)
 {
-    memcpy(screens[0], screens[1], SCREENWIDTH * SCREENHEIGHT * 1u);	/* OO-2: 64000 fits only unsigned */
+    memcpy(screens[0], screens[1], (size_t)SCREENWIDTH * SCREENHEIGHT);	/* OO-2: 64000 fits only unsigned */
     V_MarkRect (0, 0, SCREENWIDTH, SCREENHEIGHT);
 }
 

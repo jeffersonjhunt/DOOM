@@ -226,7 +226,7 @@ void M_WriteText(int x, int y, char *string);
 int  M_StringWidth(char *string);
 int  M_StringHeight(char *string);
 void M_StartControlPanel(void);
-void M_StartMessage(char *string,void *routine,boolean input);
+void M_StartMessage(char *string,void (*routine)(int response),boolean input);	/* OO-2: a function pointer isn't a void* in oocc */
 void M_StopMessage(void);
 void M_ClearMenus (void);
 
@@ -1227,7 +1227,7 @@ M_DrawSelCell
 void
 M_StartMessage
 ( char*		string,
-  void*		routine,
+  void		(*routine)(int response),	/* OO-2: a function pointer isn't a void* in oocc */
   boolean	input )
 {
     messageLastMenuActive = menuactive;

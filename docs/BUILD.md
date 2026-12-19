@@ -54,10 +54,16 @@ make clean
 ## The host build and the demos
 
 ```
-make host       # build/host/doom: doom/ built here, headless (host/), with -fsigned-char
-make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3
+make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
+make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic
+make oocheck    # every game file compiled with oocc: no error, no warning of lost bits
+make audit16    # clang with oocc's widths: no 32-bit value stored in a 16-bit int, unless reviewed (Docker)
 ```
+
+- Each tic's line hashes the game state and the last frame drawn with its palette, so the renderer is compared too.
+- `make audit16` runs clang in a pinned Debian image (`tools/audit16/Dockerfile`). Each conversion it reports is
+  fixed, or listed in `tools/audit16/reviewed.txt` with why the value fits; a stale entry fails too.
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with

@@ -482,12 +482,11 @@ V_GetBlock
 void V_Init (void) 
 { 
     int		i;
-    byte*	base;
 		
     // stick these in low dos memory on PCs
 
-    base = I_AllocLow (SCREENWIDTH*SCREENHEIGHT*4L);
-
+    /* OO-2: a block each. The four together are 256,000 bytes; on the OO-2 a block that big crosses banks, and
+       pointer arithmetic doesn't. */
     for (i=0 ; i<4 ; i++)
-	screens[i] = base + i*SCREENWIDTH*SCREENHEIGHT;
+	screens[i] = I_AllocLow ((int32_t)SCREENWIDTH*SCREENHEIGHT);
 }

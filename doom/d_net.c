@@ -26,6 +26,7 @@
 static const char rcsid[] = "$Id: d_net.c,v 1.3 1997/02/03 22:01:47 b1 Exp $";
 
 
+#include <stddef.h>	/* OO-2: offsetof */
 #include "m_menu.h"
 #include "i_system.h"
 #include "i_video.h"
@@ -89,7 +90,8 @@ doomdata_t	reboundstore;
 //
 int NetbufferSize (void)
 {
-    return (int)&(((doomdata_t *)0)->cmds[netbuffer->numtics]); 
+    /* OO-2: offsetof, not a pointer from 0 cast to int, which loses the bank */
+    return (int)(offsetof (doomdata_t, cmds) + netbuffer->numtics * sizeof(ticcmd_t));
 }
 
 //
@@ -107,7 +109,7 @@ uint32_t NetbufferChecksum (void)	/* OO-2: 32 bits where an int is 16 */
     return 0;			// byte order problems
 #endif
 
-    l = (NetbufferSize () - (int)&(((doomdata_t *)0)->retransmitfrom))/4;
+    l = (NetbufferSize () - (int)offsetof (doomdata_t, retransmitfrom))/4;	/* OO-2: as NetbufferSize */
     for (i=0 ; i<l ; i++)
 	c += ((unsigned *)&netbuffer->retransmitfrom)[i] * (i+1);
 
