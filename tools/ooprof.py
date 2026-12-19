@@ -23,6 +23,8 @@ import struct
 import sys
 
 WINDOW = 24     # bytes read at a sample to place its segment
+MARGIN = 0.1    # how much better the best placement must match than the next: code repeats (macros, prologues)
+MAXSAMPLES = 50000  # a run that never prints END stops here, and says so
 STACK = 48      # bytes of stack read at a sample, to find a library routine's caller
 PROBES = 6      # samples a bank's placement is checked against
 
@@ -108,7 +110,7 @@ def name_at(linked, labs, addrs, mods, mstarts):
     i = bisect.bisect_right(addrs, linked) - 1
     j = bisect.bisect_right(mstarts, linked) - 1
     mod = mods[j] if j >= 0 and mods[j][0] <= linked < mods[j][1] else None
-    if i >= 0 and (mod is None or labs[i][0] >= mod[0]):
+    if i >= 0 and (labs[i][0] >= mod[0] if mod else labs[i][0] >> 16 == linked >> 16):
         return labs[i][1]
     return "%s, a static function" % mod[2] if mod else "?"
 
@@ -130,8 +132,9 @@ def labels(lblfile):
 
 def place(windows, segs, spans):
     """The linked bank and base for a runtime bank, from (offset, bytes) windows read there: the code segment and page
-    whose file bytes match most of them (relocated operands differ). None if nothing matches well."""
-    best = None
+    whose file bytes match most of them (relocated operands differ), by a margin over the next: ((bank, base), None),
+    or (None, why not)."""
+    scores = []
     for idx, align, mem, body in segs:
         bases = [0] if align >= 16 else range(0, 0x10000 - mem + 1, 0x100)
         for base in bases:
@@ -144,16 +147,23 @@ def place(windows, segs, spans):
                 hit += sum(1 for a, b in zip(body[at:at + len(got)], got) if a == b)
                 tot += len(got)
             score = hit / tot if tot else 0
-            if best is None or score > best[0]:
-                best = (score, idx, mem, base)
-    if best is None or best[0] < 0.5:   # a call's relocated operand is 3 bytes in 4: code full of calls matches less
-        return None
+            scores.append((score, idx, mem, base))
+    if not scores:
+        return None, "no code segment"
+    scores.sort(reverse=True)
+    best = scores[0]
+    second = scores[1][0] if len(scores) > 1 else 0.0
+    offs = {off for off, _g in windows}
+    if best[0] < 0.5:   # a call's relocated operand is 3 bytes in 4: code full of calls matches less
+        return None, "not the program's code (best match %.2f)" % best[0]
+    if best[0] - second < MARGIN or len(offs) < 2:
+        return None, "ambiguous (%.2f against %.2f, %d places read)" % (best[0], second, len(offs))
     _score, _idx, mem, base = best
     # the segment's linked bank: each starts its bank, so its code spans exactly the segment's size
     cands = [b for b, span in spans.items() if span == mem]
     if len(cands) != 1:
-        return None
-    return cands[0], base
+        return None, "ambiguous: %d linked banks of its size" % len(cands)
+    return (cands[0], base), None
 
 
 def fetch(m, bank, off, n):
@@ -179,10 +189,12 @@ def caller(stack, where, linkseg, segbank, bankseg, relocs, labs, addrs, mods, m
         body = linkseg[p[0]]
         if 3 <= ret < len(body) and body[ret - 3] == 0x22:
             name = name_at((p[0] << 16) | (ret - 3), labs, addrs, mods, mstarts)
+            tgt = relocs.get((bankseg[p[0]], ret - 2))
+            if tgt is None:             # not a JSL the link made: stale bytes that look like one
+                continue
             if name.startswith("_") or name.endswith("static function"):
                 called = None
-                tgt = relocs.get((bankseg[p[0]], ret - 2))
-                if tgt is not None and tgt in segbank:
+                if tgt in segbank:
                     to = (segbank[tgt] << 16) + (body[ret - 2] | (body[ret - 1] << 8) | (body[ret] << 16))
                     called = name_at(to, labs, addrs, mods, mstarts)
                 return name, called
@@ -195,8 +207,6 @@ def main(argv):
     sdk, card, prog, lbl, mapfile, line, end = argv[:7]
     ms = int(argv[7]) if len(argv) > 7 else 50
     outpath = argv[8] if len(argv) > 8 else None
-    t = load_oo2test(sdk)
-    c = t.conf()
     segs = segments(prog)
     spans = linked_banks(mapfile)
     labs = labels(lbl)
@@ -213,6 +223,8 @@ def main(argv):
 
     import shutil
     import tempfile
+    t = load_oo2test(sdk)
+    c = t.conf()
     tmp = tempfile.mkdtemp(prefix="ooprof.")
     copy = os.path.join(tmp, "card.img")
     shutil.copyfile(card, copy)
@@ -226,6 +238,9 @@ def main(argv):
     windows = collections.defaultdict(list)     # bank: [(offset, bytes)]
     start = len(m.out)
     while end.encode() not in m.out[start:]:
+        if len(raw) >= MAXSAMPLES:
+            print("ooprof: stopped at %d samples: %r never printed" % (MAXSAMPLES, end))
+            break
         m.command("wait %d" % ms)
         r = m.command("x")
         g = regs.search(r)
@@ -244,7 +259,8 @@ def main(argv):
 
 def report(raw, windows, ms, segs, spans, prog, labs, addrs, mods, mstarts, outpath):
     """The flat profile, printed; with outpath, the samples written there, and in outpath.raw to be read again"""
-    where = {b: place(w, segs, spans) for b, w in windows.items()}
+    placed = {b: place(w, segs, spans) for b, w in windows.items()}
+    where = {b: p for b, (p, _why) in placed.items()}
     linkseg = {b: body for _i, _a, mem, body in segs for b, span in spans.items() if span == mem}
     segbank = {i: b for i, _a, mem, _body in segs for b, span in spans.items() if span == mem}
     bankseg = {b: i for i, b in segbank.items()}
@@ -255,7 +271,9 @@ def report(raw, windows, ms, segs, spans, prog, labs, addrs, mods, mstarts, outp
     for bank, off, stack in raw:
         p = where.get(bank)
         if p is None:
-            name = "(OODOS or outside the program: bank %02X)" % bank
+            why = placed[bank][1] if bank in placed else "never read"
+            name = ("(OODOS or outside the program: bank %02X)" % bank if why.startswith("not the program")
+                    else "(bank %02X unplaced: %s)" % (bank, why))
         else:
             name = name_at((p[0] << 16) | (off - p[1]), labs, addrs, mods, mstarts)
         by = None
@@ -268,8 +286,8 @@ def report(raw, windows, ms, segs, spans, prog, labs, addrs, mods, mstarts, outp
         lines.append("%02X:%04X %s%s" % (bank, off, name, " <- " + by if by else ""))
     n = len(raw)
     print("ooprof: %d samples, %d ms of machine time apart" % (n, ms))
-    for b, p in sorted(where.items()):
-        print("ooprof: bank %02X is %s" % (b, "linked bank %02X, base %04X" % p if p else "not the program's code"))
+    for b, (p, why) in sorted(placed.items()):
+        print("ooprof: bank %02X is %s" % (b, "linked bank %02X, base %04X" % p if p else why))
     for name, k in counts.most_common(40):
         print("%6.2f%% %6d  %s" % (100.0 * k / n, k, name))
     for name, k in counts.most_common(40):

@@ -1,12 +1,12 @@
 ; P_DivlineSide in 65816 assembly, to oocc's LARGE convention (oocc spec/abi-65816.md, sections 1-6 and 9): the
-; sight check's side test, about half of game logic's time in C (findings section 16). It gives exactly what id's C
+; sight check's side test, 44% of game logic's time in C (findings section 16). It gives exactly what id's C
 ; gives (doom/p_sight.c, P_DivlineSideC under oocc); DOOMTEST (src/test/doomtest.c) compares them on the card.
 ;
 ;   int P_DivlineSide(fixed_t x, fixed_t y, divline_t *node);   x in A (low) and X (high), y at 4,s, node at 8,s
 ;
 ; Returns 0 (front), 1 (back) or 2 (on), as id's does, id's quirk included: with node->dy 0 it compares x, not y,
-; with node->y. Its two products are of 16-bit values, a fixed_t's top half (x >> FRACBITS), so each is at most 2^30
-; in magnitude and fits 32 bits: FixedMul's quarter-square table gives it, x*y = q(x+y) - q(|x-y|) on magnitudes
+; with node->y. Its two products are of 16-bit values, a fixed_t's top half (x >> FRACBITS), so each lies in
+; -(2^30 - 2^15) to 2^30 and fits 32 bits, and right - left within +-(2^31 - 2^15) never overflows: FixedMul's quarter-square table gives it, x*y = q(x+y) - q(|x-y|) on magnitudes
 ; (src/oo2/fixed.s, fxtab.c), where oocc's general multiply loops over 32 bits.
 
         .setcpu "65816"
@@ -241,7 +241,7 @@ gen:    lda     _fx_tbank       ; the table's banks: T, T+2, T+4, T+6
         lda     NDXH,s
         sta     UB,s
         SMUL    RL, RH
-        lda     RL,s            ; right - left: its sign, corrected for overflow (2^30 - -2^30), and whether 0
+        lda     RL,s            ; right - left: its sign, and whether 0. It can't overflow (above); the V check is a guard
         sec
         sbc     LL,s
         sta     T,s

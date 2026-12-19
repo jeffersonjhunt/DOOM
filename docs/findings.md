@@ -443,8 +443,9 @@ stops the emulator, reads the program counter and the stack through the debugger
 
 | Share | Where | |
 | --- | --- | --- |
-| 43.6% | `n816_mul32`, called by `P_DivlineSide` | oocc's 32-bit multiply: a shift and add a bit of the multiplier, until it is 0, so a negative one takes 32 steps, about 1,400 cycles |
-| 11.5% | `P_DivlineSide` | the sight check's side test, 1.18 M calls in DEMO1 |
+| 32.0% | `n816_mul32`, called by `P_DivlineSide` (1,656 samples) | oocc's 32-bit multiply: a shift and add a bit of the multiplier, until it is 0, so a negative one takes 32 steps, about 1,400 cycles |
+| 11.5% | `P_DivlineSide` | the sight check's side test, 1.18 M calls in DEMO1: 44% with its multiplies |
+| 11.6% | `n816_mul32`, called by others | mostly oocc's 32-bit divide, named `n816_mul32` in this run (below) |
 | 6.2%, 2.5% | `P_CrossSubsector`, `P_CrossBSPNode` | the rest of the sight check |
 
 `P_DivlineSide`'s two products are of a fixed_t's top half (`x >> FRACBITS`): 16-bit values, so each fits 32 bits.
@@ -453,11 +454,12 @@ stops the emulator, reads the program counter and the stack through the debugger
 - edge points against nine kinds of line;
 - 10,000 random cases;
 - 1,000 points on a line by construction;
-- products of ±2^30, where `right - left` overflows.
+- products at their extremes, 2^30 and -(2^30 - 2^15), where `right - left` reaches ±(2^31 - 2^15). It can't
+  overflow, so the assembly's overflow check is only a guard.
 
 | On the card | Assembly | id's C |
 | --- | --- | --- |
-| `P_DivlineSide`, a call (DOOMTEST's loop, about 300 cycles of it the loop's) | ~880 cycles | ~3,375 |
+| `P_DivlineSide`, a call (DOOMTEST's loop: the call and the loop's indexing included) | ~840 cycles | ~3,780 |
 | **DEMO1, game logic only** (1,710 tics) | 285 s: **6.0 tics a second** | 3.8, with PR 1's `FixedMul`/`FixedDiv` |
 
 **After** (3,472 samples): what's left, and what it is.

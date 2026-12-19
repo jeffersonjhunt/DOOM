@@ -154,7 +154,7 @@ In three pull requests (the owner, 2026-12-18, on #7):
      banks, and refused if missing, short or stale. `DOOMTEST.816` sits beside `DOOM.APP` on the test card. Measured:
      game logic went from 3.2 to 3.8 tics a second (findings §16): FixedMul and FixedDiv were about a fifth of it.
   2. **What the measurements show is worth it,** exactly. The profile on the card (`make profile`,
-     `tools/ooprof.py`) put half of game logic in `P_DivlineSide`, the sight check's side test, and its two
+     `tools/ooprof.py`) put 44% of game logic in `P_DivlineSide`, the sight check's side test, and its two
      multiplies by oocc's general helper. It is in assembly (`src/oo2/sight.s`), with id's C as its reference in
      DOOMTEST: game logic went from 3.8 to 6.0 tics a second (findings §16). The 16-bit forms above are left to D6
      (the owner, 2026-12-19): game logic spends little time there.

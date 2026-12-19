@@ -9,7 +9,7 @@
  * and, as a record, not a test, each routine's time against its reference's.
  *
  * P_DivlineSide is checked against id's C (p_sight.c's, P_DivlineSideC): edge points against lines of each kind (dx 0,
- * dy 0, both, neither), random lines and points, points on a line by construction, and products of 2^30 either way.
+ * dy 0, both, neither), random lines and points, points on a line by construction, and products at their extremes.
  *
  * FixedMul's reference is m_fixed.c's C, FixedMulC; FixedDiv's is FixedDivC. FixedDiv is also checked at its clamp's
  * boundary, |a| >> 14 against |b| and one either side, with and without bit 30 of |b|'s range. The pairs where the C
@@ -174,20 +174,22 @@ static void check_side (void)
         side (nx + (ndx >> 16) * m * 65536L + (int32_t)(rnd () & 0xFFFFu),
               ny + (ndy >> 16) * m * 65536L + (int32_t)(rnd () & 0xFFFFu), nx, ny, ndx, ndy);
     }
-    side (INTMIN, 0x7FFFFFFFL, 0, 0, 0x7FFFFFFFL, INTMIN);	/* left 2^30, right -2^30 + 2^15 */
+    side (INTMIN, INTMIN, 0, 0, 0x7FFFFFFFL, INTMIN);		/* left 2^30, right -(2^30 - 2^15): the least right - left */
     side (0, INTMIN, 0, 0, INTMIN, 1L << 16);			/* right 2^30 */
     side (INTMIN, INTMIN, 0, 0, INTMIN, INTMIN);			/* both 2^30: on */
     side (0x7FFFFFFFL, INTMIN, 0, 0, INTMIN, INTMIN);		/* left -2^30 + 2^15, right 2^30 */
 }
 
-/* ms for NTIME calls of P_DivlineSide or its C, on 64 random lines and points with neither dx nor dy 0 */
-static unsigned long timeside (int (*f) (fixed_t, fixed_t, divline_t*))
+/* 64 random lines with neither dx nor dy 0, and points: the same for P_DivlineSide and its C */
+static divline_t	sd[64];
+static int32_t		spx[64], spy[64];
+
+static void testlines (void)
 {
-    static divline_t	d[64];
-    static int32_t	px[64], py[64];
-    unsigned long	t0;
-    unsigned		i;
-    volatile int	sink;
+    unsigned	i;
+    divline_t*	d = sd;
+    int32_t*	px = spx;
+    int32_t*	py = spy;
 
     for (i = 0; i < 64u; ++i)
     {
@@ -202,9 +204,18 @@ static unsigned long timeside (int (*f) (fixed_t, fixed_t, divline_t*))
         px[i] = pick ();
         py[i] = pick ();
     }
+}
+
+/* ms for NTIME calls of P_DivlineSide or its C, on testlines () */
+static unsigned long timeside (int (*f) (fixed_t, fixed_t, divline_t*))
+{
+    unsigned long	t0;
+    unsigned		i;
+    volatile int	sink;
+
     t0 = tm_ms ();
     for (i = 0; i < NTIME; ++i)
-        sink = f (px[i & 63u], py[i & 63u], &d[i & 63u]);
+        sink = f (spx[i & 63u], spy[i & 63u], &sd[i & 63u]);
     (void)sink;
     return tm_ms () - t0;
 }
@@ -272,6 +283,7 @@ int main (void)
     printf ("doomtest: FixedDiv, %lu ms; its C, %lu ms\n", timeit (FixedDiv), timeit (FixedDivC));
     pairs (1);
     printf ("doomtest: FixedDiv, none clamped, %lu ms; its C, %lu ms\n", timeit (FixedDiv), timeit (FixedDivC));
+    testlines ();
     printf ("doomtest: P_DivlineSide, %lu ms; its C, %lu ms\n", timeside (P_DivlineSide), timeside (P_DivlineSideC));
     if (failed)
     {

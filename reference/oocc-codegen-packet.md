@@ -148,13 +148,15 @@ show directly what each oocc release gains.
 
 ## D. The runtime helpers, measured in DOOM's game logic (D3, 2026-12-19)
 
-DOOM's own profile on the card ([findings §16](../docs/findings.md)) puts a third of game logic, before any of it
-was assembly, in four of oocc 1.5.0's helpers (`libsrc/rt816.s`). These are general routines doing specific jobs.
-Each case is plain C that every ported program has.
+DOOM's own profile on the card ([findings §16](../docs/findings.md)) puts much of game logic in four of oocc
+1.5.0's helpers (`libsrc/rt816.s`): 44% of it in `P_DivlineSide` and the two multiplies it called, before that function
+became assembly, and 18% after it in the divides and the 16-bit multiply. These are general routines doing specific jobs, and each case is plain C that every ported program
+has. The shares are of all the samples in DEMO1's run without drawing, its level load included. The multiply's is
+from the profile before D3's second pull request; the others are from the one after it.
 
-| Helper | Share of DEMO1's game logic | Called for | Cost now | Cheaper, still exact |
+| Helper | Share of the samples | Called for | Cost now | Cheaper, still exact |
 | --- | --- | --- | --- | --- |
-| `n816_mul32` | 43.6% (before D3 PR 2) | `(a >> 16) * (b >> 16)`, two 16-bit values in `long`s | a shift and add a step until the multiplier is 0: a negative multiplier takes all 32, about 1,400 cycles | multiply the magnitudes and fix the sign once; loop over the smaller one; with both factors sign-extended 16-bit values, a 16-by-16 multiply |
+| `n816_mul32` | 32.0% (before D3 PR 2: the calls from `P_DivlineSide`) | `(a >> 16) * (b >> 16)`, two 16-bit values in `long`s | a shift and add a step until the multiplier is 0: a negative multiplier takes all 32, about 1,400 cycles | multiply the magnitudes and fix the sign once; loop over the smaller one; with both factors sign-extended 16-bit values, a 16-by-16 multiply |
 | `n816_sdiv32` (`udiv32`) | 8.0% | `p - base` for a `T*` in LARGE: a 32-bit divide by `sizeof(T)`; `long / int` | 32 steps of 32-bit shift and subtract, always | a divisor known at compile time: a multiply by its reciprocal, or a shift for a power of two; a divisor that fits 16 bits: a 32-by-16 divide |
 | `n816_smod32` | 4.4% | `long % int` | as above | as above |
 | `n816_mul16` | 5.7% | `&a[i]`: an index times a structure's size | a loop over the multiplier's bits | a constant multiplier as shifts and adds, inline |
