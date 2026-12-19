@@ -66,8 +66,14 @@ int		scaledviewwidth;
 int		viewheight;
 int		viewwindowx;
 int		viewwindowy; 
-byte*		ylookup[MAXHEIGHT]; 
-int		columnofs[MAXWIDTH]; 
+byte**		ylookup;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+int*		columnofs;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+
+void R_AllocDraw (void)	/* OO-2: the arrays that were static */
+{
+    ylookup = R_AllocZeroed (MAXHEIGHT*sizeof(*ylookup));
+    columnofs = R_AllocZeroed (MAXWIDTH*sizeof(*columnofs));
+}
 
 // Color tables for different players,
 //  translate a limited part to another

@@ -184,7 +184,7 @@ STlib_updatePercent
     if (refresh && *per->n.on)
 	V_DrawPatch(per->n.x, per->n.y, FG, per->p);
     
-    STlib_updateNum(&per->n, refresh);
+    STlib_updateNum(&per->n, refresh != 0);	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
 }
 
 

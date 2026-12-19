@@ -73,10 +73,16 @@ int  I_GetHeapSize (void)
     return mb_used*1024*1024;
 }
 
-byte* I_ZoneBase (int*	size)
+byte* I_ZoneBase (int n, int32_t* size)	/* OO-2: the nth of the zone's 64 KB banks (z_zone.c) */
 {
-    *size = mb_used*1024*1024;
-    return (byte *) malloc (*size);
+    static byte*	base;	/* the host's: 6 MB in one block, cut as the OO-2's banks are (z_zone.c's ZONES) */
+
+    if (!base && !(base = malloc ((size_t)96*65536)))
+	I_Error ("I_ZoneBase: no memory");
+    if (n < 0 || n >= 96)
+	I_Error ("I_ZoneBase: no bank %i", n);
+    *size = 0xfffc;	/* a bank, less the 4 bytes at its end that no C object may use under oocc */
+    return base + (size_t)n*65536;
 }
 
 
@@ -142,6 +148,20 @@ void I_BeginRead(void)
 
 void I_EndRead(void)
 {
+}
+
+void* I_AllocBig (int32_t length)	/* OO-2: the host's (i_system.h) */
+{
+    void*	p = calloc (1, length);
+
+    if (!p)
+	I_Error ("I_AllocBig: no memory for %li bytes", (long)length);
+    return p;
+}
+
+void I_FreeBig (void* p)
+{
+    free (p);
 }
 
 byte*	I_AllocLow(int32_t length)	/* OO-2: 32 bits where an int is 16 */

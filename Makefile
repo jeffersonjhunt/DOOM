@@ -21,11 +21,10 @@ SDKDEP := $(if $(OO2SDK),$(OO2SDK)/bin/cl65 $(OO2SDK)/bin/oo2-mkcard)
 OO2SDK ?= $(error set OO2SDK to the SDK's folder, the one holding bin/ and README.txt; docs/BUILD.md)
 
 NAME   := DOOM
-SRC    := src/doom.c
-CFLAGS := -t oodos -O --warnings-as-errors
+STACK  := 8192
 B      := build
 WAD    := private/DOOM.WAD
-TESTS  := test/doom.test
+TESTS  := $(B)/boot.test
 
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
 # compared tic for tic with the reference build's (make goldens). char is unsigned, as under oocc, so anything in
@@ -34,11 +33,13 @@ REF        := $(shell cat tools/ref/REF)
 HOSTCC     ?= cc
 HOSTCFLAGS := -std=gnu89 -O1 -g -w -funsigned-char -DNORMALUNIX -DLINUX
 DOOMSRC    := $(filter-out doom/i_video.c doom/i_sound.c,$(wildcard doom/*.c))
-HOSTSRC    := host/i_video_host.c host/i_sound_host.c
+HOSTSRC    := host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+GEN        := $(B)/gen
+OOWAD      := $(B)/OODOOM.WAD
 
 # id's game code under oocc: every file but the platform's (i_*.c), with what it needs to be exact on the OO-2.
 GAMESRC    := $(filter-out doom/i_%.c,$(wildcard doom/*.c))
-OOFLAGS    := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat
+OOFLAGS    := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port
 
 all: $(B)/$(NAME).816
 
@@ -47,8 +48,22 @@ all: $(B)/$(NAME).816
 
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. -m writes the map, -Ln the labels (the debugger's --symbols).
-$(B)/$(NAME).816: $(SRC) Makefile $(SDKDEP) | $(B)
-	$(OO2SDK)/bin/cl65 $(CFLAGS) -m $(B)/$(NAME).map -Ln $(B)/$(NAME).lbl -o $@ $(SRC) os.lib
+# DOOM for the OO-2: id's game code, i_main.c, the OO-2's system and network layers (src/oo2/), the headless video and
+# sound for now (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
+# tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
+# stack is STACK bytes in bank 0 (doc: oodos.cfg).
+OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c host/i_video_host.c \
+	host/i_sound_host.c src/port/oodata.c
+OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s)))
+OO2FLAGS := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -I$(GEN)
+vpath %.c src/oo2 src/port host doom
+
+$(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
+	@mkdir -p $(B)/oo2
+	$(OO2SDK)/bin/cc65 $(OO2FLAGS) -I $(OO2SDK)/include -o $@ $<
+
+$(B)/$(NAME).816: $(OO2ASM) tools/oo2link.py Makefile $(SDKDEP) | $(B)
+	python3 -I tools/oo2link.py $(OO2SDK) $@ $(STACK) $(B)/oo2/link $(OO2ASM)
 
 # The WAD: fetched only by "make wad", never by a build. A build without it fails and says what to do.
 wad:
@@ -63,22 +78,34 @@ $(WAD):
 	@echo "no $(WAD): run make wad, or put your own copy there (docs/BUILD.md)"; exit 1
 
 # WAD.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD.
-$(B)/WAD.OOF: $(WAD) tools/wadcheck.py | $(B)
+$(B)/WAD.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
 	$(OO2SDK)/bin/mkfs.oofs -s 16M -L WAD -q $@
 	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.WAD
+	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :OODOOM.WAD
+	$(OO2SDK)/bin/oofs $@ cp $(B)/$(NAME).816 :$(NAME).816
 
 card: $(B)/doom.img
 
-$(B)/doom.img: $(B)/$(NAME).816 $(B)/WAD.OOF Makefile $(SDKDEP)
-	$(OO2SDK)/bin/oo2-mkcard --command $(NAME)=$(B)/$(NAME).816 --file WAD.OOF=$(B)/WAD.OOF \
+$(B)/doom.img: $(B)/WAD.OOF Makefile $(SDKDEP)
+	$(OO2SDK)/bin/oo2-mkcard --file WAD.OOF=$(B)/WAD.OOF \
 		--run 'MOUNT WAD: WAD.OOF -RO' $@
 
 run: $(B)/doom.img
 	$(OO2SDK)/bin/oo2-run $(B)/doom.img
 
-test: $(B)/doom.img
+# D2: the card's test is made from the host's start-up, stopped by a demo that isn't there once start-up is done
+$(B)/host/boot.log: $(B)/host/doom $(OOWAD) $(WAD)
+	@mkdir -p $(B)/host/wad
+	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
+	-HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom -playdemo oonone > $@ 2>&1
+
+$(B)/boot.test: $(B)/host/boot.log tools/mkboottest.py
+	python3 -I tools/mkboottest.py $< $@
+
+test: $(B)/doom.img $(TESTS)
 	@for t in $(TESTS); do \
 		echo "== $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 300 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
@@ -87,9 +114,20 @@ test: $(B)/doom.img
 
 host: $(B)/host/doom
 
-$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) Makefile | $(B)
+$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) src/port/oodata.h $(GEN)/actions.h Makefile | $(B)
 	mkdir -p $(B)/host
-	$(HOSTCC) $(HOSTCFLAGS) -Idoom -o $@ $(DOOMSRC) $(HOSTSRC) -lm
+	$(HOSTCC) $(HOSTCFLAGS) -Idoom -Isrc/port -I$(GEN) -o $@ $(DOOMSRC) $(HOSTSRC) -lm
+
+# The port's PWAD (src/port/oodata.h): id's tables and info.c's data, which the OO-2's 64 KB data bank can't hold,
+# written by tools/mkoowad.c from id's code. actions.h numbers info.c's actions, in the order info.c declares them.
+$(GEN)/actions.h: doom/info.c Makefile | $(B)
+	mkdir -p $(GEN)
+	grep -o '^void  *A_[A-Za-z0-9_]*' doom/info.c | sed 's/^void  *\(.*\)/ACTION(\1)/' > $@
+	test -s $@
+
+$(OOWAD): tools/mkoowad.c doom/info.c doom/tables.c $(wildcard doom/*.h) src/port/oodata.h $(GEN)/actions.h Makefile
+	$(HOSTCC) -std=gnu89 -w -DOO_MKDATA -DNORMALUNIX -Idoom -Isrc/port -I$(GEN) -o $(B)/mkoowad tools/mkoowad.c doom/info.c doom/tables.c
+	$(B)/mkoowad $@
 
 # The goldens: the reference build's checksums, made in Docker (tools/ref/goldens.sh). From the WAD: build/ only.
 goldens: $(B)/goldens/demo1.sum
@@ -98,9 +136,10 @@ $(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch t
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
 # The three demos on the host build, each compared with the goldens on every tic.
-hosttest: $(B)/host/doom $(B)/goldens/demo1.sum
+hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD)
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
 	@for d in 1 2 3; do \
 		HOME=$(abspath $(B)/host) DOOMSUM=1 DOOMWADDIR=$(abspath $(B)/host/wad) \
 			$(B)/host/doom -timedemo demo$$d > $(B)/host/demo$$d.log 2>&1; \

@@ -64,6 +64,7 @@ SlopeDiv
 
 
 
+#ifdef OO_MKDATA	/* OO-2: id's tables, for tools/mkoowad.c only: 65 KB, more than the data bank holds */
 fixed_t finetangent[4096] =	/* OO-2: fixed_t, 32 bits, where an int is 16 */
 {
     -170910304,-56965752,-34178904,-24413316,-18988036,-15535599,-13145455,-11392683,
@@ -2127,4 +2128,9 @@ angle_t tantoangle[2049] =
     535533216,535700704,535868128,536035456,536202720,536369888,536536992,536704000,
     536870912
 };
+#else	/* OO-2: the port reads them from its PWAD (src/port/oodata.c) */
+fixed_t*	finetangent;
+fixed_t*	finesine;
+angle_t*	tantoangle;
+#endif
 

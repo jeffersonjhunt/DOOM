@@ -508,7 +508,7 @@ P_TryMove
 	    if (side != oldside)
 	    {
 		if (ld->special)
-		    P_CrossSpecialLine (ld-lines, oldside, thing);
+		    P_CrossSpecialLine (LINENUM(ld), oldside, thing);	/* OO-2: see r_state.h */
 	    }
 	}
     }

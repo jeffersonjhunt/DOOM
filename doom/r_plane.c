@@ -59,7 +59,7 @@ visplane_t*		ceilingplane;
 
 // ?
 #define MAXOPENINGS	SCREENWIDTH*64
-short			openings[MAXOPENINGS];
+short*			openings;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 short*			lastopening;
 
 
@@ -68,15 +68,15 @@ short*			lastopening;
 //  floorclip starts out SCREENHEIGHT
 //  ceilingclip starts out -1
 //
-short			floorclip[SCREENWIDTH];
-short			ceilingclip[SCREENWIDTH];
+short*			floorclip;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+short*			ceilingclip;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 //
 // spanstart holds the start of a plane span
 // initialized to 0 at start
 //
-int			spanstart[SCREENHEIGHT];
-int			spanstop[SCREENHEIGHT];
+int*			spanstart;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+int*			spanstop;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 //
 // texture mapping
@@ -84,15 +84,15 @@ int			spanstop[SCREENHEIGHT];
 lighttable_t**		planezlight;
 fixed_t			planeheight;
 
-fixed_t			yslope[SCREENHEIGHT];
-fixed_t			distscale[SCREENWIDTH];
+fixed_t*		yslope;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+fixed_t*		distscale;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 fixed_t			basexscale;
 fixed_t			baseyscale;
 
-fixed_t			cachedheight[SCREENHEIGHT];
-fixed_t			cacheddistance[SCREENHEIGHT];
-fixed_t			cachedxstep[SCREENHEIGHT];
-fixed_t			cachedystep[SCREENHEIGHT];
+fixed_t*		cachedheight;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+fixed_t*		cacheddistance;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+fixed_t*		cachedxstep;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+fixed_t*		cachedystep;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 
 
@@ -111,6 +111,18 @@ void R_InitPlanes (void)
 	/* zeroed, as the static array was: R_MakeSpans reads the pads around bottom[], and id never writes them */
 	memset (visplanes[i], 0, sizeof(visplane_t));
     }
+    /* OO-2: the arrays that were static, each a zeroed block (R_AllocZeroed) */
+    openings = R_AllocZeroed ((int32_t)MAXOPENINGS*sizeof(*openings));
+    floorclip = R_AllocZeroed (SCREENWIDTH*sizeof(*floorclip));
+    ceilingclip = R_AllocZeroed (SCREENWIDTH*sizeof(*ceilingclip));
+    spanstart = R_AllocZeroed (SCREENHEIGHT*sizeof(*spanstart));
+    spanstop = R_AllocZeroed (SCREENHEIGHT*sizeof(*spanstop));
+    yslope = R_AllocZeroed (SCREENHEIGHT*sizeof(*yslope));
+    distscale = R_AllocZeroed (SCREENWIDTH*sizeof(*distscale));
+    cachedheight = R_AllocZeroed (SCREENHEIGHT*sizeof(*cachedheight));
+    cacheddistance = R_AllocZeroed (SCREENHEIGHT*sizeof(*cacheddistance));
+    cachedxstep = R_AllocZeroed (SCREENHEIGHT*sizeof(*cachedxstep));
+    cachedystep = R_AllocZeroed (SCREENHEIGHT*sizeof(*cachedystep));
 }
 
 
@@ -208,7 +220,7 @@ void R_ClearPlanes (void)
     lastopening = openings;
     
     // texture calculation
-    memset (cachedheight, 0, sizeof(cachedheight));
+    memset (cachedheight, 0, SCREENHEIGHT*sizeof(*cachedheight));	/* OO-2: a pointer now */
 
     // left to right mapping
     angle = (viewangle-ANG90)>>ANGLETOFINESHIFT;

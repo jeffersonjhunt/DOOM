@@ -34,7 +34,7 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #include <malloc.h>
 #include <fcntl.h>
 #include <sys/stat.h>
-#include <alloca.h>
+/* OO-2: no alloca (W_AddFile) */
 #define O_BINARY		0
 #endif
 
@@ -47,6 +47,7 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #pragma implementation "w_wad.h"
 #endif
 #include "w_wad.h"
+#include "m_misc.h"	/* OO-2: M_Read */
 
 
 
@@ -151,6 +152,7 @@ void W_AddFile (char *filename)
     int			startlump;
     filelump_t*		fileinfo;
     filelump_t		singleinfo;
+    filelump_t*		directory = NULL;	/* OO-2: alloca's, from the zone */
     int			storehandle;
     
     // open the file and add to directory
@@ -199,9 +201,10 @@ void W_AddFile (char *filename)
 	header.numlumps = LONG(header.numlumps);
 	header.infotableofs = LONG(header.infotableofs);
 	length = header.numlumps*sizeof(filelump_t);
-	fileinfo = alloca (length);
+	fileinfo = directory = Z_Malloc (length, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
 	lseek (handle, header.infotableofs, SEEK_SET);
-	read (handle, fileinfo, length);
+	if (M_Read (handle, fileinfo, length) != length)	/* OO-2: m_misc.h; and the count checked */
+	    I_Error ("W_AddFile: %s's directory is short", filename);
 	numlumps += header.numlumps;
     }
 
@@ -224,6 +227,8 @@ void W_AddFile (char *filename)
 	strncpy (lump_p->name, fileinfo->name, 8);
     }
 	
+    if (directory)
+	Z_Free (directory);	/* OO-2: alloca's, freed */
     if (reloadname)
 	close (handle);
 }
@@ -245,6 +250,7 @@ void W_Reload (void)
     int			handle;
     int32_t		length;	/* OO-2: 32 bits where an int is 16 */
     filelump_t*		fileinfo;
+    filelump_t*		directory;	/* OO-2: alloca's, from the zone */
 	
     if (!reloadname)
 	return;
@@ -256,9 +262,10 @@ void W_Reload (void)
     lumpcount = LONG(header.numlumps);
     header.infotableofs = LONG(header.infotableofs);
     length = (int32_t)lumpcount*sizeof(filelump_t);	/* OO-2: in 32 bits; an int is 16 */
-    fileinfo = alloca (length);
+    fileinfo = directory = Z_Malloc (length, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     lseek (handle, header.infotableofs, SEEK_SET);
-    read (handle, fileinfo, length);
+    if (M_Read (handle, fileinfo, length) != length)	/* OO-2: m_misc.h; and the count checked */
+	I_Error ("W_Reload: %s's directory is short", reloadname);
     
     // Fill in lumpinfo
     lump_p = &lumpinfo[reloadlump];
@@ -274,6 +281,7 @@ void W_Reload (void)
 	lump_p->size = LONG(fileinfo->size);
     }
 	
+    Z_Free (directory);	/* OO-2: alloca's, freed */
     close (handle);
 }
 
@@ -355,12 +363,12 @@ int W_CheckNumForName (char* name)
 {
     union {
 	char	s[9];
-	int	x[2];
+	int32_t	x[2];	/* OO-2: 4 bytes each, as id's int; an int is 2 */
 	
     } name8;
     
-    int		v1;
-    int		v2;
+    int32_t	v1;	/* OO-2: as name8.x */
+    int32_t	v2;
     lumpinfo_t*	lump_p;
 
     // make the name into two integers for easy compares
@@ -381,8 +389,8 @@ int W_CheckNumForName (char* name)
 
     while (lump_p-- != lumpinfo)
     {
-	if ( *(int *)lump_p->name == v1
-	     && *(int *)&lump_p->name[4] == v2)
+	if ( *(int32_t *)lump_p->name == v1	/* OO-2: 4 bytes, as id's int */
+	     && *(int32_t *)&lump_p->name[4] == v2)
 	{
 	    return lump_p - lumpinfo;
 	}
@@ -436,7 +444,7 @@ W_ReadLump
 ( int		lump,
   void*		dest )
 {
-    int		c;
+    int32_t	c;	/* OO-2: a lump's bytes */
     lumpinfo_t*	l;
     int		handle;
 	
@@ -457,7 +465,7 @@ W_ReadLump
 	handle = l->handle;
 		
     lseek (handle, l->position, SEEK_SET);
-    c = read (handle, dest, l->size);
+    c = M_Read (handle, dest, l->size);	/* OO-2: m_misc.h */
 
     if (c < l->size)
 	I_Error ("W_ReadLump: only read %li of %li on lump %i",	/* OO-2: %li, a long is pushed as 4 bytes */
@@ -519,6 +527,7 @@ W_CacheLumpName
 //
 // W_Profile
 //
+#ifndef __OOCC__	/* OO-2: W_Profile is never called (p_setup.c), and its table is 50 KB of the 64 KB data bank */
 int		info[2500][10];
 int		profilecount;
 
@@ -576,5 +585,6 @@ void W_Profile (void)
     }
     fclose (f);
 }
+#endif
 
 

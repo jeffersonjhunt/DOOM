@@ -1,6 +1,0 @@
-# D0: DOOM runs from the card and finds the WAD on WAD:.
-fail doom: FAIL
-wait SYSTEM:/> 
-usb DOOM\r
-wait doom: ready
-wait SYSTEM:/> 

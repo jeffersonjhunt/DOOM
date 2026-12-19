@@ -136,8 +136,9 @@ void P_ArchiveWorld (void)
 
     
     // do lines
-    for (i=0, li = lines ; i<numlines ; i++,li++)
+    for (i=0 ; i<numlines ; i++)
     {
+	li = LINE(i);	/* OO-2: see r_state.h */
 	*put++ = li->flags;
 	*put++ = li->special;
 	*put++ = li->tag;
@@ -190,8 +191,9 @@ void P_UnArchiveWorld (void)
     }
     
     // do lines
-    for (i=0, li = lines ; i<numlines ; i++,li++)
+    for (i=0 ; i<numlines ; i++)
     {
+	li = LINE(i);	/* OO-2: see r_state.h */
 	li->flags = *get++;
 	li->special = *get++;
 	li->tag = *get++;

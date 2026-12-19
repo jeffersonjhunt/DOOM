@@ -37,7 +37,7 @@ void I_Init (void);
 // Called by startup code
 // to get the ammount of memory to malloc
 // for the zone management.
-byte*	I_ZoneBase (int *size);
+byte*	I_ZoneBase (int n, int32_t *size);	/* OO-2: the nth of the zone's banks (z_zone.c), and its size */
 
 
 // Called by D_DoomLoop,
@@ -82,6 +82,11 @@ void I_Quit (void);
 // Allocates from low memory under dos,
 // just mallocs under unix
 byte* I_AllocLow (int32_t length);	/* OO-2: 32 bits where an int is 16 */
+
+/* OO-2: a zeroed block of length bytes that may pass 64 KB (on the OO-2, whole banks from the bank's start), for
+ * lines and segs (r_state.h); freed by I_FreeBig, which takes NULL */
+void* I_AllocBig (int32_t length);
+void I_FreeBig (void* p);
 
 void I_Tactile (int on, int off, int total);
 

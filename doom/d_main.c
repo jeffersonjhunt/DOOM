@@ -76,6 +76,7 @@ static const char rcsid[] = "$Id: d_main.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 
 
 #include "d_main.h"
+#include "oodata.h"	/* OO-2 */
 
 //
 // D-DoomLoop()
@@ -337,7 +338,7 @@ void D_Display (void)
 	} while (!tics);
 	wipestart = nowtime;
 	done = wipe_ScreenWipe(wipe_Melt
-			       , 0, 0, SCREENWIDTH, SCREENHEIGHT, tics);
+			       , 0, 0, SCREENWIDTH, SCREENHEIGHT, tics) != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
 	I_UpdateNoBlit ();
 	M_Drawer ();                            // menu is drawn even on top of wipes
 	I_FinishUpdate ();                      // page flip or blit buffer
@@ -577,7 +578,7 @@ void IdentifyVersion (void)
     char *doomwaddir;
     doomwaddir = getenv("DOOMWADDIR");
     if (!doomwaddir)
-	doomwaddir = ".";
+	doomwaddir = OO_WADDIR;	/* OO-2: "." on the host; the card's WAD volume on the OO-2 (doomdef.h) */
 
     // Commercial.
     doom2wad = malloc(strlen(doomwaddir)+1+9+1);
@@ -609,6 +610,10 @@ void IdentifyVersion (void)
     sprintf(doom2fwad, "%s/doom2f.wad", doomwaddir);
 
     home = getenv("HOME");
+#ifdef __OOCC__
+    if (!home)
+	home = OO_WADDIR;	/* OO-2: OODOS has no environment; the defaults go beside the WAD */
+#endif
     if (!home)
       I_Error("Please set $HOME to your home directory");
     sprintf(basedefault, "%s/.doomrc", home);
@@ -801,14 +806,20 @@ void D_DoomMain (void)
     FindResponseFile ();
 	
     IdentifyVersion ();
+    {	/* OO-2: the port's PWAD (src/port/oodata.h), beside the IWAD */
+	char*	dir = getenv ("DOOMWADDIR");
+	static char	oowad[256];
+	sprintf (oowad, "%s/oodoom.wad", dir ? dir : OO_WADDIR);
+	D_AddFile (oowad);
+    }
 	
     setbuf (stdout, NULL);
     modifiedgame = false;
 	
-    nomonsters = M_CheckParm ("-nomonsters");
-    respawnparm = M_CheckParm ("-respawn");
-    fastparm = M_CheckParm ("-fast");
-    devparm = M_CheckParm ("-devparm");
+    nomonsters = M_CheckParm ("-nomonsters") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    respawnparm = M_CheckParm ("-respawn") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    fastparm = M_CheckParm ("-fast") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    devparm = M_CheckParm ("-devparm") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
     if (M_CheckParm ("-altdeath"))
 	deathmatch = 2;
     else if (M_CheckParm ("-deathmatch"))
@@ -1019,6 +1030,7 @@ void D_DoomMain (void)
 
     printf ("W_Init: Init WADfiles.\n");
     W_InitMultipleFiles (wadfiles);
+    OO_LoadData ();	/* OO-2: the tables and info.c's data, from the port's PWAD */
     
 
     // Check for -file in shareware

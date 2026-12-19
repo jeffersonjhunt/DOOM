@@ -333,3 +333,39 @@ view. That is an estimate; D6 measures it.
   bytes after every block, in the port and the reference, every frame of the three demos matches.
 - **id relies on zeroed padding in `visplane_t`.** As a static array the 128 visplanes started zeroed; `R_MakeSpans`
   reads the bytes around `bottom[]`, which id never writes. Allocated as blocks, they must be zeroed.
+
+## 15. DOOM starts on the card (D2)
+
+- **It links.** 339 KB of code in 6 of oodos.cfg's 14 code banks, 38 KB of the library's, and 65,024 of the data
+  bank's 65,535 bytes (`f_finale`'s story text, 8 KB, is the first to move when room is needed). The SDK's library
+  declares `open`, `read`, `lseek` and `write` but doesn't build them; `src/oo2/posix.c` puts them over OODOS's file
+  calls. `SYSTEM:` can't hold the 492 KB program, so it runs from the WAD volume.
+- **The card found what the host couldn't:**
+  - `W_CheckNumForName` compared names as two `int`s through a union: at 2 bytes it compared bytes 0-1 and 2-3
+    against each lump's 0-1 and 4-5, so no lump was ever found. `R_InitSpriteDefs` compared 2 of a sprite's 4
+    letters, and `R_InitTextures` walked `TEXTURE1`'s 4-byte offsets 2 bytes at a time. `audit16` can't see a
+    value read through a cast pointer.
+  - `read` gives back an `int`: `FINESINE`'s 40,960 bytes came back as -24,576. `M_Read` and `M_Write` move a 32-bit
+    length in 16 KB pieces.
+  - **oocc's enums are a byte** where their values fit one, as cc65's are, so id's `boolean` was a byte:
+    `animdefs`' end marker, -1, read 255 and `P_InitPicAnims` ran into the next table. oocc's `bool` is a typedef
+    too, so it can't turn a non-zero value into 1 as C99's `_Bool` does. The port's `boolean` is a byte holding 0
+    or 1 on both builds, with `(x) != 0` at each store that may hold another value; `audit16` models oocc's enums
+    (`-fshort-enums`) and reports any such store, and `oocheck` fails on oocc's "comparison is always true/false".
+    It found `segtextured`, texture numbers OR'd into a boolean.
+  - With a 1-byte boolean on the host, AddressSanitizer found two more of id's: the mouse and joystick buttons were
+    cleared by a pointer's size, past their arrays, and the status bar read `weaponowned` through an `int*`.
+- **The host has the card's ceiling now.** A zone is a bank on both builds, so no block passes 65,304 bytes on the
+  host either (`Z_MaxBlock`). Started plainly, the host stops on `TITLEPIC` (68,168 bytes), as the card does, and
+  `-warp 2 7` on E2M7's `SIDEDEFS`; the demo tests (`-timedemo`) never reach either. D2's third pull request reads
+  them in pieces, and adds a host run of the title loop so this kind of limit shows on the host. A recorded demo's
+  buffer is cut to one block (`-record`), a shorter demo rather than an error.
+- **The zone's eviction goes round all 96 zones**, as id's rover went round its one: a request tries the last zone
+  that had room for free room only, then evicts zone by zone from there, starting each at its first block (id's
+  search stops after one lap from the rover, so from part-way along it can't free a whole bank).
+- **OODOS's memory runs are a budget:** 512 for every program and OODOS together. The port holds about 100 (the
+  zone's 96 banks, `lines`, `segs`, the screens and a few of the heap's). oocc's `malloc` (1.5.0, `heap.c`) goes on
+  to other banks when one is full, with no block over 65,529 bytes.
+- **Saves:** id builds a save in `screens[1]+0x4000`, safe while the four screens were one block. Each is a block of
+  its own since D2's first pull request, so a save over 47,616 bytes runs off it. D10 (#15) owns saves.
+

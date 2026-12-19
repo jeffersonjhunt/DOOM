@@ -44,7 +44,7 @@ def image():
 def context(sdkinc):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as t:
-        for d in ("doom", "src/compat"):
+        for d in ("doom", "src/compat", "src/port"):
             t.add(os.path.join(ROOT, d), d)
         t.add(os.path.join(HERE, "audit16", "audit16.sh"), "audit16.sh")
         t.add(os.path.join(HERE, "audit16", "ast16.py"), "ast16.py")
@@ -56,15 +56,24 @@ LONG = re.compile(r"^implicit conversion (?:loses integer precision: |from )'(?:
 TYPES = re.compile(r"'([^']*)'(?: \(aka '([^']*)'\))?")
 
 
+BUILTIN = {"char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long",
+           "unsigned long"}
+
+
 def widened(msg):
-    """True when the conversion loses bits only because int is 16 bits: a 32-bit value into int, unsigned or an enum
-    (boolean included), all 32 bits on the host. Narrowing into char, byte or short loses bits on the host too, as id
-    meant, so it isn't this audit's business."""
+    """True when the conversion loses bits only on the OO-2: a 32-bit value into int or unsigned, which are 32 bits on
+    the host; or any value into a boolean or an enum, which oocc makes a byte where its values fit one (doomtype.h;
+    -fshort-enums). Narrowing into char, byte or short loses bits on the host too, as id meant, so it isn't this
+    audit's business."""
     if msg.startswith("ast16:") or "[-Wformat" in msg or "[-Wtautological" in msg:
         return True  # each of these is about 16 bits by how it is found
     ts = TYPES.findall(msg)
     if len(ts) < 2:
         return True
+    dname, daka = ts[1]
+    if dname == "boolean" or dname.startswith("enum ") or daka.startswith("enum ") or (not daka and
+                                                                                         dname not in BUILTIN):
+        return True  # into a boolean or an enum
     src = ts[0][1] or ts[0][0]
     dst = ts[1][1] or ts[1][0]
     if "long" not in src:

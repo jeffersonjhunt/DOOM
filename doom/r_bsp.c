@@ -50,7 +50,7 @@ line_t*		linedef;
 sector_t*	frontsector;
 sector_t*	backsector;
 
-drawseg_t	drawsegs[MAXDRAWSEGS];
+drawseg_t*	drawsegs;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 drawseg_t*	ds_p;
 
 
@@ -89,7 +89,13 @@ typedef	struct
 
 // newend is one past the last valid seg
 cliprange_t*	newend;
-cliprange_t	solidsegs[MAXSEGS];
+cliprange_t*	solidsegs;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+
+void R_AllocBsp (void)	/* OO-2: the arrays that were static */
+{
+    drawsegs = R_AllocZeroed ((int32_t)MAXDRAWSEGS*sizeof(*drawsegs));
+    solidsegs = R_AllocZeroed ((int32_t)MAXSEGS*sizeof(*solidsegs));
+}
 
 
 
@@ -511,7 +517,7 @@ void R_Subsector (int num)
     sub = &subsectors[num];
     frontsector = sub->sector;
     count = sub->numlines;
-    line = &segs[sub->firstline];
+    num = sub->firstline;	/* OO-2: a seg by its number (r_state.h) */
 
     if (frontsector->floorheight < viewz)
     {
@@ -536,8 +542,8 @@ void R_Subsector (int num)
 
     while (count--)
     {
+	line = SEG(num++);	/* OO-2 */
 	R_AddLine (line);
-	line++;
     }
 }
 

@@ -78,8 +78,8 @@ lighttable_t**	spritelights;
 
 // constant arrays
 //  used for psprite clipping and initializing clipping
-short		negonearray[SCREENWIDTH];
-short		screenheightarray[SCREENWIDTH];
+short*		negonearray;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+short*		screenheightarray;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
 
 
 //
@@ -179,7 +179,7 @@ void R_InitSpriteDefs (char** namelist)
     char**	check;
     int		i;
     int		l;
-    int		intname;
+    int32_t	intname;	/* OO-2: a sprite name's 4 letters */
     int		frame;
     int		rotation;
     int		start;
@@ -210,13 +210,13 @@ void R_InitSpriteDefs (char** namelist)
 	memset (sprtemp,-1, sizeof(sprtemp));
 		
 	maxframe = -1;
-	intname = *(int *)namelist[i];
+	intname = *(int32_t *)namelist[i];	/* OO-2: all 4 letters, as id's int */
 	
 	// scan the lumps,
 	//  filling in the frames for whatever is found
 	for (l=start+1 ; l<end ; l++)
 	{
-	    if (*(int *)lumpinfo[l].name == intname)
+	    if (*(int32_t *)lumpinfo[l].name == intname)	/* OO-2: as intname */
 	    {
 		frame = lumpinfo[l].name[4] - 'A';
 		rotation = lumpinfo[l].name[5] - '0';
@@ -250,7 +250,7 @@ void R_InitSpriteDefs (char** namelist)
 	{
 	    switch ((int)sprtemp[frame].rotate)
 	    {
-	      case -1:
+	      case (boolean)-1:	/* OO-2: memset's -1 as a boolean holds it (doomtype.h) */
 		// no rotations were found for that frame at all
 		I_Error ("R_InitSprites: No patches found "
 			 "for %s frame %c", namelist[i], frame+'A');
@@ -286,7 +286,14 @@ void R_InitSpriteDefs (char** namelist)
 //
 // GAME FUNCTIONS
 //
-vissprite_t	vissprites[MAXVISSPRITES];
+vissprite_t*	vissprites;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */
+
+void R_AllocThings (void)	/* OO-2: the arrays that were static */
+{
+    negonearray = R_AllocZeroed (SCREENWIDTH*sizeof(*negonearray));
+    screenheightarray = R_AllocZeroed (SCREENWIDTH*sizeof(*screenheightarray));
+    vissprites = R_AllocZeroed ((int32_t)MAXVISSPRITES*sizeof(*vissprites));
+}
 vissprite_t*	vissprite_p;
 int		newvissprite;
 

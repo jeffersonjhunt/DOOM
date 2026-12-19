@@ -106,21 +106,28 @@ In three pull requests (the owner, 2026-12-18, on #7):
      after it, in the port and the reference, because id's column drawers read past a texture's data (the owner,
      2026-12-19, on #7).
    - The 128 visplanes (84 KB) are a block each, reached by a table, and the four screens are a block each.
-2. **The OO-2 build links.**
-   - **The zone:** `Z_Init` over `mem_alloc` banks. A block never crosses a bank. The zone cache is purgeable, as id
-     made it.
-   - **Static data off the data bank:** the sine, tangent and angle tables are a file made by a tool from id's
-     `tables.c`, loaded into heap blocks at start. The renderer's big arrays go on the heap at start, with id's sizes
-     and limits.
-   - **Arrays over 64 KB:** `lines` and `segs` (E2M7's lines come to over 100 KB) are chunked: no element crosses a
-     bank, and the code reaches them through `LINE(i)` and `SEG(i)`. A request to oocc for objects over 64 KB goes
-     to the owner, with these counts ([docs/requirements.md](docs/requirements.md), C1).
-   - `alloca`, and reads past 64 KB (a savegame), are provided here.
-   - **Code segments:** each module gets its own `--code-name`, within the 16-segment limit. **Measure** the code
-     size per module.
-   - **The stack:** measure the deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin.
+2. **The OO-2 build links, and DOOM starts on the card** (the owner, 2026-12-19, on #7).
+   - **The zone** is id's 6 MB as 96 zones of a bank each (`I_ZoneBase(n)`, from `mem_alloc`); `Z_Malloc` tries
+     them in turn, and a block never crosses a bank. The host cuts its 6 MB the same way, so its demos test it.
+   - **Static data off the data bank:** id's tables and `info.c`'s states and things are a port PWAD,
+     `OODOOM.WAD`, written by `tools/mkoowad.c` from id's own source and read at start (`src/port/oodata.c`); an
+     action is stored as its number. The renderer's big arrays and `alloca`'s blocks come from the heap or the zone.
+   - **Arrays over 64 KB:** `lines` and `segs` are each one block of whole banks (`I_AllocBig`), an element at a
+     power-of-two step, so none crosses a bank, reached only by `LINE`, `SEG`, `LINENUM` and `SEGNUM` (`oocheck`
+     refuses `lines[i]`). A request to oocc for objects over 64 KB is C1 in
+     [docs/requirements.md](docs/requirements.md).
+   - **The OO-2's layer** (`src/oo2/`): memory, time (`tm_ms`), one player, and the POSIX file calls id's code
+     uses, over OODOS's (the SDK's library declares them but doesn't build them).
+   - **Code banks:** `tools/oo2link.py` packs each file's code into a bank: 339 KB in 6 of the 14. The data bank
+     holds 65,024 of its 65,535 bytes.
+   - **On the card,** DOOM runs as `WAD:/DOOM` from the WAD volume (`SYSTEM:` has no room for 492 KB).
+   - **Done:** the card's test, made from the host's start-up (`tools/mkboottest.py`), sees DOOM through `R_Init`
+     and `ST_Init`, reading the port PWAD to the host's checksum.
 3. **E1M1 loads on the card.** `SIDEDEFS` over 64 KB (E2M7's, 67,560 bytes) is read in pieces by
-   `P_LoadSideDefs`. **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and
+   `P_LoadSideDefs`; after `ST_Init`, the card stops today on a 68,168-byte request (`TITLEPIC`), and so does the
+   host, whose zone is a bank a block too. A host run of the title loop joins the tests, so the demos aren't the
+   host's only start. **The stack:** measure the
+   deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin (8 KB until then). **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and
    sectors, matching the host.
 
 ## D3 — Fixed point and tables in assembly

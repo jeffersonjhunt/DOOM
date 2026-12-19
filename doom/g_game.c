@@ -492,8 +492,8 @@ void G_DoLoadLevel (void)
     joyxmove = joyymove = 0; 
     mousex = mousey = 0; 
     sendpause = sendsave = paused = false; 
-    memset (mousebuttons, 0, sizeof(mousebuttons)); 
-    memset (joybuttons, 0, sizeof(joybuttons)); 
+    memset (mousearray, 0, sizeof(mousearray));	/* OO-2: the arrays; sizeof(mousebuttons) is a pointer's, past the */
+    memset (joyarray, 0, sizeof(joyarray));	/* arrays' end when a boolean is a byte (doomtype.h) */
 } 
  
  
@@ -1539,6 +1539,8 @@ void G_RecordDemo (char* name)
     i = M_CheckParm ("-maxdemo");
     if (i && i<myargc-1)
 	maxsize = (int32_t)atoi(myargv[i+1])*1024;	/* OO-2: in 32 bits; an int is 16 */
+    if (maxsize > Z_MaxBlock ())	/* OO-2: a block is at most a bank (z_zone.c): a shorter demo, not an error */
+	maxsize = Z_MaxBlock ();
     demobuffer = Z_Malloc (maxsize,PU_STATIC,NULL); 
     demoend = demobuffer + maxsize;
 	
@@ -1624,8 +1626,8 @@ void G_DoPlayDemo (void)
 //
 void G_TimeDemo (char* name) 
 { 	 
-    nodrawers = M_CheckParm ("-nodraw"); 
-    noblit = M_CheckParm ("-noblit"); 
+    nodrawers = M_CheckParm ("-nodraw") != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
+    noblit = M_CheckParm ("-noblit") != 0;
     timingdemo = true; 
     singletics = true; 
 
@@ -1677,7 +1679,7 @@ boolean G_CheckDemoStatus (void)
     if (demorecording) 
     { 
 	*demo_p++ = DEMOMARKER; 
-	M_WriteFile (demoname, demobuffer, demo_p - demobuffer); 
+	M_WriteFile (demoname, demobuffer, (int32_t)((uintptr_t)demo_p - (uintptr_t)demobuffer));	/* OO-2: a pointer difference is a 16-bit int */
 	Z_Free (demobuffer); 
 	demorecording = false; 
 	I_Error ("Demo %s recorded",demoname); 

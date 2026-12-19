@@ -23,6 +23,13 @@
 #ifndef __DOOMDEF__
 #define __DOOMDEF__
 
+/* OO-2: where the WADs are when DOOMWADDIR isn't set: the card's WAD volume on the OO-2, which has no environment */
+#ifdef __OOCC__
+#define OO_WADDIR	"WAD:"
+#else
+#define OO_WADDIR	"."
+#endif
+
 #include <stdio.h>
 #include <string.h>
 

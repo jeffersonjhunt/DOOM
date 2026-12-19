@@ -134,6 +134,7 @@ P_InterceptVector2
 //
 boolean P_CrossSubsector (int num)
 {
+    int			i;	/* OO-2: the seg's number (r_state.h) */
     seg_t*		seg;
     line_t*		line;
     int			s1;
@@ -161,10 +162,11 @@ boolean P_CrossSubsector (int num)
     
     // check lines
     count = sub->numlines;
-    seg = &segs[sub->firstline];
+    i = sub->firstline;	/* OO-2: a seg by its number (r_state.h) */
 
-    for ( ; count ; seg++, count--)
+    for ( ; count ; i++, count--)
     {
+	seg = SEG(i);
 	line = seg->linedef;
 
 	// allready checked other side?

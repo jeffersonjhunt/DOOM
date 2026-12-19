@@ -55,14 +55,22 @@
 #define ANGLETOFINESHIFT	19		
 
 // Effective size is 10240.
-extern  fixed_t		finesine[5L*FINEANGLES/4];	/* OO-2: 5*8192 overflows a 16-bit int */
+#ifdef OO_MKDATA	/* OO-2: id's array, for tools/mkoowad.c */
+extern  fixed_t		finesine[5L*FINEANGLES/4];
+#else
+extern  fixed_t*	finesine;	/* OO-2: 5*FINEANGLES/4, from the port's PWAD */
+#endif
 
 // Re-use data, is just PI/2 pahse shift.
 extern  fixed_t*	finecosine;
 
 
 // Effective size is 4096.
+#ifdef OO_MKDATA	/* OO-2: id's array, for tools/mkoowad.c */
 extern fixed_t		finetangent[FINEANGLES/2];
+#else
+extern fixed_t*		finetangent;	/* OO-2: FINEANGLES/2, from the port's PWAD */
+#endif
 
 // Binary Angle Measument, BAM.
 #define ANG45			0x20000000
@@ -81,7 +89,11 @@ typedef uint32_t angle_t;	/* OO-2: 32 bits where an int is 16 */
 // Effective size is 2049;
 // The +1 size is to handle the case when x==y
 //  without additional checking.
+#ifdef OO_MKDATA	/* OO-2: id's array, for tools/mkoowad.c */
 extern angle_t		tantoangle[SLOPERANGE+1];
+#else
+extern angle_t*		tantoangle;	/* OO-2: SLOPERANGE+1, from the port's PWAD */
+#endif
 
 
 // Utility function,

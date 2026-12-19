@@ -167,21 +167,20 @@ void P_LoadSegs (int lump)
     int			side;
 	
     numsegs = W_LumpLength (lump) / sizeof(mapseg_t);
-    segs = Z_Malloc ((int32_t)numsegs*sizeof(seg_t),PU_LEVEL,0);	/* OO-2: in 32 bits; an int is 16 */
-    memset (segs, 0, numsegs*sizeof(seg_t));
+    segs = I_AllocBig ((int32_t)numsegs << SEGLOG);	/* OO-2: over 64 KB on two maps (r_state.h); zeroed */
     data = W_CacheLumpNum (lump,PU_STATIC);
 	
     ml = (mapseg_t *)data;
-    li = segs;
-    for (i=0 ; i<numsegs ; i++, li++, ml++)
+    for (i=0 ; i<numsegs ; i++, ml++)
     {
+	li = SEG(i);	/* OO-2: see r_state.h */
 	li->v1 = &vertexes[SHORT(ml->v1)];
 	li->v2 = &vertexes[SHORT(ml->v2)];
 					
 	li->angle = (angle_t)(int32_t)(SHORT(ml->angle))<<16;
 	li->offset = (fixed_t)(SHORT(ml->offset))<<16;
 	linedef = SHORT(ml->linedef);
-	ldef = &lines[linedef];
+	ldef = LINE(linedef);	/* OO-2 */
 	li->linedef = ldef;
 	side = SHORT(ml->side);
 	li->sidedef = &sides[ldef->sidenum[side]];
@@ -364,14 +363,13 @@ void P_LoadLineDefs (int lump)
     vertex_t*		v2;
 	
     numlines = W_LumpLength (lump) / sizeof(maplinedef_t);
-    lines = Z_Malloc ((int32_t)numlines*sizeof(line_t),PU_LEVEL,0);	/* OO-2: in 32 bits; an int is 16 */
-    memset (lines, 0, numlines*sizeof(line_t));
+    lines = I_AllocBig ((int32_t)numlines << LINELOG);	/* OO-2: over 64 KB on six maps (r_state.h); zeroed */
     data = W_CacheLumpNum (lump,PU_STATIC);
 	
     mld = (maplinedef_t *)data;
-    ld = lines;
-    for (i=0 ; i<numlines ; i++, mld++, ld++)
+    for (i=0 ; i<numlines ; i++, mld++)
     {
+	ld = LINE(i);	/* OO-2: see r_state.h */
 	ld->flags = SHORT(mld->flags);
 	ld->special = SHORT(mld->special);
 	ld->tag = SHORT(mld->tag);
@@ -513,15 +511,15 @@ void P_GroupLines (void)
     ss = subsectors;
     for (i=0 ; i<numsubsectors ; i++, ss++)
     {
-	seg = &segs[ss->firstline];
+	seg = SEG(ss->firstline);	/* OO-2 */
 	ss->sector = seg->sidedef->sector;
     }
 
     // count number of lines in each sector
-    li = lines;
     total = 0;
-    for (i=0 ; i<numlines ; i++, li++)
+    for (i=0 ; i<numlines ; i++)
     {
+	li = LINE(i);	/* OO-2: see r_state.h */
 	total++;
 	li->frontsector->linecount++;
 
@@ -539,9 +537,9 @@ void P_GroupLines (void)
     {
 	M_ClearBox (bbox);
 	sector->lines = linebuffer;
-	li = lines;
-	for (j=0 ; j<numlines ; j++, li++)
+	for (j=0 ; j<numlines ; j++)
 	{
+	    li = LINE(j);	/* OO-2: see r_state.h */
 	    if (li->frontsector == sector || li->backsector == sector)
 	    {
 		*linebuffer++ = li;
@@ -616,6 +614,10 @@ P_SetupLevel
     else
 #endif
 	Z_FreeTags (PU_LEVEL, PU_PURGELEVEL-1);
+    I_FreeBig (lines);	/* OO-2: PU_LEVEL's, from I_AllocBig */
+    I_FreeBig (segs);
+    lines = NULL;
+    segs = NULL;
 
 
     // UNUSED W_Profile ();

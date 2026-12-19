@@ -1243,7 +1243,7 @@ M_StartMessage
 
 void M_StopMessage(void)
 {
-    menuactive = messageLastMenuActive;
+    menuactive = messageLastMenuActive != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
     messageToPrint = 0;
 }
 
@@ -1498,7 +1498,7 @@ boolean M_Responder (event_t* ev)
 	    !(ch == ' ' || ch == 'n' || ch == 'y' || ch == KEY_ESCAPE))
 	    return false;
 		
-	menuactive = messageLastMenuActive;
+	menuactive = messageLastMenuActive != 0;	/* OO-2: 0 or 1 in a boolean (doomtype.h) */
 	messageToPrint = 0;
 	if (messageRoutine)
 	    messageRoutine(ch);
