@@ -497,7 +497,7 @@ P_CrossSpecialLine
     line_t*	line;
     int		ok;
 
-    line = &lines[linenum];
+    line = LINE(linenum);	/* OO-2: see r_state.h */
     
     //	Triggers that other things can activate
     if (!thing->player)
@@ -1336,11 +1336,11 @@ void P_SpawnSpecials (void)
     numlinespecials = 0;
     for (i = 0;i < numlines; i++)
     {
-	switch(lines[i].special)
+	switch(LINE(i)->special)	/* OO-2: see r_state.h */
 	{
 	  case 48:
 	    // EFFECT FIRSTCOL SCROLL+
-	    linespeciallist[numlinespecials] = &lines[i];
+	    linespeciallist[numlinespecials] = LINE(i);
 	    numlinespecials++;
 	    break;
 	}

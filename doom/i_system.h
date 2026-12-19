@@ -83,6 +83,11 @@ void I_Quit (void);
 // just mallocs under unix
 byte* I_AllocLow (int32_t length);	/* OO-2: 32 bits where an int is 16 */
 
+/* OO-2: a zeroed block of length bytes that may pass 64 KB (on the OO-2, whole banks from the bank's start), for
+ * lines and segs (r_state.h); freed by I_FreeBig, which takes NULL */
+void* I_AllocBig (int32_t length);
+void I_FreeBig (void* p);
+
 void I_Tactile (int on, int off, int total);
 
 

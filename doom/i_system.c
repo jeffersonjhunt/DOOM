@@ -144,6 +144,20 @@ void I_EndRead(void)
 {
 }
 
+void* I_AllocBig (int32_t length)	/* OO-2: the host's (i_system.h) */
+{
+    void*	p = calloc (1, length);
+
+    if (!p)
+	I_Error ("I_AllocBig: no memory for %li bytes", (long)length);
+    return p;
+}
+
+void I_FreeBig (void* p)
+{
+    free (p);
+}
+
 byte*	I_AllocLow(int32_t length)	/* OO-2: 32 bits where an int is 16 */
 {
     byte*	mem;

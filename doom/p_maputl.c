@@ -492,7 +492,7 @@ P_BlockLinesIterator
 
     for ( list = blockmaplump+offset ; *list != -1 ; list++)
     {
-	ld = &lines[*list];
+	ld = LINE(*list);	/* OO-2: see r_state.h */
 
 	if (ld->validcount == validcount)
 	    continue; 	// line has already been checked

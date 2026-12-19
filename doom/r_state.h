@@ -81,6 +81,17 @@ extern vertex_t*	vertexes;
 extern int		numsegs;
 extern seg_t*		segs;
 
+/* OO-2: lines and segs pass 64 KB on some maps (E2M7's lines are 104 KB), and an oocc pointer steps within its bank.
+ * So each is one block of whole banks (I_AllocBig), each element padded to a power of two, so none crosses a bank,
+ * and an element is reached from its number by these, never by segs[i], segs+i or a pointer stepped over them. */
+#define OO_LOG2(n)	((n) <= 16 ? 4 : (n) <= 32 ? 5 : (n) <= 64 ? 6 : (n) <= 128 ? 7 : 8)
+#define SEGLOG		OO_LOG2 (sizeof(seg_t))
+#define LINELOG		OO_LOG2 (sizeof(line_t))
+#define SEG(i)		((seg_t*)((uintptr_t)segs + ((uintptr_t)(i) << SEGLOG)))
+#define LINE(i)		((line_t*)((uintptr_t)lines + ((uintptr_t)(i) << LINELOG)))
+#define SEGNUM(p)	((int)(((uintptr_t)(p) - (uintptr_t)segs) >> SEGLOG))
+#define LINENUM(p)	((int)(((uintptr_t)(p) - (uintptr_t)lines) >> LINELOG))
+
 extern int		numsectors;
 extern sector_t*	sectors;
 
