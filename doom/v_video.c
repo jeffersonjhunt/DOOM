@@ -386,10 +386,12 @@ static void V_DecodePage (int lump, byte* page)
 	rows = 0;
 	for (;;)
 	{
-	    if ((int32_t)off + 2 > wlen)
+	    if ((int32_t)off + 1 > wlen)	/* the end mark is one byte: the last column's is the lump's last */
 		I_Error ("V_DecodePage: lump %i's column %i runs off", lump, x);
 	    if (win[off] == 0xff)
 		break;
+	    if ((int32_t)off + 2 > wlen)
+		I_Error ("V_DecodePage: lump %i's column %i runs off", lump, x);
 	    n = win[off + 1];
 	    if ((int32_t)off + n + 4 > wlen || win[off] != rows || rows + n > SCREENHEIGHT)
 		I_Error ("V_DecodePage: lump %i's column %i isn't opaque", lump, x);
