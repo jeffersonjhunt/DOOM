@@ -15,6 +15,7 @@
 #include "d_net.h"
 #include "g_game.h"
 #include "i_system.h"
+#include "fxtab.h"
 
 int	mb_used = 6;	/* id's, kept for the defaults file (m_misc.c); the zone is z_zone.c's ZONES banks */
 
@@ -139,6 +140,17 @@ void OO_StackPaint (void)
     for (p = stacklow; p < stackmark; p++)
         *(byte*)p = OO_MARK;
     atexit (OO_StackReport);
+}
+
+/* FixedMul's table, FXTAB.BIN in DOOM.APP (fxtab.c), before the first FixedMul: main's second call */
+void OO_FixedInit (void)
+{
+    char		path[300];	/* on the stack, at main's start: the data bank has no room */
+    char		why[OO_WHY];
+
+    sprintf (path, "%s/FXTAB.BIN", I_BundleDir ());
+    if (OO_FixedLoad (path, why) != NULL)
+        I_Error ("OO_FixedInit: %s", why);
 }
 
 /* DOOM's bundle, DOOM.APP, which holds COMMAND.816 and the WADs. OODOS tells no program its own path, so this looks

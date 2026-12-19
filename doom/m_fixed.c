@@ -35,6 +35,15 @@ rcsid[] = "$Id: m_bbox.c,v 1.1 1997/02/03 22:45:10 b1 Exp $";
 #endif
 #include "m_fixed.h"
 
+/* OO-2: on the OO-2, FixedMul and FixedDiv are assembly (src/oo2/fixed.s), and these are their C references,
+ * FixedMulC and FixedDivC, which DOOMTEST compares them with (src/test/doomtest.c). The host runs these. */
+#ifdef __OOCC__
+#define FixedMul	FixedMulC
+#define FixedDiv	FixedDivC
+fixed_t FixedMulC (fixed_t a, fixed_t b);
+fixed_t FixedDivC (fixed_t a, fixed_t b);
+#endif
+
 
 
 

@@ -54,7 +54,11 @@ make clean
   `make wad`.
 - `make` compiles each file to assembly in `build/oo2/`, and `tools/oo2link.py` packs their code into code banks
   and links. `build/gen/` and `build/OODOOM.WAD` are made from id's source: never edit them.
-- `make test` runs the card's tests, made from the reference build's goldens (`tools/mkcardtests.py`):
+- `DOOM.APP` also holds `FXTAB.BIN`, FixedMul's 512 KB quarter-square table (`tools/mkfxtab.py`, from code, not
+  the WAD), and the card has `DOOMTEST.816` beside the bundle: the port's assembly against its C references
+  (`src/test/doomtest.c`). Type `DOOMTEST` at the `GAMES:/>` prompt.
+- `make test` runs `test/doomtest.test` (DOOMTEST passes), then the card's tests made from the reference build's
+  goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;
   - `e1m1.test`, `e2m7.test`: `-warp` loads the level to the reference's state (every thing, player and sector),

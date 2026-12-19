@@ -1,0 +1,7 @@
+# DOOMTEST on the card (src/test/doomtest.c): the assembly against its C references.
+fail doomtest: FAIL
+fail Error:
+wait GAMES:/> 
+usb DOOMTEST\r
+wait doomtest: PASS
+wait GAMES:/> 
