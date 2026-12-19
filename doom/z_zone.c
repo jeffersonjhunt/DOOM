@@ -63,7 +63,25 @@ typedef struct
 
 
 
-memzone_t*	mainzone;
+memzone_t*	mainzone;	/* OO-2: the zone being worked on, one of zones[] */
+
+/* OO-2: the zone is ZONES zones of a bank each (I_ZoneBase), since a C object never crosses a bank and an oocc
+ * pointer steps within its bank: id's functions below work on mainzone, and Z_Malloc, Z_Free and the walkers pick
+ * it. A block is at most a bank's room, less the headers and ZONEPAD. The owner, 2026-12-19: id's 6 MB. */
+#define ZONES		96
+static memzone_t*	zones[ZONES];
+static int		lastzone;	/* where the last Z_Malloc found room: the next starts there */
+
+static memzone_t* Z_ZoneOf (void* p)	/* OO-2: the zone holding p */
+{
+    int		k;
+
+    for (k = 0; k < ZONES; k++)
+	if ((uintptr_t)p - (uintptr_t)zones[k] < (uintptr_t)zones[k]->size)
+	    return zones[k];
+    I_Error ("Z_ZoneOf: %p is in no zone", p);
+    return NULL;
+}
 
 
 
@@ -100,8 +118,11 @@ void Z_Init (void)
 {
     memblock_t*	block;
     int32_t		size;	/* OO-2: 32 bits where an int is 16 */
+    int		k;
 
-    mainzone = (memzone_t *)I_ZoneBase (&size);
+    for (k = ZONES-1; k >= 0; k--)	/* OO-2: a zone a bank; mainzone ends as zones[0] */
+    {
+    zones[k] = mainzone = (memzone_t *)I_ZoneBase (k, &size);
     mainzone->size = size;
 
     // set the entire zone to one free block
@@ -119,6 +140,7 @@ void Z_Init (void)
     block->user = NULL;
     
     block->size = mainzone->size - sizeof(memzone_t);
+    }
 }
 
 
@@ -134,6 +156,7 @@ void Z_Free (void* ptr)
 
     if (block->id != ZONEID)
 	I_Error ("Z_Free: freed a pointer without ZONEID");
+    mainzone = Z_ZoneOf (block);	/* OO-2 */
 		
     if (block->user > (void **)0x100)
     {
@@ -186,8 +209,8 @@ void Z_Free (void* ptr)
 #define MINFRAGMENT		64
 
 
-void*
-Z_Malloc
+static void*
+Z_MallocZone	/* OO-2: id's Z_Malloc, in mainzone; NULL where it had no room */
 ( int32_t		size,	/* OO-2: 32 bits where an int is 16 */
   int		tag,
   void*		user )
@@ -228,7 +251,7 @@ Z_Malloc
 	if (rover == start)
 	{
 	    // scanned all the way around the list
-	    I_Error ("Z_Malloc: failed on allocation of %li bytes", (long)size);	/* OO-2: %li, a long is pushed as 4 bytes */
+	    return NULL;	/* OO-2: Z_Malloc tries the next zone */
 	}
 	
 	if (rover->user)
@@ -300,13 +323,38 @@ Z_Malloc
     return (void *) ((byte *)base + sizeof(memblock_t));
 }
 
+/* OO-2: Z_MallocZone in each zone in turn, from where the last found room */
+void*
+Z_Malloc
+( int32_t		size,
+  int		tag,
+  void*		user )
+{
+    void*	p;
+    int		k;
+
+    if (size < 0 || size > zones[0]->size - (int32_t)sizeof(memzone_t) - (int32_t)sizeof(memblock_t) - ZONEPAD - 4)
+	I_Error ("Z_Malloc: %li bytes is more than a bank holds", (long)size);
+    for (k = 0; k < ZONES; k++)
+    {
+	mainzone = zones[(lastzone + k) % ZONES];
+	if ((p = Z_MallocZone (size, tag, user)) != NULL)
+	{
+	    lastzone = (lastzone + k) % ZONES;
+	    return p;
+	}
+    }
+    I_Error ("Z_Malloc: failed on allocation of %li bytes", (long)size);	/* OO-2: %li, a long is pushed as 4 bytes */
+    return NULL;
+}
+
 
 
 //
 // Z_FreeTags
 //
-void
-Z_FreeTags
+static void
+Z_FreeTagsZone	/* OO-2: id's Z_FreeTags, in mainzone */
 ( int		lowtag,
   int		hightag )
 {
@@ -408,7 +456,7 @@ void Z_FileDumpHeap (FILE* f)
 //
 // Z_CheckHeap
 //
-void Z_CheckHeap (void)
+static void Z_CheckHeapZone (void)	/* OO-2: id's Z_CheckHeap, in mainzone */
 {
     memblock_t*	block;
 	
@@ -460,7 +508,7 @@ Z_ChangeTag2
 //
 // Z_FreeMemory
 //
-int32_t Z_FreeMemory (void)	/* OO-2: a sum of block sizes */
+static int32_t Z_FreeMemoryZone (void)	/* OO-2: id's Z_FreeMemory, in mainzone; a sum of block sizes */
 {
     memblock_t*		block;
     int32_t		free;
@@ -477,3 +525,38 @@ int32_t Z_FreeMemory (void)	/* OO-2: a sum of block sizes */
     return free;
 }
 
+/* OO-2: id's walkers, over every zone */
+void Z_FreeTags (int lowtag, int hightag)
+{
+    int		k;
+
+    for (k = 0; k < ZONES; k++)
+    {
+	mainzone = zones[k];
+	Z_FreeTagsZone (lowtag, hightag);
+    }
+}
+
+void Z_CheckHeap (void)
+{
+    int		k;
+
+    for (k = 0; k < ZONES; k++)
+    {
+	mainzone = zones[k];
+	Z_CheckHeapZone ();
+    }
+}
+
+int32_t Z_FreeMemory (void)
+{
+    int		k;
+    int32_t	free = 0;
+
+    for (k = 0; k < ZONES; k++)
+    {
+	mainzone = zones[k];
+	free += Z_FreeMemoryZone ();
+    }
+    return free;
+}

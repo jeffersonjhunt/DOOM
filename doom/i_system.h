@@ -37,7 +37,7 @@ void I_Init (void);
 // Called by startup code
 // to get the ammount of memory to malloc
 // for the zone management.
-byte*	I_ZoneBase (int *size);
+byte*	I_ZoneBase (int n, int32_t *size);	/* OO-2: the nth of the zone's banks (z_zone.c), and its size */
 
 
 // Called by D_DoomLoop,
