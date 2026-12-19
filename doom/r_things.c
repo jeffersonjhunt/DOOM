@@ -179,7 +179,7 @@ void R_InitSpriteDefs (char** namelist)
     char**	check;
     int		i;
     int		l;
-    int		intname;
+    int32_t	intname;	/* OO-2: a sprite name's 4 letters */
     int		frame;
     int		rotation;
     int		start;
@@ -210,13 +210,13 @@ void R_InitSpriteDefs (char** namelist)
 	memset (sprtemp,-1, sizeof(sprtemp));
 		
 	maxframe = -1;
-	intname = *(int *)namelist[i];
+	intname = *(int32_t *)namelist[i];	/* OO-2: all 4 letters, as id's int */
 	
 	// scan the lumps,
 	//  filling in the frames for whatever is found
 	for (l=start+1 ; l<end ; l++)
 	{
-	    if (*(int *)lumpinfo[l].name == intname)
+	    if (*(int32_t *)lumpinfo[l].name == intname)	/* OO-2: as intname */
 	    {
 		frame = lumpinfo[l].name[4] - 'A';
 		rotation = lumpinfo[l].name[5] - '0';

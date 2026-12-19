@@ -418,9 +418,9 @@ void R_InitTextures (void)
     int			i;
     int			j;
 
-    int*		maptex;
-    int*		maptex2;
-    int*		maptex1;
+    int32_t*		maptex;	/* OO-2: TEXTURE1 and 2 are 4-byte values; an int is 2 */
+    int32_t*		maptex2;
+    int32_t*		maptex1;
     
     char		name[9];
     char*		names;
@@ -430,13 +430,13 @@ void R_InitTextures (void)
     
     int			totalwidth;
     int			nummappatches;
-    int			offset;
-    int			maxoff;
-    int			maxoff2;
+    int32_t		offset;	/* OO-2: 4 bytes in the lump */
+    int32_t		maxoff;	/* OO-2: a lump's length */
+    int32_t		maxoff2;
     int			numtextures1;
     int			numtextures2;
 
-    int*		directory;
+    int32_t*		directory;	/* OO-2: as maptex */
     
     int			temp1;
     int			temp2;
@@ -446,7 +446,7 @@ void R_InitTextures (void)
     // Load the patch names from pnames.lmp.
     name[8] = 0;	
     names = W_CacheLumpName ("PNAMES", PU_STATIC);
-    nummappatches = LONG ( *((int *)names) );
+    nummappatches = LONG ( *((int32_t *)names) );	/* OO-2: the count is 4 bytes */
     name_p = names+4;
     patchlookup = Z_Malloc ((int32_t)nummappatches*sizeof(*patchlookup), PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     

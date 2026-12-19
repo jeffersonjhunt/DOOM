@@ -102,6 +102,37 @@ M_DrawText
 
 
 
+/* OO-2: m_misc.h. The pieces are counted from buf as integers, so a buffer may cross a bank. */
+#define OO_PIECE	0x4000
+
+int32_t M_Read (int handle, void* buf, int32_t length)
+{
+    int32_t	done;
+    int		n;
+
+    for (done = 0; done < length; done += n)
+    {
+	n = read (handle, (void*)((uintptr_t)buf + done), (unsigned)(length - done < OO_PIECE ? length - done : OO_PIECE));
+	if (n <= 0)
+	    break;
+    }
+    return done;
+}
+
+int32_t M_Write (int handle, void* buf, int32_t length)
+{
+    int32_t	done;
+    int		n;
+
+    for (done = 0; done < length; done += n)
+    {
+	n = write (handle, (void*)((uintptr_t)buf + done), (unsigned)(length - done < OO_PIECE ? length - done : OO_PIECE));
+	if (n <= 0)
+	    break;
+    }
+    return done;
+}
+
 //
 // M_WriteFile
 //
@@ -113,17 +144,17 @@ boolean
 M_WriteFile
 ( char const*	name,
   void*		source,
-  int		length )
+  int32_t	length )	/* OO-2: 32 bits where an int is 16 */
 {
     int		handle;
-    int		count;
+    int32_t	count;	/* OO-2: as length */
 	
     handle = open ( name, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0666);
 
     if (handle == -1)
 	return false;
 
-    count = write (handle, source, length);
+    count = M_Write (handle, source, length);	/* OO-2: m_misc.h */
     close (handle);
 	
     if (count < length)
@@ -153,7 +184,7 @@ M_ReadFile
     if (length == -1 || lseek (handle, 0, SEEK_SET) == -1)
 	I_Error ("Couldn't read file %s", name);
     buf = Z_Malloc (length, PU_STATIC, NULL);
-    count = read (handle, buf, length);
+    count = M_Read (handle, buf, length);	/* OO-2: m_misc.h */
     close (handle);
 	
     if (count < length)

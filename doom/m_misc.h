@@ -35,7 +35,12 @@ boolean
 M_WriteFile
 ( char const*	name,
   void*		source,
-  int		length );
+  int32_t	length );	/* OO-2: 32 bits where an int is 16 */
+
+/* OO-2: read and write moved a whole file's length at once, and gave back the count as an int; under oocc an int
+ * holds 32,767 at most. These move a 32-bit length in pieces of 16 KB and give back the bytes moved. */
+int32_t M_Read (int handle, void* buf, int32_t length);
+int32_t M_Write (int handle, void* buf, int32_t length);
 
 int32_t	/* OO-2: 32 bits where an int is 16 */
 M_ReadFile

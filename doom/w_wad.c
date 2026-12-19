@@ -47,6 +47,7 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #pragma implementation "w_wad.h"
 #endif
 #include "w_wad.h"
+#include "m_misc.h"	/* OO-2: M_Read */
 
 
 
@@ -202,7 +203,8 @@ void W_AddFile (char *filename)
 	length = header.numlumps*sizeof(filelump_t);
 	fileinfo = directory = Z_Malloc (length, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
 	lseek (handle, header.infotableofs, SEEK_SET);
-	read (handle, fileinfo, length);
+	if (M_Read (handle, fileinfo, length) != length)	/* OO-2: m_misc.h; and the count checked */
+	    I_Error ("W_AddFile: %s's directory is short", filename);
 	numlumps += header.numlumps;
     }
 
@@ -262,7 +264,8 @@ void W_Reload (void)
     length = (int32_t)lumpcount*sizeof(filelump_t);	/* OO-2: in 32 bits; an int is 16 */
     fileinfo = directory = Z_Malloc (length, PU_STATIC, 0);	/* OO-2: from the zone, not alloca: the stack is 16 KB at most */
     lseek (handle, header.infotableofs, SEEK_SET);
-    read (handle, fileinfo, length);
+    if (M_Read (handle, fileinfo, length) != length)	/* OO-2: m_misc.h; and the count checked */
+	I_Error ("W_Reload: %s's directory is short", reloadname);
     
     // Fill in lumpinfo
     lump_p = &lumpinfo[reloadlump];
@@ -360,12 +363,12 @@ int W_CheckNumForName (char* name)
 {
     union {
 	char	s[9];
-	int	x[2];
+	int32_t	x[2];	/* OO-2: 4 bytes each, as id's int; an int is 2 */
 	
     } name8;
     
-    int		v1;
-    int		v2;
+    int32_t	v1;	/* OO-2: as name8.x */
+    int32_t	v2;
     lumpinfo_t*	lump_p;
 
     // make the name into two integers for easy compares
@@ -386,8 +389,8 @@ int W_CheckNumForName (char* name)
 
     while (lump_p-- != lumpinfo)
     {
-	if ( *(int *)lump_p->name == v1
-	     && *(int *)&lump_p->name[4] == v2)
+	if ( *(int32_t *)lump_p->name == v1	/* OO-2: 4 bytes, as id's int */
+	     && *(int32_t *)&lump_p->name[4] == v2)
 	{
 	    return lump_p - lumpinfo;
 	}
@@ -441,7 +444,7 @@ W_ReadLump
 ( int		lump,
   void*		dest )
 {
-    int		c;
+    int32_t	c;	/* OO-2: a lump's bytes */
     lumpinfo_t*	l;
     int		handle;
 	
@@ -462,7 +465,7 @@ W_ReadLump
 	handle = l->handle;
 		
     lseek (handle, l->position, SEEK_SET);
-    c = read (handle, dest, l->size);
+    c = M_Read (handle, dest, l->size);	/* OO-2: m_misc.h */
 
     if (c < l->size)
 	I_Error ("W_ReadLump: only read %li of %li on lump %i",	/* OO-2: %li, a long is pushed as 4 bytes */
