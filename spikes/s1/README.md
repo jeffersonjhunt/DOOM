@@ -10,11 +10,12 @@ against a C reference on the OO-2 and timed there.
 | `fixref.c`, `fixref.h` | the C references, with no 64-bit type, so oocc compiles them as they are |
 | `hostcheck.c` | the host's check of the references against 64-bit arithmetic |
 | `s1test.c`, `s1.test` | the OO-2 program and its `oo2-test` script: the assembly against the references, then the timings |
+| `../../tools/mkfxtab.py` | writes `FixedMul`'s table, `FXTAB.BIN`, on the host |
 
 ## How each works
 
 - **`FixedMul`** multiplies the magnitudes 16 bits by 16 by quarter squares, `xy = q(x+y) − q(|x−y|)` with
-  `q(s) = ⌊s²/4⌋`. The squares come from a table of 131,072 entries, 512 KB in eight banks, made at start. A product
+  `q(s) = ⌊s²/4⌋`. The squares come from a table of 131,072 entries, 512 KB in eight banks, read from a file at start. A product
   with a zero factor is skipped, so a factor under 65,536 costs two products instead of four. The sign goes back on at
   the end, rounding down as id's 64-bit shift does.
 - **`FixedDiv`** has id's clamp, then divides bit by bit: 32 steps, with the remainder in the accumulator when |b| is
@@ -55,7 +56,14 @@ that matters, and 58 cycles a pixel puts a full view's walls at about 0.3 s.
 
 ## Costs for D3
 
-- **The table:** 512 KB, and 4.2 s at start when made in C. D3 should make it in assembly or load it from a file.
+- **The table:** 512 KB. Made in C at start, it took 4.2 s. Instead, `tools/mkfxtab.py` writes it on the host, and
+  `s1test.c` reads it from `DOOM:/FXTAB.BIN`, which takes **300 ms**.
+  - `FS_READ` moves the bytes by DMA: SD card to OODOS's cache, then cache to the program's buffer (oodos
+    `kernel/blk.s`, `k_copy`). A read can't cross a bank, so it is 16 reads of 32 KB.
+  - The harness checks the file's length and 512 of its entries before the first `FixedMul`. A missing, short or
+    stale file fails there.
+  - `DOOM:` is a read-only OOFS volume of its own, `DOOM.OOF`, mounted at boot. `SYSTEM:` on the SDK's card has no
+    room for 512 KB, and the 11 MB WAD will need a volume like this too (D2).
 - **The prefixes:** in ca65, a stored offset under 256 is a direct-page address unless it is written `a:off,x`. The
   first run of `col.s` wrote every pixel into bank 0's direct page.
 
@@ -65,9 +73,14 @@ that matters, and 58 cycles a pixel puts a full view's walls at about 0.3 s.
 cd spikes/s1
 mkdir -p build
 cc -O2 -o build/hostcheck hostcheck.c fixref.c && build/hostcheck
+python3 -I ../../tools/mkfxtab.py build/FXTAB.BIN
+rm -f build/DOOM.OOF
+$OO2SDK/bin/mkfs.oofs -s 1M -L DOOM -q build/DOOM.OOF
+$OO2SDK/bin/oofs build/DOOM.OOF cp build/FXTAB.BIN :FXTAB.BIN
 $OO2SDK/bin/cl65 -t oodos -O -Oi --asm-include-dir $OO2SDK/include/ooclib -o build/S1TEST.816 \
     s1test.c fixref.c fixed.s col.s os.lib
-$OO2SDK/bin/oo2-mkcard --command S1TEST=build/S1TEST.816 build/s1.img
+$OO2SDK/bin/oo2-mkcard --command S1TEST=build/S1TEST.816 --file DOOM.OOF=build/DOOM.OOF \
+    --run 'MOUNT DOOM: DOOM.OOF -RO' build/s1.img
 $OO2SDK/bin/oo2-test --timeout 600 --transcript build/t.log build/s1.img s1.test
 grep 's1:' build/t.log
 ```

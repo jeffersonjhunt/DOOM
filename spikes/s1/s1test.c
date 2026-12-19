@@ -40,29 +40,52 @@ static void fail(const char *what, int32_t a, int32_t b, int32_t got, int32_t wa
         printf("s1: FAIL %s(%ld, %ld) = %ld, not %ld\n", what, (long)a, (long)b, (long)got, (long)want);
 }
 
-/* The quarter-square table: q(s) = floor(s * s / 4), s 0-131071, as fixed.s reads it. */
+/* The quarter-square table, q(s) = floor(s * s / 4) for s 0-131071, as fixed.s reads it: 512 KB, made on the host by
+ * tools/mkfxtab.py, read into eight banks by FS_READ, which OODOS moves by DMA (32 KB a call: a read can't cross a
+ * bank). Its length and 512 of its entries are checked, so a short or stale file fails here, not in FixedMul. */
+#define FXTAB "DOOM:/FXTAB.BIN"
 static int fx_init(void)
 {
     void *addr;
-    unsigned b, i;
-    uint32_t q = 0;
-    unsigned long s = 0;
-    unsigned long t0 = tm_ms();
+    unsigned h, b, i, done, e;
+    unsigned long t0 = tm_ms(), total = 0;
 
-    if (mem_alloc(2048u, MAF_CROSS | MAF_BANK, 0, &addr) != 0)
+    if (mem_alloc(2048u, MAF_CROSS | MAF_BANK, 0, &addr) != 0) {
+        printf("s1: FAIL no memory for the table\n");
         return 0;
+    }
     fx_tbank = (uint16_t)((unsigned long)addr >> 16);
-    for (b = 0; b < 4; ++b) {
-        uint16_t *lo = (uint16_t *)((unsigned long)(fx_tbank + b) << 16);
-        uint16_t *hi = (uint16_t *)((unsigned long)(fx_tbank + 4 + b) << 16);
-        for (i = 0; i < 32768u; ++i) {
-            lo[i] = (uint16_t)q;
-            hi[i] = (uint16_t)(q >> 16);
-            ++s;
-            q += (uint32_t)(s >> 1);    /* q(s) - q(s - 1) = floor(s / 2) */
+    if ((e = fs_open(FXTAB, FSO_READ, &h)) != 0) {
+        printf("s1: FAIL %s: error %u\n", FXTAB, e);
+        return 0;
+    }
+    for (b = 0; b < 16u; ++b) {         /* half a bank a read */
+        uint8_t *to = (uint8_t *)(((unsigned long)(fx_tbank + (b >> 1)) << 16) + (b & 1u) * 32768UL);
+        if ((e = fs_read(h, to, 32768u, &done)) != 0 || done != 32768u) {
+            printf("s1: FAIL %s: read %u, error %u, %u bytes\n", FXTAB, b, e, done);
+            fs_close(h);
+            return 0;
+        }
+        total += done;
+    }
+    e = fs_read(h, &b, 1u, &done);      /* and nothing after */
+    fs_close(h);
+    if (e != 0 || done != 0) {
+        printf("s1: FAIL %s: longer than 524288 bytes\n", FXTAB);
+        return 0;
+    }
+    printf("s1: table in banks $%02X-$%02X, %lu bytes read in %lu ms\n", fx_tbank, fx_tbank + 7, total, tm_ms() - t0);
+    for (i = 0; i < 512u; ++i) {        /* every 256th entry, and the last */
+        unsigned long s = i == 511u ? 131071UL : (unsigned long)i * 256UL + (i & 255u);
+        uint32_t want = (uint32_t)((s >> 1) * (s >> 1)) + ((s & 1u) ? (uint32_t)(s >> 1) : 0);  /* floor(s^2/4) */
+        uint16_t *lo = (uint16_t *)((unsigned long)(fx_tbank + (unsigned)(s >> 15)) << 16);
+        uint16_t *hi = (uint16_t *)((unsigned long)(fx_tbank + 4u + (unsigned)(s >> 15)) << 16);
+        uint32_t got = lo[(unsigned)(s & 0x7FFFu)] | ((uint32_t)hi[(unsigned)(s & 0x7FFFu)] << 16);
+        if (got != want) {
+            printf("s1: FAIL %s: q(%lu) is %lu, not %lu\n", FXTAB, s, (unsigned long)got, (unsigned long)want);
+            return 0;
         }
     }
-    printf("s1: table in banks $%02X-$%02X, made in %lu ms\n", fx_tbank, fx_tbank + 7, tm_ms() - t0);
     return 1;
 }
 
@@ -212,10 +235,12 @@ int main(void)
     src = malloc(130u);
     cmap = malloc(256u);
     cmap2 = malloc(512u);
-    if (!da || !dc || !src || !cmap || !cmap2 || !fx_init()) {
+    if (!da || !dc || !src || !cmap || !cmap2) {
         printf("s1: FAIL no memory\n");
         return 1;
     }
+    if (!fx_init())
+        return 1;
     check_fixed();
     check_cols();
     if (failed) {

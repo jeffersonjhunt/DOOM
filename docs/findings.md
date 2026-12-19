@@ -190,6 +190,8 @@ compared ([spikes/s1/README.md](../spikes/s1/README.md)).
 - **Faster software is possible, but there isn't much left.** Self-modifying code with the step as immediates, or a
   texture layout built for the loop, might bring the column loop to about 40-45 cycles. A reciprocal table could
   halve the divide. Neither changes the conclusion.
+- **`FixedMul`'s table is a 512 KB file,** `DOOM:/FXTAB.BIN`, read at start by `FS_READ` (DMA) in 300 ms. Made
+  in C, it took 4.2 s.
 - **linuxdoom's `double` `FixedDiv2` and exact integer division agree** past the clamp (S1's README). D3 can use
   the integer division without risk to the demos.
 
