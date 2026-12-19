@@ -34,11 +34,13 @@ REF        := $(shell cat tools/ref/REF)
 HOSTCC     ?= cc
 HOSTCFLAGS := -std=gnu89 -O1 -g -w -funsigned-char -DNORMALUNIX -DLINUX
 DOOMSRC    := $(filter-out doom/i_video.c doom/i_sound.c,$(wildcard doom/*.c))
-HOSTSRC    := host/i_video_host.c host/i_sound_host.c
+HOSTSRC    := host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+GEN        := $(B)/gen
+OOWAD      := $(B)/OODOOM.WAD
 
 # id's game code under oocc: every file but the platform's (i_*.c), with what it needs to be exact on the OO-2.
 GAMESRC    := $(filter-out doom/i_%.c,$(wildcard doom/*.c))
-OOFLAGS    := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat
+OOFLAGS    := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port
 
 all: $(B)/$(NAME).816
 
@@ -87,9 +89,20 @@ test: $(B)/doom.img
 
 host: $(B)/host/doom
 
-$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) Makefile | $(B)
+$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) src/port/oodata.h $(GEN)/actions.h Makefile | $(B)
 	mkdir -p $(B)/host
-	$(HOSTCC) $(HOSTCFLAGS) -Idoom -o $@ $(DOOMSRC) $(HOSTSRC) -lm
+	$(HOSTCC) $(HOSTCFLAGS) -Idoom -Isrc/port -I$(GEN) -o $@ $(DOOMSRC) $(HOSTSRC) -lm
+
+# The port's PWAD (src/port/oodata.h): id's tables and info.c's data, which the OO-2's 64 KB data bank can't hold,
+# written by tools/mkoowad.c from id's code. actions.h numbers info.c's actions, in the order info.c declares them.
+$(GEN)/actions.h: doom/info.c Makefile | $(B)
+	mkdir -p $(GEN)
+	grep -o '^void  *A_[A-Za-z0-9_]*' doom/info.c | sed 's/^void  *\(.*\)/ACTION(\1)/' > $@
+	test -s $@
+
+$(OOWAD): tools/mkoowad.c doom/info.c doom/tables.c $(wildcard doom/*.h) src/port/oodata.h $(GEN)/actions.h Makefile
+	$(HOSTCC) -std=gnu89 -w -DOO_MKDATA -DNORMALUNIX -Idoom -Isrc/port -I$(GEN) -o $(B)/mkoowad tools/mkoowad.c doom/info.c doom/tables.c
+	$(B)/mkoowad $@
 
 # The goldens: the reference build's checksums, made in Docker (tools/ref/goldens.sh). From the WAD: build/ only.
 goldens: $(B)/goldens/demo1.sum
@@ -98,9 +111,10 @@ $(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch t
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
 # The three demos on the host build, each compared with the goldens on every tic.
-hosttest: $(B)/host/doom $(B)/goldens/demo1.sum
+hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD)
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
 	@for d in 1 2 3; do \
 		HOME=$(abspath $(B)/host) DOOMSUM=1 DOOMWADDIR=$(abspath $(B)/host/wad) \
 			$(B)/host/doom -timedemo demo$$d > $(B)/host/demo$$d.log 2>&1; \

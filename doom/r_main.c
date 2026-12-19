@@ -111,7 +111,7 @@ angle_t*		xtoviewangle;	/* OO-2: on the heap, zeroed (R_Init): the data bank is 
 // fixed_t		finetangent[FINEANGLES/2];
 
 // fixed_t		finesine[5*FINEANGLES/4];
-fixed_t*		finecosine = &finesine[FINEANGLES/4];
+fixed_t*		finecosine;	/* OO-2: &finesine[FINEANGLES/4], set when finesine is read */
 
 
 lighttable_t*		(*scalelight)[MAXLIGHTSCALE];	/* OO-2: on the heap, zeroed (R_Init): the data bank is 64 KB */

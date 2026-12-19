@@ -132,6 +132,7 @@ void A_SpawnFly();
 void A_BrainExplode();
 
 
+#ifdef OO_MKDATA	/* OO-2: id's data, for tools/mkoowad.c only: 31 KB, too much for the data bank */
 state_t	states[NUMSTATES] = {
     {SPR_TROO,0,-1,{NULL},S_NULL,0,0},	// S_NULL
     {SPR_SHTG,4,0,{A_Light0},S_NULL,0,0},	// S_LIGHTDONE
@@ -4667,4 +4668,8 @@ mobjinfo_t mobjinfo[NUMMOBJTYPES] = {
 	S_NULL		// raisestate
     }
 };
+#else	/* OO-2: the port reads them from its PWAD (src/port/oodata.c) */
+state_t*	states;
+mobjinfo_t*	mobjinfo;
+#endif
 

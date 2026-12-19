@@ -1156,7 +1156,11 @@ typedef struct
   long			misc1, misc2;
 } state_t;
 
+#ifdef OO_MKDATA	/* OO-2: id's array, for tools/mkoowad.c */
 extern state_t	states[NUMSTATES];
+#else
+extern state_t*	states;	/* OO-2: NUMSTATES, from the port's PWAD */
+#endif
 extern char *sprnames[NUMSPRITES+1];	/* OO-2: ends in NULL (info.c) */
 
 
@@ -1331,7 +1335,11 @@ typedef struct
 
 } mobjinfo_t;
 
+#ifdef OO_MKDATA	/* OO-2: id's array, for tools/mkoowad.c */
 extern mobjinfo_t mobjinfo[NUMMOBJTYPES];
+#else
+extern mobjinfo_t* mobjinfo;	/* OO-2: NUMMOBJTYPES, from the port's PWAD */
+#endif
 
 #endif
 //-----------------------------------------------------------------------------

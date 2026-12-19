@@ -524,6 +524,7 @@ W_CacheLumpName
 //
 // W_Profile
 //
+#ifndef __OOCC__	/* OO-2: W_Profile is never called (p_setup.c), and its table is 50 KB of the 64 KB data bank */
 int		info[2500][10];
 int		profilecount;
 
@@ -581,5 +582,6 @@ void W_Profile (void)
     }
     fclose (f);
 }
+#endif
 
 

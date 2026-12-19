@@ -76,6 +76,7 @@ static const char rcsid[] = "$Id: d_main.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 
 
 #include "d_main.h"
+#include "oodata.h"	/* OO-2 */
 
 //
 // D-DoomLoop()
@@ -801,6 +802,12 @@ void D_DoomMain (void)
     FindResponseFile ();
 	
     IdentifyVersion ();
+    {	/* OO-2: the port's PWAD (src/port/oodata.h), beside the IWAD */
+	char*	dir = getenv ("DOOMWADDIR");
+	static char	oowad[256];
+	sprintf (oowad, "%s/oodoom.wad", dir ? dir : ".");
+	D_AddFile (oowad);
+    }
 	
     setbuf (stdout, NULL);
     modifiedgame = false;
@@ -1019,6 +1026,7 @@ void D_DoomMain (void)
 
     printf ("W_Init: Init WADfiles.\n");
     W_InitMultipleFiles (wadfiles);
+    OO_LoadData ();	/* OO-2: the tables and info.c's data, from the port's PWAD */
     
 
     // Check for -file in shareware
