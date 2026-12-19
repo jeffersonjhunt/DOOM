@@ -226,7 +226,7 @@ void M_WriteText(int x, int y, char *string);
 int  M_StringWidth(char *string);
 int  M_StringHeight(char *string);
 void M_StartControlPanel(void);
-void M_StartMessage(char *string,void *routine,boolean input);
+void M_StartMessage(char *string,void (*routine)(int response),boolean input);	/* OO-2: a function pointer isn't a void* in oocc */
 void M_StopMessage(void);
 void M_ClearMenus (void);
 
@@ -1227,7 +1227,7 @@ M_DrawSelCell
 void
 M_StartMessage
 ( char*		string,
-  void*		routine,
+  void		(*routine)(int response),	/* OO-2: a function pointer isn't a void* in oocc */
   boolean	input )
 {
     messageLastMenuActive = menuactive;
@@ -1350,8 +1350,8 @@ boolean M_Responder (event_t* ev)
 {
     int             ch;
     int             i;
-    static  int     joywait = 0;
-    static  int     mousewait = 0;
+    static  int32_t     joywait = 0;	/* OO-2: 32 bits where an int is 16 */
+    static  int32_t     mousewait = 0;	/* OO-2: 32 bits where an int is 16 */
     static  int     mousey = 0;
     static  int     lasty = 0;
     static  int     mousex = 0;

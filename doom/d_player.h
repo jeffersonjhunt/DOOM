@@ -178,7 +178,7 @@ typedef struct
     int		skills;
     int		sitems;
     int		ssecret;
-    int		stime; 
+    int32_t		stime;	/* OO-2: 32 bits where an int is 16 */ 
     int		frags[4];
     int		score;	// current score on entry, modified on return
   

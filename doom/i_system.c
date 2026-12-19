@@ -85,7 +85,7 @@ byte* I_ZoneBase (int*	size)
 // I_GetTime
 // returns time in 1/70th second tics
 //
-int  I_GetTime (void)
+int32_t  I_GetTime (void)	/* OO-2: 32 bits where an int is 16 */
 {
     struct timeval	tp;
     struct timezone	tzp;
@@ -144,7 +144,7 @@ void I_EndRead(void)
 {
 }
 
-byte*	I_AllocLow(int length)
+byte*	I_AllocLow(int32_t length)	/* OO-2: 32 bits where an int is 16 */
 {
     byte*	mem;
         

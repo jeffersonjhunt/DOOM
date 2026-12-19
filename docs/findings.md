@@ -283,7 +283,8 @@ view. That is an estimate; D6 measures it.
   `boolean`, an enum) and `patch_t`'s `columnofs`. They are D2's integer pass.
 - **`char` must be signed.** `ticcmd_t`'s `forwardmove` and `sidemove` are plain `char`. On ARM `char` is unsigned,
   so a recorded `-40` became `216`, and the demo went wrong from its first tic. cc65, so oocc, also defaults to
-  unsigned. The port builds with `-fsigned-char` on the host and `--signed-chars` in oocc.
+  unsigned. The port makes those two fields `signed char`, and the host builds with `-funsigned-char`, as oocc
+  does (§14).
 - **The reference and the host build agree on every tic** of the three demos: 1,710, 2,347 and 3,863 tics. The
   reference is id's code with only the minimal patch, as a 32-bit x86 program; the host build is the port's code, on
   64-bit ARM. The checksum covers the random index and every object's position, angle, health and state.
@@ -292,3 +293,43 @@ view. That is an estimate; D6 measures it.
 - **Left for later:** saves (`p_saveg.c`) still keep pointers in `int`s, so the host build can't save yet. That's
   D10's.
 
+## 14. The integer pass (D2)
+
+- **oocc can't warn of most narrowing.** It warns of a constant shift past an `int`'s width, but not of an `int32_t`
+  stored in an `int`. clang's MSP430 target has oocc's widths (`int` 16 bits, `long` 32, `size_t` 16), and with
+  `-Wconversion` it does warn. `make audit16` runs it over the game code. Narrowing into a `byte`, `char` or `short`
+  is left out: it happens on the host too, as id meant.
+- **What it found** that would have gone wrong on the OO-2:
+  - `MF_DROPPED`, bit 17, passed as a `boolean` (16 bits): always false, so a dropped weapon gave full ammo;
+  - item respawn times, the netbuffer checksum's flag bits and every tic counter cut to 16 bits. The counters
+    (`gametic`, `maketic`, `I_GetTime`...) would wrap after 15.6 minutes;
+  - `solidsegs`' sentinel `-0x7fffffff` becoming `1`;
+  - the WAD directory's length, 35,104 bytes, going negative.
+- **The review found what `-Wconversion` misses** (2026-12-19): 4 critical and 5 major bugs, each legal C that means
+  something else at 16 bits. The player was pushed backwards (`forwardmove*2048` is 51,200), every texture column
+  stepped wrongly (`(unsigned)rw_scale`), every screen wipe and some E1 textures corrupted the zone (sizes of 64,000
+  and 32,768 that went negative), and E2M7's lines got a 40,304-byte block for 105,840 bytes. `audit16` now also
+  reads clang's syntax tree (`tools/audit16/ast16.py`) for arithmetic done in a 16-bit `int` and then widened,
+  explicit casts of a 32-bit value to `int` or `unsigned`, and `int op= long`. It also checks printf and `I_Error`
+  formats (`%i` given a `long` prints the wrong number, and every number after it). Before the fixes it reported 98
+  places; each is now fixed or reviewed.
+- **Why compiling with oocc didn't catch them:** a compiler refuses what isn't C, and these are C. oocc warns only of
+  a constant shift past an `int`'s width. It has no `-Wconversion`, no format checking, and an explicit cast is
+  taken as meant. The host build has a 32-bit `int`, so it never runs the 16-bit meaning. A request to oocc for the
+  warnings is C2 in [requirements.md](requirements.md).
+- **Still unseen:** an `int` that only grows past 32,767 at run time (`texturecompositesize`, a sum of heights,
+  reached 32,768; the review found it by reading the WAD). And clang's MSP430 pointers are 2 bytes, where oocc's are
+  4, so `sizeof` of a pointer differs. D4's demos on the card are the proof of these.
+- **oocc has no floating point**, not even in constant expressions. Only the automap used it, for constants; they are
+  now the integers gcc folds them to.
+- **oocc's `--signed-chars` can't be used:** the SDK's library is built for an unsigned `char`, and its headers
+  check that. The port makes `ticcmd_t`'s moves `signed char` and keeps the default. The host builds with
+  `-funsigned-char` so it has oocc's `char`: a plain-`char` move desyncs the first demo at tic 0.
+- **id's renderer reads past a texture's data.** The demo tests now hash every frame drawn, not only the game state.
+  One frame in each demo differed by a pixel from the 32-bit reference, on `main` too. A column draw reads up to
+  127 bytes past the data; past a zone block's end that is the next block's header, whose pointers make the pixel
+  depend on addresses. It came out three ways: x86, arm64, and arm64 with another link order. Floating point,
+  undefined behaviour and global arrays were ruled out (an SSE reference, UBSan, AddressSanitizer). With 128 zeroed
+  bytes after every block, in the port and the reference, every frame of the three demos matches.
+- **id relies on zeroed padding in `visplane_t`.** As a static array the 128 visplanes started zeroed; `R_MakeSpans`
+  reads the bytes around `bottom[]`, which id never writes. Allocated as blocks, they must be zeroed.

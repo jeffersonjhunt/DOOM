@@ -31,7 +31,7 @@
 // End-level timer (-TIMER option)
 //
 extern	boolean levelTimer;
-extern	int	levelTimeCount;
+extern	int32_t	levelTimeCount;	/* OO-2: 32 bits where an int is 16 */
 
 
 //      Define values for map objects
@@ -90,7 +90,7 @@ fixed_t P_FindHighestFloorSurrounding(sector_t* sec);
 fixed_t
 P_FindNextHighestFloor
 ( sector_t*	sec,
-  int		currentheight );
+  int32_t		currentheight );	/* OO-2: 32 bits where an int is 16 */
 
 fixed_t P_FindLowestCeilingSurrounding(sector_t* sec);
 fixed_t P_FindHighestCeilingSurrounding(sector_t* sec);

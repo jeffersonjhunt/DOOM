@@ -24,9 +24,15 @@
 static const char
 rcsid[] = "$Id: z_zone.c,v 1.4 1997/02/03 16:47:58 b1 Exp $";
 
+#include <string.h>	/* OO-2: memset, for ZONEPAD */
 #include "z_zone.h"
 #include "i_system.h"
 #include "doomdef.h"
+
+/* OO-2: zeroed bytes after every block. The column drawers read up to 127 bytes past a texture's data; past a
+   block's end that read lands in the next block's header, whose pointers make the pixel depend on memory
+   addresses. With the padding it reads zeros on every build (the owner, 2026-12-19, on #7). */
+#define ZONEPAD		128
 
 
 //
@@ -46,7 +52,7 @@ rcsid[] = "$Id: z_zone.c,v 1.4 1997/02/03 16:47:58 b1 Exp $";
 typedef struct
 {
     // total bytes malloced, including header
-    int		size;
+    int32_t		size;	/* OO-2: 32 bits where an int is 16 */
 
     // start / end cap for linked list
     memblock_t	blocklist;
@@ -93,7 +99,7 @@ void Z_ClearZone (memzone_t* zone)
 void Z_Init (void)
 {
     memblock_t*	block;
-    int		size;
+    int32_t		size;	/* OO-2: 32 bits where an int is 16 */
 
     mainzone = (memzone_t *)I_ZoneBase (&size);
     mainzone->size = size;
@@ -182,16 +188,21 @@ void Z_Free (void* ptr)
 
 void*
 Z_Malloc
-( int		size,
+( int32_t		size,	/* OO-2: 32 bits where an int is 16 */
   int		tag,
   void*		user )
 {
-    int		extra;
+    int32_t		asked;	/* OO-2: the size asked for, before ZONEPAD */
+    int32_t		extra;	/* OO-2: 32 bits where an int is 16 */
     memblock_t*	start;
     memblock_t* rover;
     memblock_t* newblock;
     memblock_t*	base;
 
+    if (size < 0)	/* OO-2: a size that wrapped in a 16-bit int */
+	I_Error ("Z_Malloc: negative size %li", (long)size);
+    asked = size;	/* OO-2: ZONEPAD zeroed bytes after it */
+    size += ZONEPAD;
     size = (size + 3) & ~3;
     
     // scan through the block list,
@@ -217,7 +228,7 @@ Z_Malloc
 	if (rover == start)
 	{
 	    // scanned all the way around the list
-	    I_Error ("Z_Malloc: failed on allocation of %i bytes", size);
+	    I_Error ("Z_Malloc: failed on allocation of %li bytes", (long)size);	/* OO-2: %li, a long is pushed as 4 bytes */
 	}
 	
 	if (rover->user)
@@ -285,6 +296,7 @@ Z_Malloc
 	
     base->id = ZONEID;
     
+    memset ((byte *)base + sizeof(memblock_t) + asked, 0, ZONEPAD);	/* OO-2: see ZONEPAD */
     return (void *) ((byte *)base + sizeof(memblock_t));
 }
 
@@ -330,8 +342,8 @@ Z_DumpHeap
 {
     memblock_t*	block;
 	
-    printf ("zone size: %i  location: %p\n",
-	    mainzone->size,mainzone);
+    printf ("zone size: %li  location: %p\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+	    (long)mainzone->size,mainzone);
     
     printf ("tag range: %i to %i\n",
 	    lowtag, hightag);
@@ -339,8 +351,8 @@ Z_DumpHeap
     for (block = mainzone->blocklist.next ; ; block = block->next)
     {
 	if (block->tag >= lowtag && block->tag <= hightag)
-	    printf ("block:%p    size:%7i    user:%p    tag:%3i\n",
-		    block, block->size, block->user, block->tag);
+	    printf ("block:%p    size:%7li    user:%p    tag:%3i\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+		    block, (long)block->size, block->user, block->tag);
 		
 	if (block->next == &mainzone->blocklist)
 	{
@@ -367,12 +379,12 @@ void Z_FileDumpHeap (FILE* f)
 {
     memblock_t*	block;
 	
-    fprintf (f,"zone size: %i  location: %p\n",mainzone->size,mainzone);
+    fprintf (f,"zone size: %li  location: %p\n",(long)mainzone->size,mainzone);	/* OO-2: %li, a long is pushed as 4 bytes */
 	
     for (block = mainzone->blocklist.next ; ; block = block->next)
     {
-	fprintf (f,"block:%p    size:%7i    user:%p    tag:%3i\n",
-		 block, block->size, block->user, block->tag);
+	fprintf (f,"block:%p    size:%7li    user:%p    tag:%3i\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 block, (long)block->size, block->user, block->tag);
 		
 	if (block->next == &mainzone->blocklist)
 	{
@@ -448,10 +460,10 @@ Z_ChangeTag2
 //
 // Z_FreeMemory
 //
-int Z_FreeMemory (void)
+int32_t Z_FreeMemory (void)	/* OO-2: a sum of block sizes */
 {
     memblock_t*		block;
-    int			free;
+    int32_t		free;
 	
     free = 0;
     

@@ -89,28 +89,39 @@ signed everywhere).
 
 ## D2 — Memory and code layout on the OO-2
 
-- **The integer pass** (from D1, the owner, 2026-12-18):
-  - `int` becomes `int32_t` wherever 32 bits matter: `fixed_t`, `angle_t` math, map coordinates, tic counts,
-    `memset` sizes, the zone allocator's sizes.
-  - Under oocc, `FixedMul` and `FixedDiv` become 32-bit versions without `long long`.
-  - oocc builds with `--signed-chars`: `ticcmd_t`'s moves are plain `char` (findings §13).
-  - The WAD's structures keep their 4-byte fields: `maptexture_t`'s `masked` and `patch_t`'s `columnofs` become
-    `int32_t` (findings §13).
-  - The host can't show a narrowing, as its `int` is 32 bits. oocc's warnings guide it, and D4's demos on the card
-    prove it.
-- **The zone:** `Z_Init` over `mem_alloc` banks. A block never crosses a bank. The zone cache is purgeable, as id
-  made it.
-- **Static data off the data bank:** `tables.c`, `info.c` and the renderer's arrays move to the heap or to banks.
-  The 64 KB data bank keeps only what is small.
-- **The lumps over 64 KB:**
-  - A build tool re-cuts the 9 full-screen pictures into two halves, loaded as two lumps and drawn as one.
-  - `SIDEDEFS` is read in pieces by `P_LoadSideDefs`, into an array of 30-byte `side_t` records in banks. It is
-    never held whole.
-- **Code segments:** each module gets its own `--code-name`, within the 16-segment limit. **Measure** the code size
-  per module.
-- **The stack:** measure the deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin.
-- **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and sectors, matching
-  the host.
+In three pull requests (the owner, 2026-12-18, on #7):
+
+1. **The integer pass.** oocc's `int` is 16 bits; id's code assumed 32.
+   - What needs 32 bits becomes `int32_t` or `uint32_t`, keeping id's exact behaviour: `fixed_t`, `angle_t`, map
+     units before `<< FRACBITS`, tic counters, sizes, and the fields and locals that hold them. Speed is D6's.
+   - `FixedMul` and `FixedDiv` are 32-bit-only C (S1's), on the host too, so the host tests what the card runs.
+   - `ticcmd_t`'s moves are `signed char`, and the host builds with `-funsigned-char`, oocc's `char` (the owner,
+     2026-12-18, on #7). The SDK's library is built for an unsigned `char`, so oocc's `--signed-chars` can't be used.
+   - oocc has no floating point: the few float constants become the integers gcc folds them to.
+   - **Checks:** `make oocheck` (every game file compiles with oocc, with no error and no warning of lost bits) and
+     `make audit16` (clang, with oocc's widths, finds each 32-bit value stored in a 16-bit `int`; each is widened or
+     listed with why it fits). Neither sees an `int` that only counts past 32,767 at run time: D4's demos on the
+     card are the proof.
+   - The demo tests compare every frame drawn as well as the game state. Every zone block has 128 zeroed bytes
+     after it, in the port and the reference, because id's column drawers read past a texture's data (the owner,
+     2026-12-19, on #7).
+   - The 128 visplanes (84 KB) are a block each, reached by a table, and the four screens are a block each.
+2. **The OO-2 build links.**
+   - **The zone:** `Z_Init` over `mem_alloc` banks. A block never crosses a bank. The zone cache is purgeable, as id
+     made it.
+   - **Static data off the data bank:** the sine, tangent and angle tables are a file made by a tool from id's
+     `tables.c`, loaded into heap blocks at start. The renderer's big arrays go on the heap at start, with id's sizes
+     and limits.
+   - **Arrays over 64 KB:** `lines` and `segs` (E2M7's lines come to over 100 KB) are chunked: no element crosses a
+     bank, and the code reaches them through `LINE(i)` and `SEG(i)`. A request to oocc for objects over 64 KB goes
+     to the owner, with these counts ([docs/requirements.md](docs/requirements.md), C1).
+   - `alloca`, and reads past 64 KB (a savegame), are provided here.
+   - **Code segments:** each module gets its own `--code-name`, within the 16-segment limit. **Measure** the code
+     size per module.
+   - **The stack:** measure the deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin.
+3. **E1M1 loads on the card.** `SIDEDEFS` over 64 KB (E2M7's, 67,560 bytes) is read in pieces by
+   `P_LoadSideDefs`. **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and
+   sectors, matching the host.
 
 ## D3 — Fixed point and tables in assembly
 
@@ -137,6 +148,10 @@ signed everywhere).
   - `I_SetPalette` writes the 12-bit `PLAYPAL` that `tools/` made;
   - `V_DrawPatch` and the rest draw into the tile layout.
 - The title, menus, status bar, intermission, finale and automap.
+- **The ten full-screen pictures** (`TITLEPIC`, `CREDIT`, `HELP1`, the intermission maps and the rest; 68,168
+  bytes each, over 64 KB) go straight into the video card: a build tool cooks each into the card's layout, in a file
+  on the card's volume, and the game loads it into a surface with `vid_fload`, a DMA load from an open file. They
+  never pass through program RAM (the owner, 2026-12-18, on #7).
 - The melt wipe (`f_wipe`) is kept if it measures under a second; otherwise a palette fade, *ask*.
 - **Done:** pixel checks on the title, the main menu and the status bar pass against the host build's images.
 

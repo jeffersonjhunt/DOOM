@@ -57,7 +57,7 @@ wipe_shittyColMajorXform
     int		y;
     short*	dest;
 
-    dest = (short*) Z_Malloc(width*height*2, PU_STATIC, 0);
+    dest = (short*) Z_Malloc((int32_t)width*height*2, PU_STATIC, 0);	/* OO-2: in 32 bits; an int is 16 */
 
     for(y=0;y<height;y++)
 	for(x=0;x<width;x++)
@@ -155,7 +155,7 @@ wipe_initMelt
     
     // setup initial column positions
     // (y<0 => not ready to scroll yet)
-    y = (int *) Z_Malloc(width*sizeof(int), PU_STATIC, 0);
+    y = (int *) Z_Malloc((int32_t)width*sizeof(int), PU_STATIC, 0);	/* OO-2: in 32 bits; an int is 16 */
     y[0] = -(M_Random()%16);
     for (i=1;i<width;i++)
     {

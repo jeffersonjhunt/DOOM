@@ -363,8 +363,8 @@ P_NightmareRespawn (mobj_t* mobj)
     mobj_t*		mo;
     mapthing_t*		mthing;
 		
-    x = mobj->spawnpoint.x << FRACBITS; 
-    y = mobj->spawnpoint.y << FRACBITS; 
+    x = (fixed_t)mobj->spawnpoint.x << FRACBITS; 
+    y = (fixed_t)mobj->spawnpoint.y << FRACBITS; 
 
     // somthing is occupying it's position?
     if (!P_CheckPosition (mobj, x, y) ) 
@@ -538,7 +538,7 @@ P_SpawnMobj
 // P_RemoveMobj
 //
 mapthing_t	itemrespawnque[ITEMQUESIZE];
-int		itemrespawntime[ITEMQUESIZE];
+int32_t		itemrespawntime[ITEMQUESIZE];	/* OO-2: 32 bits where an int is 16 */
 int		iquehead;
 int		iquetail;
 
@@ -601,8 +601,8 @@ void P_RespawnSpecials (void)
 
     mthing = &itemrespawnque[iquetail];
 	
-    x = mthing->x << FRACBITS; 
-    y = mthing->y << FRACBITS; 
+    x = (fixed_t)mthing->x << FRACBITS; 
+    y = (fixed_t)mthing->y << FRACBITS; 
 	  
     // spawn a teleport fog at the new spot
     ss = R_PointInSubsector (x,y); 
@@ -659,14 +659,14 @@ void P_SpawnPlayer (mapthing_t* mthing)
     if (p->playerstate == PST_REBORN)
 	G_PlayerReborn (mthing->type-1);
 
-    x 		= mthing->x << FRACBITS;
-    y 		= mthing->y << FRACBITS;
+    x 		= (fixed_t)mthing->x << FRACBITS;
+    y 		= (fixed_t)mthing->y << FRACBITS;
     z		= ONFLOORZ;
     mobj	= P_SpawnMobj (x,y,z, MT_PLAYER);
 
     // set color translations for player sprites
     if (mthing->type > 1)		
-	mobj->flags |= (mthing->type-1)<<MF_TRANSSHIFT;
+	mobj->flags |= (int32_t)(mthing->type-1)<<MF_TRANSSHIFT;	/* OO-2: 32 bits where an int is 16 */
 		
     mobj->angle	= ANG45 * (mthing->angle/45);
     mobj->player = p;
@@ -773,8 +773,8 @@ void P_SpawnMapThing (mapthing_t* mthing)
     }
     
     // spawn it
-    x = mthing->x << FRACBITS;
-    y = mthing->y << FRACBITS;
+    x = (fixed_t)mthing->x << FRACBITS;
+    y = (fixed_t)mthing->y << FRACBITS;
 
     if (mobjinfo[i].flags & MF_SPAWNCEILING)
 	z = ONCEILINGZ;
@@ -816,7 +816,7 @@ P_SpawnPuff
 {
     mobj_t*	th;
 	
-    z += ((P_Random()-P_Random())<<10);
+    z += ((fixed_t)(P_Random()-P_Random())<<10);	/* OO-2: in 32 bits; an int is 16 */
 
     th = P_SpawnMobj (x,y,z, MT_PUFF);
     th->momz = FRACUNIT;
@@ -844,7 +844,7 @@ P_SpawnBlood
 {
     mobj_t*	th;
 	
-    z += ((P_Random()-P_Random())<<10);
+    z += ((fixed_t)(P_Random()-P_Random())<<10);	/* OO-2: in 32 bits; an int is 16 */
     th = P_SpawnMobj (x,y,z, MT_BLOOD);
     th->momz = FRACUNIT*2;
     th->tics -= P_Random()&3;
@@ -893,7 +893,7 @@ P_SpawnMissile
 {
     mobj_t*	th;
     angle_t	an;
-    int		dist;
+    int32_t		dist;	/* OO-2: 32 bits where an int is 16 */
 
     th = P_SpawnMobj (source->x,
 		      source->y,
@@ -907,7 +907,7 @@ P_SpawnMissile
 
     // fuzzy player
     if (dest->flags & MF_SHADOW)
-	an += (P_Random()-P_Random())<<20;	
+	an += (angle_t)(P_Random()-P_Random())<<20;	/* OO-2: 32 bits where an int is 16 */	
 
     th->angle = an;
     an >>= ANGLETOFINESHIFT;
@@ -950,12 +950,12 @@ P_SpawnPlayerMissile
     
     if (!linetarget)
     {
-	an += 1<<26;
+	an += (angle_t)1<<26;	/* OO-2: 32 bits where an int is 16 */
 	slope = P_AimLineAttack (source, an, 16*64*FRACUNIT);
 
 	if (!linetarget)
 	{
-	    an -= 2<<26;
+	    an -= (angle_t)2<<26;
 	    slope = P_AimLineAttack (source, an, 16*64*FRACUNIT);
 	}
 

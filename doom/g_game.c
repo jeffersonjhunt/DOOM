@@ -109,7 +109,7 @@ boolean         usergame;               // ok to save / end game
 boolean         timingdemo;             // if true, exit with report on completion 
 boolean         nodrawers;              // for comparative timing purposes 
 boolean         noblit;                 // for comparative timing purposes 
-int             starttime;          	// for comparative timing purposes  	 
+int32_t             starttime;          	// for comparative timing purposes	/* OO-2: 32 bits where an int is 16 */
  
 boolean         viewactive; 
  
@@ -120,8 +120,8 @@ player_t        players[MAXPLAYERS];
  
 int             consoleplayer;          // player taking events and displaying 
 int             displayplayer;          // view being displayed 
-int             gametic; 
-int             levelstarttic;          // gametic at level start 
+int32_t         gametic; 	/* OO-2: 32 bits where an int is 16 */
+int32_t         levelstarttic;          // gametic at level start 
 int             totalkills, totalitems, totalsecret;    // for intermission 
  
 char            demoname[32]; 
@@ -856,14 +856,14 @@ G_CheckSpot
     {
 	// first spawn of level, before corpses
 	for (i=0 ; i<playernum ; i++)
-	    if (players[i].mo->x == mthing->x << FRACBITS
-		&& players[i].mo->y == mthing->y << FRACBITS)
+	    if (players[i].mo->x == (fixed_t)mthing->x << FRACBITS
+		&& players[i].mo->y == (fixed_t)mthing->y << FRACBITS)
 		return false;	
 	return true;
     }
 		
-    x = mthing->x << FRACBITS; 
-    y = mthing->y << FRACBITS; 
+    x = (fixed_t)mthing->x << FRACBITS; 
+    y = (fixed_t)mthing->y << FRACBITS; 
 	 
     if (!P_CheckPosition (players[playernum].mo, x, y) ) 
 	return false; 
@@ -1200,7 +1200,7 @@ void G_LoadGame (char* name)
 
 void G_DoLoadGame (void) 
 { 
-    int		length; 
+    int32_t		length;	/* OO-2: 32 bits where an int is 16 */ 
     int		i; 
     int		a,b,c; 
     char	vcheck[VERSIONSIZE]; 
@@ -1230,7 +1230,7 @@ void G_DoLoadGame (void)
     a = *save_p++; 
     b = *save_p++; 
     c = *save_p++; 
-    leveltime = (a<<16) + (b<<8) + c; 
+    leveltime = ((int32_t)a<<16) + ((int32_t)b<<8) + c;	/* OO-2: 32 bits where an int is 16 */ 
 	 
     // dearchive all the modifications
     P_UnArchivePlayers (); 
@@ -1530,7 +1530,7 @@ void G_WriteDemoTiccmd (ticcmd_t* cmd)
 void G_RecordDemo (char* name) 
 { 
     int             i; 
-    int				maxsize;
+    int32_t				maxsize;	/* OO-2: 32 bits where an int is 16 */
 	
     usergame = false; 
     strcpy (demoname, name); 
@@ -1538,7 +1538,7 @@ void G_RecordDemo (char* name)
     maxsize = 0x20000;
     i = M_CheckParm ("-maxdemo");
     if (i && i<myargc-1)
-	maxsize = atoi(myargv[i+1])*1024;
+	maxsize = (int32_t)atoi(myargv[i+1])*1024;	/* OO-2: in 32 bits; an int is 16 */
     demobuffer = Z_Malloc (maxsize,PU_STATIC,NULL); 
     demoend = demobuffer + maxsize;
 	
@@ -1646,13 +1646,13 @@ void G_TimeDemo (char* name)
  
 boolean G_CheckDemoStatus (void) 
 { 
-    int             endtime; 
+    int32_t             endtime;	/* OO-2: 32 bits where an int is 16 */
 	 
     if (timingdemo) 
     { 
 	endtime = I_GetTime (); 
-	I_Error ("timed %i gametics in %i realtics",gametic 
-		 , endtime-starttime); 
+	I_Error ("timed %li gametics in %li realtics",(long)gametic	/* OO-2: %li, a long is pushed as 4 bytes */
+		 , (long)(endtime-starttime)); 
     } 
 	 
     if (demoplayback) 

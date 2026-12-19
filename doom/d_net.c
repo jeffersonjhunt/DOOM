@@ -26,6 +26,7 @@
 static const char rcsid[] = "$Id: d_net.c,v 1.3 1997/02/03 22:01:47 b1 Exp $";
 
 
+#include <stddef.h>	/* OO-2: offsetof */
 #include "m_menu.h"
 #include "i_system.h"
 #include "i_video.h"
@@ -60,16 +61,16 @@ doomdata_t*	netbuffer;		// points inside doomcom
 ticcmd_t	localcmds[BACKUPTICS];
 
 ticcmd_t        netcmds[MAXPLAYERS][BACKUPTICS];
-int         	nettics[MAXNETNODES];
+int32_t         	nettics[MAXNETNODES];	/* OO-2: 32 bits where an int is 16 */
 boolean		nodeingame[MAXNETNODES];		// set false as nodes leave game
 boolean		remoteresend[MAXNETNODES];		// set when local needs tics
-int		resendto[MAXNETNODES];			// set when remote needs tics
+int32_t		resendto[MAXNETNODES];			// set when remote needs tics	/* OO-2: 32 bits where an int is 16 */
 int		resendcount[MAXNETNODES];
 
 int		nodeforplayer[MAXPLAYERS];
 
-int             maketic;
-int		lastnettic;
+int32_t             maketic;	/* OO-2: 32 bits where an int is 16 */
+int32_t		lastnettic;	/* OO-2: 32 bits where an int is 16 */
 int		skiptics;
 int		ticdup;		
 int		maxsend;	// BACKUPTICS/(2*ticdup)-1
@@ -89,15 +90,16 @@ doomdata_t	reboundstore;
 //
 int NetbufferSize (void)
 {
-    return (int)&(((doomdata_t *)0)->cmds[netbuffer->numtics]); 
+    /* OO-2: offsetof, not a pointer from 0 cast to int, which loses the bank */
+    return (int)(offsetof (doomdata_t, cmds) + netbuffer->numtics * sizeof(ticcmd_t));
 }
 
 //
 // Checksum 
 //
-unsigned NetbufferChecksum (void)
+uint32_t NetbufferChecksum (void)	/* OO-2: 32 bits where an int is 16 */
 {
-    unsigned		c;
+    uint32_t		c;	/* OO-2: 32 bits where an int is 16 */
     int		i,l;
 
     c = 0x1234567;
@@ -107,7 +109,7 @@ unsigned NetbufferChecksum (void)
     return 0;			// byte order problems
 #endif
 
-    l = (NetbufferSize () - (int)&(((doomdata_t *)0)->retransmitfrom))/4;
+    l = (NetbufferSize () - (int)offsetof (doomdata_t, retransmitfrom))/4;	/* OO-2: as NetbufferSize */
     for (i=0 ; i<l ; i++)
 	c += ((unsigned *)&netbuffer->retransmitfrom)[i] * (i+1);
 
@@ -117,7 +119,7 @@ unsigned NetbufferChecksum (void)
 //
 //
 //
-int ExpandTics (int low)
+int32_t ExpandTics (int low)	/* OO-2: 32 bits where an int is 16 */
 {
     int	delta;
 	
@@ -130,7 +132,7 @@ int ExpandTics (int low)
     if (delta < -64)
 	return (maketic&~0xff) + 256 + low;
 		
-    I_Error ("ExpandTics: strange value %i at maketic %i",low,maketic);
+    I_Error ("ExpandTics: strange value %i at maketic %li",low,(long)maketic);	/* OO-2: %li, a long is pushed as 4 bytes */
     return 0;
 }
 
@@ -142,7 +144,7 @@ int ExpandTics (int low)
 void
 HSendPacket
  (int	node,
-  int	flags )
+  int32_t	flags )	/* OO-2: 32 bits where an int is 16 */
 {
     netbuffer->checksum = NetbufferChecksum () | flags;
 
@@ -166,15 +168,15 @@ HSendPacket
     if (debugfile)
     {
 	int		i;
-	int		realretrans;
+	int32_t		realretrans;	/* OO-2: 32 bits where an int is 16 */
 	if (netbuffer->checksum & NCMD_RETRANSMIT)
 	    realretrans = ExpandTics (netbuffer->retransmitfrom);
 	else
 	    realretrans = -1;
 
-	fprintf (debugfile,"send (%i + %i, R %i) [%i] ",
-		 ExpandTics(netbuffer->starttic),
-		 netbuffer->numtics, realretrans, doomcom->datalength);
+	fprintf (debugfile,"send (%li + %i, R %li) [%i] ",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)ExpandTics(netbuffer->starttic),
+		 netbuffer->numtics, (long)realretrans, doomcom->datalength);
 	
 	for (i=0 ; i<doomcom->datalength ; i++)
 	    fprintf (debugfile,"%i ",((byte *)netbuffer)[i]);
@@ -227,7 +229,7 @@ boolean HGetPacket (void)
 
     if (debugfile)
     {
-	int		realretrans;
+	int32_t		realretrans;	/* OO-2: 32 bits where an int is 16 */
 	int	i;
 			
 	if (netbuffer->checksum & NCMD_SETUP)
@@ -239,10 +241,10 @@ boolean HGetPacket (void)
 	    else
 		realretrans = -1;
 	    
-	    fprintf (debugfile,"get %i = (%i + %i, R %i)[%i] ",
+	    fprintf (debugfile,"get %i = (%li + %i, R %li)[%i] ",	/* OO-2: %li, a long is pushed as 4 bytes */
 		     doomcom->remotenode,
-		     ExpandTics(netbuffer->starttic),
-		     netbuffer->numtics, realretrans, doomcom->datalength);
+		     (long)ExpandTics(netbuffer->starttic),
+		     netbuffer->numtics, (long)realretrans, doomcom->datalength);
 
 	    for (i=0 ; i<doomcom->datalength ; i++)
 		fprintf (debugfile,"%i ",((byte *)netbuffer)[i]);
@@ -263,8 +265,8 @@ void GetPackets (void)
     int		netconsole;
     int		netnode;
     ticcmd_t	*src, *dest;
-    int		realend;
-    int		realstart;
+    int32_t		realend;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		realstart;	/* OO-2: 32 bits where an int is 16 */
 				 
     while ( HGetPacket() )
     {
@@ -306,7 +308,7 @@ void GetPackets (void)
 	{
 	    resendto[netnode] = ExpandTics(netbuffer->retransmitfrom);
 	    if (debugfile)
-		fprintf (debugfile,"retransmit from %i\n", resendto[netnode]);
+		fprintf (debugfile,"retransmit from %li\n", (long)resendto[netnode]);	/* OO-2: %li, a long is pushed as 4 bytes */
 	    resendcount[netnode] = RESENDCOUNT;
 	}
 	else
@@ -320,8 +322,8 @@ void GetPackets (void)
 	{
 	    if (debugfile)
 		fprintf (debugfile,
-			 "out of order packet (%i + %i)\n" ,
-			 realstart,netbuffer->numtics);
+			 "out of order packet (%li + %i)\n" ,	/* OO-2: %li, a long is pushed as 4 bytes */
+			 (long)realstart,netbuffer->numtics);
 	    continue;
 	}
 	
@@ -331,15 +333,15 @@ void GetPackets (void)
 	    // stop processing until the other system resends the missed tics
 	    if (debugfile)
 		fprintf (debugfile,
-			 "missed tics from %i (%i - %i)\n",
-			 netnode, realstart, nettics[netnode]);
+			 "missed tics from %i (%li - %li)\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+			 netnode, (long)realstart, (long)nettics[netnode]);
 	    remoteresend[netnode] = true;
 	    continue;
 	}
 
 	// update command store from the packet
         {
-	    int		start;
+	    int32_t		start;	/* OO-2: 32 bits where an int is 16 */
 
 	    remoteresend[netnode] = false;
 		
@@ -363,15 +365,15 @@ void GetPackets (void)
 // Builds ticcmds for console player,
 // sends out a packet
 //
-int      gametime;
+int32_t      gametime;	/* OO-2: 32 bits where an int is 16 */
 
 void NetUpdate (void)
 {
-    int             nowtime;
-    int             newtics;
+    int32_t             nowtime;	/* OO-2: 32 bits where an int is 16 */
+    int32_t             newtics;	/* OO-2: 32 bits where an int is 16 */
     int				i,j;
-    int				realstart;
-    int				gameticdiv;
+    int32_t				realstart;	/* OO-2: 32 bits where an int is 16 */
+    int32_t				gameticdiv;	/* OO-2: 32 bits where an int is 16 */
     
     // check time
     nowtime = I_GetTime ()/ticdup;
@@ -453,7 +455,7 @@ void NetUpdate (void)
 void CheckAbort (void)
 {
     event_t *ev;
-    int		stoptic;
+    int32_t		stoptic;	/* OO-2: 32 bits where an int is 16 */
 	
     stoptic = I_GetTime () + 2; 
     while (I_GetTime() < stoptic) 
@@ -629,19 +631,19 @@ void D_QuitNetGame (void)
 int	frametics[4];
 int	frameon;
 int	frameskip[4];
-int	oldnettics;
+int32_t	oldnettics;	/* OO-2: 32 bits where an int is 16 */
 
 extern	boolean	advancedemo;
 
 void TryRunTics (void)
 {
     int		i;
-    int		lowtic;
-    int		entertic;
-    static int	oldentertics;
-    int		realtics;
-    int		availabletics;
-    int		counts;
+    int32_t		lowtic;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		entertic;	/* OO-2: 32 bits where an int is 16 */
+    static int32_t	oldentertics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		realtics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		availabletics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		counts;	/* OO-2: 32 bits where an int is 16 */
     int		numplaying;
     
     // get real tics		
@@ -680,8 +682,8 @@ void TryRunTics (void)
 
     if (debugfile)
 	fprintf (debugfile,
-		 "=======real: %i  avail: %i  game: %i\n",
-		 realtics, availabletics,counts);
+		 "=======real: %li  avail: %li  game: %li\n",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)realtics, (long)availabletics, (long)counts);
 
     if (!demoplayback)
     {	

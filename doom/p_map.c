@@ -45,7 +45,7 @@ rcsid[] = "$Id: p_map.c,v 1.5 1997/02/03 22:45:11 b1 Exp $";
 
 fixed_t		tmbbox[4];
 mobj_t*		tmthing;
-int		tmflags;
+int32_t		tmflags;	/* OO-2: 32 bits where an int is 16 */
 fixed_t		tmx;
 fixed_t		tmy;
 
@@ -1304,8 +1304,8 @@ boolean PIT_ChangeSector (mobj_t*	thing)
 			  thing->y,
 			  thing->z + thing->height/2, MT_BLOOD);
 	
-	mo->momx = (P_Random() - P_Random ())<<12;
-	mo->momy = (P_Random() - P_Random ())<<12;
+	mo->momx = (fixed_t)(P_Random() - P_Random ())<<12;	/* OO-2: in 32 bits; an int is 16 */
+	mo->momy = (fixed_t)(P_Random() - P_Random ())<<12;	/* OO-2: in 32 bits; an int is 16 */
     }
 
     // keep checking (crush other things)	

@@ -671,7 +671,7 @@ void A_Look (mobj_t* actor)
 //
 void A_Chase (mobj_t*	actor)
 {
-    int		delta;
+    int32_t		delta;	/* OO-2: 32 bits where an int is 16 */
 
     if (actor->reactiontime)
 	actor->reactiontime--;
@@ -692,8 +692,8 @@ void A_Chase (mobj_t*	actor)
     // turn towards movement direction if not there yet
     if (actor->movedir < 8)
     {
-	actor->angle &= (7<<29);
-	delta = actor->angle - (actor->movedir << 29);
+	actor->angle &= ((angle_t)7<<29);	/* OO-2: 32 bits where an int is 16 */
+	delta = actor->angle - ((angle_t)actor->movedir << 29);
 	
 	if (delta > 0)
 	    actor->angle -= ANG90/2;
@@ -792,7 +792,7 @@ void A_FaceTarget (mobj_t* actor)
 				    actor->target->y);
     
     if (actor->target->flags & MF_SHADOW)
-	actor->angle += (P_Random()-P_Random())<<21;
+	actor->angle += (angle_t)(P_Random()-P_Random())<<21;	/* OO-2: 32 bits where an int is 16 */
 }
 
 
@@ -801,9 +801,9 @@ void A_FaceTarget (mobj_t* actor)
 //
 void A_PosAttack (mobj_t* actor)
 {
-    int		angle;
+    int32_t		angle;	/* OO-2: 32 bits where an int is 16 */
     int		damage;
-    int		slope;
+    int32_t		slope;	/* OO-2: 32 bits where an int is 16 */
 	
     if (!actor->target)
 	return;
@@ -813,7 +813,7 @@ void A_PosAttack (mobj_t* actor)
     slope = P_AimLineAttack (actor, angle, MISSILERANGE);
 
     S_StartSound (actor, sfx_pistol);
-    angle += (P_Random()-P_Random())<<20;
+    angle += (angle_t)(P_Random()-P_Random())<<20;	/* OO-2: 32 bits where an int is 16 */
     damage = ((P_Random()%5)+1)*3;
     P_LineAttack (actor, angle, MISSILERANGE, slope, damage);
 }
@@ -821,10 +821,10 @@ void A_PosAttack (mobj_t* actor)
 void A_SPosAttack (mobj_t* actor)
 {
     int		i;
-    int		angle;
-    int		bangle;
+    int32_t		angle;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		bangle;	/* OO-2: 32 bits where an int is 16 */
     int		damage;
-    int		slope;
+    int32_t		slope;	/* OO-2: 32 bits where an int is 16 */
 	
     if (!actor->target)
 	return;
@@ -836,7 +836,7 @@ void A_SPosAttack (mobj_t* actor)
 
     for (i=0 ; i<3 ; i++)
     {
-	angle = bangle + ((P_Random()-P_Random())<<20);
+	angle = bangle + ((angle_t)(P_Random()-P_Random())<<20);	/* OO-2: 32 bits where an int is 16 */
 	damage = ((P_Random()%5)+1)*3;
 	P_LineAttack (actor, angle, MISSILERANGE, slope, damage);
     }
@@ -844,10 +844,10 @@ void A_SPosAttack (mobj_t* actor)
 
 void A_CPosAttack (mobj_t* actor)
 {
-    int		angle;
-    int		bangle;
+    int32_t		angle;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		bangle;	/* OO-2: 32 bits where an int is 16 */
     int		damage;
-    int		slope;
+    int32_t		slope;	/* OO-2: 32 bits where an int is 16 */
 	
     if (!actor->target)
 	return;
@@ -857,7 +857,7 @@ void A_CPosAttack (mobj_t* actor)
     bangle = actor->angle;
     slope = P_AimLineAttack (actor, bangle, MISSILERANGE);
 
-    angle = bangle + ((P_Random()-P_Random())<<20);
+    angle = bangle + ((angle_t)(P_Random()-P_Random())<<20);	/* OO-2: 32 bits where an int is 16 */
     damage = ((P_Random()%5)+1)*3;
     P_LineAttack (actor, angle, MISSILERANGE, slope, damage);
 }
@@ -1016,7 +1016,7 @@ void A_SkelMissile (mobj_t* actor)
     mo->tracer = actor->target;
 }
 
-int	TRACEANGLE = 0xc000000;
+int32_t	TRACEANGLE = 0xc000000;	/* OO-2: 32 bits where an int is 16 */
 
 void A_Tracer (mobj_t* actor)
 {
@@ -1128,7 +1128,7 @@ fixed_t		viletryy;
 
 boolean PIT_VileCheck (mobj_t*	thing)
 {
-    int		maxdist;
+    int32_t		maxdist;	/* OO-2: 32 bits where an int is 16 */
     boolean	check;
 	
     if (!(thing->flags & MF_CORPSE) )
@@ -1420,7 +1420,7 @@ void A_SkullAttack (mobj_t* actor)
 {
     mobj_t*		dest;
     angle_t		an;
-    int			dist;
+    int32_t			dist;	/* OO-2: 32 bits where an int is 16 */
 
     if (!actor->target)
 	return;
@@ -1457,7 +1457,7 @@ A_PainShootSkull
     
     mobj_t*	newmobj;
     angle_t	an;
-    int		prestep;
+    int32_t		prestep;	/* OO-2: 32 bits where an int is 16 */
     int		count;
     thinker_t*	currentthinker;
 
@@ -1848,9 +1848,9 @@ void A_BrainPain (mobj_t*	mo)
 
 void A_BrainScream (mobj_t*	mo)
 {
-    int		x;
-    int		y;
-    int		z;
+    int32_t		x;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		y;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		z;	/* OO-2: 32 bits where an int is 16 */
     mobj_t*	th;
 	
     for (x=mo->x - 196*FRACUNIT ; x< mo->x + 320*FRACUNIT ; x+= FRACUNIT*8)
@@ -1858,7 +1858,7 @@ void A_BrainScream (mobj_t*	mo)
 	y = mo->y - 320*FRACUNIT;
 	z = 128 + P_Random()*2*FRACUNIT;
 	th = P_SpawnMobj (x,y,z, MT_ROCKET);
-	th->momz = P_Random()*512;
+	th->momz = (fixed_t)P_Random()*512;	/* OO-2: in 32 bits; an int is 16 */
 
 	P_SetMobjState (th, S_BRAINEXPLODE1);
 
@@ -1874,16 +1874,16 @@ void A_BrainScream (mobj_t*	mo)
 
 void A_BrainExplode (mobj_t* mo)
 {
-    int		x;
-    int		y;
-    int		z;
+    int32_t		x;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		y;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		z;	/* OO-2: 32 bits where an int is 16 */
     mobj_t*	th;
 	
-    x = mo->x + (P_Random () - P_Random ())*2048;
+    x = mo->x + (fixed_t)(P_Random () - P_Random ())*2048;	/* OO-2: in 32 bits; an int is 16 */
     y = mo->y;
     z = 128 + P_Random()*2*FRACUNIT;
     th = P_SpawnMobj (x,y,z, MT_ROCKET);
-    th->momz = P_Random()*512;
+    th->momz = (fixed_t)P_Random()*512;	/* OO-2: in 32 bits; an int is 16 */
 
     P_SetMobjState (th, S_BRAINEXPLODE1);
 

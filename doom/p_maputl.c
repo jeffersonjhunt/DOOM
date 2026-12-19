@@ -761,8 +761,8 @@ P_PathTraverse
     fixed_t	xintercept;
     fixed_t	yintercept;
     
-    int		mapx;
-    int		mapy;
+    int32_t		mapx;	/* OO-2: 32 bits where an int is 16 */
+    int32_t		mapy;	/* OO-2: 32 bits where an int is 16 */
     
     int		mapxstep;
     int		mapystep;

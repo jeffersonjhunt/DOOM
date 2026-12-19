@@ -41,7 +41,7 @@ rcsid[] = "$Id: r_data.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #include "doomstat.h"
 #include "r_sky.h"
 
-#ifdef LINUX
+#if defined(LINUX) || defined(__OOCC__)	/* OO-2: alloca, from src/compat */
 #include  <alloca.h>
 #endif
 
@@ -84,7 +84,7 @@ typedef struct
 typedef struct
 {
     char		name[8];
-    boolean		masked;	
+    int32_t		masked;	/* OO-2: 4 bytes in the WAD; a boolean is 2 under oocc */
     short		width;
     short		height;
     int32_t		columndirectory;	// OBSOLETE	/* OO-2: 4 bytes in the WAD, whatever a pointer's or an int's size */
@@ -145,7 +145,7 @@ texture_t**	textures;
 int*			texturewidthmask;
 // needed for texture pegging
 fixed_t*		textureheight;		
-int*			texturecompositesize;
+int32_t*		texturecompositesize;	/* OO-2: STONE's is 32,768 */
 short**			texturecolumnlump;
 unsigned short**	texturecolumnofs;
 byte**			texturecomposite;
@@ -382,7 +382,7 @@ void R_GenerateLookup (int texnum)
 byte*
 R_GetColumn
 ( int		tex,
-  int		col )
+  int32_t		col )	/* OO-2: 32 bits where an int is 16 */
 {
     int		lump;
     int		ofs;
@@ -479,13 +479,13 @@ void R_InitTextures (void)
     }
     numtextures = numtextures1 + numtextures2;
 	
-    textures = Z_Malloc (numtextures*sizeof(*textures), PU_STATIC, 0);	/* OO-2: not *4 */
-    texturecolumnlump = Z_Malloc (numtextures*sizeof(*texturecolumnlump), PU_STATIC, 0);	/* OO-2: not *4 */
-    texturecolumnofs = Z_Malloc (numtextures*sizeof(*texturecolumnofs), PU_STATIC, 0);	/* OO-2: not *4 */
-    texturecomposite = Z_Malloc (numtextures*sizeof(*texturecomposite), PU_STATIC, 0);	/* OO-2: not *4 */
-    texturecompositesize = Z_Malloc (numtextures*sizeof(*texturecompositesize), PU_STATIC, 0);	/* OO-2: not *4 */
-    texturewidthmask = Z_Malloc (numtextures*sizeof(*texturewidthmask), PU_STATIC, 0);	/* OO-2: not *4 */
-    textureheight = Z_Malloc (numtextures*sizeof(*textureheight), PU_STATIC, 0);	/* OO-2: not *4 */
+    textures = Z_Malloc ((int32_t)numtextures*sizeof(*textures), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    texturecolumnlump = Z_Malloc ((int32_t)numtextures*sizeof(*texturecolumnlump), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    texturecolumnofs = Z_Malloc ((int32_t)numtextures*sizeof(*texturecolumnofs), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    texturecomposite = Z_Malloc ((int32_t)numtextures*sizeof(*texturecomposite), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    texturecompositesize = Z_Malloc ((int32_t)numtextures*sizeof(*texturecompositesize), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    texturewidthmask = Z_Malloc ((int32_t)numtextures*sizeof(*texturewidthmask), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    textureheight = Z_Malloc ((int32_t)numtextures*sizeof(*textureheight), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
 
     totalwidth = 0;
     
@@ -522,7 +522,7 @@ void R_InitTextures (void)
 	mtexture = (maptexture_t *) ( (byte *)maptex + offset);
 
 	texture = textures[i] =
-	    Z_Malloc (sizeof(texture_t)
+	    Z_Malloc ((int32_t)sizeof(texture_t)	/* OO-2: in 32 bits; an int is 16 */
 		      + sizeof(texpatch_t)*(SHORT(mtexture->patchcount)-1),
 		      PU_STATIC, 0);
 	
@@ -545,15 +545,15 @@ void R_InitTextures (void)
 			 texture->name);
 	    }
 	}		
-	texturecolumnlump[i] = Z_Malloc (texture->width*2, PU_STATIC,0);
-	texturecolumnofs[i] = Z_Malloc (texture->width*2, PU_STATIC,0);
+	texturecolumnlump[i] = Z_Malloc ((int32_t)texture->width*2, PU_STATIC,0);	/* OO-2: in 32 bits; an int is 16 */
+	texturecolumnofs[i] = Z_Malloc ((int32_t)texture->width*2, PU_STATIC,0);	/* OO-2: in 32 bits; an int is 16 */
 
 	j = 1;
 	while (j*2 <= texture->width)
 	    j<<=1;
 
 	texturewidthmask[i] = j-1;
-	textureheight[i] = texture->height<<FRACBITS;
+	textureheight[i] = (fixed_t)texture->height<<FRACBITS;
 		
 	totalwidth += texture->width;
     }
@@ -567,7 +567,7 @@ void R_InitTextures (void)
 	R_GenerateLookup (i);
     
     // Create translation table for global animation.
-    texturetranslation = Z_Malloc ((numtextures+1)*sizeof(*texturetranslation), PU_STATIC, 0);	/* OO-2: not *4 */
+    texturetranslation = Z_Malloc ((int32_t)(numtextures+1)*sizeof(*texturetranslation), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
     
     for (i=0 ; i<numtextures ; i++)
 	texturetranslation[i] = i;
@@ -587,7 +587,7 @@ void R_InitFlats (void)
     numflats = lastflat - firstflat + 1;
 	
     // Create translation table for global animation.
-    flattranslation = Z_Malloc ((numflats+1)*sizeof(*flattranslation), PU_STATIC, 0);	/* OO-2: not *4 */
+    flattranslation = Z_Malloc ((int32_t)(numflats+1)*sizeof(*flattranslation), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
     
     for (i=0 ; i<numflats ; i++)
 	flattranslation[i] = i;
@@ -609,9 +609,9 @@ void R_InitSpriteLumps (void)
     lastspritelump = W_GetNumForName ("S_END") - 1;
     
     numspritelumps = lastspritelump - firstspritelump + 1;
-    spritewidth = Z_Malloc (numspritelumps*sizeof(*spritewidth), PU_STATIC, 0);	/* OO-2: not *4 */
-    spriteoffset = Z_Malloc (numspritelumps*sizeof(*spriteoffset), PU_STATIC, 0);	/* OO-2: not *4 */
-    spritetopoffset = Z_Malloc (numspritelumps*sizeof(*spritetopoffset), PU_STATIC, 0);	/* OO-2: not *4 */
+    spritewidth = Z_Malloc ((int32_t)numspritelumps*sizeof(*spritewidth), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    spriteoffset = Z_Malloc ((int32_t)numspritelumps*sizeof(*spriteoffset), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
+    spritetopoffset = Z_Malloc ((int32_t)numspritelumps*sizeof(*spritetopoffset), PU_STATIC, 0);	/* OO-2: not *4, and in 32 bits */
 	
     for (i=0 ; i< numspritelumps ; i++)
     {
@@ -619,9 +619,9 @@ void R_InitSpriteLumps (void)
 	    printf (".");
 
 	patch = W_CacheLumpNum (firstspritelump+i, PU_CACHE);
-	spritewidth[i] = SHORT(patch->width)<<FRACBITS;
-	spriteoffset[i] = SHORT(patch->leftoffset)<<FRACBITS;
-	spritetopoffset[i] = SHORT(patch->topoffset)<<FRACBITS;
+	spritewidth[i] = (fixed_t)SHORT(patch->width)<<FRACBITS;
+	spriteoffset[i] = (fixed_t)SHORT(patch->leftoffset)<<FRACBITS;
+	spritetopoffset[i] = (fixed_t)SHORT(patch->topoffset)<<FRACBITS;
     }
 }
 
@@ -736,9 +736,9 @@ int	R_TextureNumForName (char* name)
 // R_PrecacheLevel
 // Preloads all relevant graphics for the level.
 //
-int		flatmemory;
-int		texturememory;
-int		spritememory;
+int32_t		flatmemory;	/* OO-2: a sum of lump sizes */
+int32_t		texturememory;	/* OO-2: a sum of lump sizes */
+int32_t		spritememory;	/* OO-2: a sum of lump sizes */
 
 void R_PrecacheLevel (void)
 {

@@ -121,7 +121,7 @@ extern angle_t		rw_normalangle;
 
 
 // angle to line origin
-extern int		rw_angle1;
+extern int32_t		rw_angle1;	/* OO-2: 32 bits where an int is 16 */
 
 // Segs count?
 extern int		sscount;

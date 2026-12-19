@@ -168,8 +168,8 @@ extern	int	totalitems;
 extern	int	totalsecret;
 
 // Timer, for scores.
-extern  int	levelstarttic;	// gametic at level start
-extern  int	leveltime;	// tics in game play for par
+extern  int32_t	levelstarttic;	/* OO-2: 32 bits where an int is 16 */	// gametic at level start
+extern  int32_t	leveltime;	// tics in game play for par
 
 
 
@@ -205,7 +205,7 @@ extern  gamestate_t     gamestate;
 
 
 
-extern	int		gametic;
+extern	int32_t		gametic;	/* OO-2: 32 bits where an int is 16 */
 
 
 // Bookkeeping on players - state.
@@ -280,8 +280,8 @@ extern  doomdata_t*	netbuffer;
 extern  ticcmd_t	localcmds[BACKUPTICS];
 extern	int		rndindex;
 
-extern	int		maketic;
-extern  int             nettics[MAXNETNODES];
+extern	int32_t		maketic;	/* OO-2: 32 bits where an int is 16 */
+extern  int32_t             nettics[MAXNETNODES];	/* OO-2: 32 bits where an int is 16 */
 
 extern  ticcmd_t        netcmds[MAXPLAYERS][BACKUPTICS];
 extern	int		ticdup;

@@ -50,3 +50,48 @@ index 786a717..c5d768b 100644
  
  
  
+diff --git a/z_zone.c b/z_zone.c
+index 4345485..7a7dd56 100644
+--- a/z_zone.c
++++ b/z_zone.c
+@@ -24,10 +24,16 @@
+ static const char
+ rcsid[] = "$Id: z_zone.c,v 1.4 1997/02/03 16:47:58 b1 Exp $";
+ 
++#include <string.h>	/* OO-2: memset, for ZONEPAD */
+ #include "z_zone.h"
+ #include "i_system.h"
+ #include "doomdef.h"
+ 
++/* OO-2: zeroed bytes after every block. The column drawers read up to 127 bytes past a texture's data; past a
++   block's end that read lands in the next block's header, whose pointers make the pixel depend on memory
++   addresses. With the padding it reads zeros on every build (the owner, 2026-12-19, on #7). */
++#define ZONEPAD		128
++
+ 
+ //
+ // ZONE MEMORY ALLOCATION
+@@ -186,12 +192,15 @@ Z_Malloc
+   int		tag,
+   void*		user )
+ {
++    int		asked;	/* OO-2: the size asked for, before ZONEPAD */
+     int		extra;
+     memblock_t*	start;
+     memblock_t* rover;
+     memblock_t* newblock;
+     memblock_t*	base;
+ 
++    asked = size;	/* OO-2: ZONEPAD zeroed bytes after it */
++    size += ZONEPAD;
+     size = (size + 3) & ~3;
+     
+     // scan through the block list,
+@@ -285,6 +294,7 @@ Z_Malloc
+ 	
+     base->id = ZONEID;
+     
++    memset ((byte *)base + sizeof(memblock_t) + asked, 0, ZONEPAD);	/* OO-2: see ZONEPAD */
+     return (void *) ((byte *)base + sizeof(memblock_t));
+ }
+ 

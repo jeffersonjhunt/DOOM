@@ -5,8 +5,9 @@
 #
 # REF is the git commit of id's code as imported, unchanged (D1's first commit; tools/ref/REF). It must be in the
 # clone: a squash merge or a shallow clone would lose it. The reference build is that code
-# with tools/ref/ref.patch (v1.9's version and id's two memory bugs, nothing else) and the headless I_ layer in
-# host/, compiled and run as a 32-bit x86 program in Docker: the platform id's linuxdoom was written for.
+# with tools/ref/ref.patch (v1.9's version, id's two memory bugs, and zeroed padding after zone blocks, so a
+# texture over-read draws the same on every build; nothing else) and the headless I_ layer in host/, compiled and
+# run as a 32-bit x86 program in Docker: the platform id's linuxdoom was written for.
 #
 # The sums come from the WAD's demos: OUT is under build/, never committed.
 set -eu
@@ -26,7 +27,7 @@ cd /w/doom
 gcc -std=gnu89 -O1 -w -fsigned-char -DNORMALUNIX -DLINUX -o /w/doomref *.c -lm
 cd /w
 for d in 1 2 3; do
-    HOME=/w DOOMSUM=1 DOOMWADDIR=/w /w/doomref -timedemo demo$d -nodraw > run$d.log 2>&1 || true
+    HOME=/w DOOMSUM=1 DOOMWADDIR=/w /w/doomref -timedemo demo$d > run$d.log 2>&1 || true
     grep '^tic ' run$d.log > demo$d.sum || true
     n=$(grep -c '^tic ' run$d.log || true)
     # The demo must run to its end: -timedemo's last line counts the gametics, one tic line each.

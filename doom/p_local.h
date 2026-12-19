@@ -99,7 +99,7 @@ void	P_PlayerThink (player_t* player);
 #define ITEMQUESIZE		128
 
 extern mapthing_t	itemrespawnque[ITEMQUESIZE];
-extern int		itemrespawntime[ITEMQUESIZE];
+extern int32_t		itemrespawntime[ITEMQUESIZE];	/* OO-2: 32 bits where an int is 16 */
 extern int		iquehead;
 extern int		iquetail;
 

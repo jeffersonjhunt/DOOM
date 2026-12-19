@@ -71,14 +71,17 @@ void strupr (char* s)
     while (*s) { *s = toupper(*s); s++; }
 }
 
-int filelength (int handle) 
+int32_t filelength (int handle) 	/* OO-2: 32 bits where an int is 16 */
 { 
-    struct stat	fileinfo;
-    
-    if (fstat (handle,&fileinfo) == -1)
+    /* OO-2: the size by seeking to the end, as oocc has no fstat; the read position goes back to where it was. */
+    int32_t	here, length;
+
+    here = lseek (handle, 0, SEEK_CUR);
+    length = lseek (handle, 0, SEEK_END);
+    if (here == -1 || length == -1 || lseek (handle, here, SEEK_SET) == -1)
 	I_Error ("Error fstating");
 
-    return fileinfo.st_size;
+    return length;
 }
 
 
@@ -144,7 +147,7 @@ void W_AddFile (char *filename)
     lumpinfo_t*		lump_p;
     unsigned		i;
     int			handle;
-    int			length;
+    int32_t			length;	/* OO-2: 32 bits where an int is 16 */
     int			startlump;
     filelump_t*		fileinfo;
     filelump_t		singleinfo;
@@ -240,7 +243,7 @@ void W_Reload (void)
     lumpinfo_t*		lump_p;
     unsigned		i;
     int			handle;
-    int			length;
+    int32_t		length;	/* OO-2: 32 bits where an int is 16 */
     filelump_t*		fileinfo;
 	
     if (!reloadname)
@@ -252,7 +255,7 @@ void W_Reload (void)
     read (handle, &header, sizeof(header));
     lumpcount = LONG(header.numlumps);
     header.infotableofs = LONG(header.infotableofs);
-    length = lumpcount*sizeof(filelump_t);
+    length = (int32_t)lumpcount*sizeof(filelump_t);	/* OO-2: in 32 bits; an int is 16 */
     fileinfo = alloca (length);
     lseek (handle, header.infotableofs, SEEK_SET);
     read (handle, fileinfo, length);
@@ -413,7 +416,7 @@ int W_GetNumForName (char* name)
 // W_LumpLength
 // Returns the buffer size needed to load the given lump.
 //
-int W_LumpLength (int lump)
+int32_t W_LumpLength (int lump)	/* OO-2: 32 bits where an int is 16 */
 {
     if (lump >= numlumps)
 	I_Error ("W_LumpLength: %i >= numlumps",lump);
@@ -457,8 +460,8 @@ W_ReadLump
     c = read (handle, dest, l->size);
 
     if (c < l->size)
-	I_Error ("W_ReadLump: only read %i of %i on lump %i",
-		 c,l->size,lump);	
+	I_Error ("W_ReadLump: only read %li of %li on lump %i",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)c,(long)l->size,lump);	
 
     if (l->handle == -1)
 	close (handle);

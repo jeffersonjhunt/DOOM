@@ -42,7 +42,7 @@ byte*	I_ZoneBase (int *size);
 
 // Called by D_DoomLoop,
 // returns current time in tics.
-int I_GetTime (void);
+int32_t I_GetTime (void);	/* OO-2: 32 bits where an int is 16 */
 
 
 //
@@ -81,12 +81,16 @@ void I_Quit (void);
 
 // Allocates from low memory under dos,
 // just mallocs under unix
-byte* I_AllocLow (int length);
+byte* I_AllocLow (int32_t length);	/* OO-2: 32 bits where an int is 16 */
 
 void I_Tactile (int on, int off, int total);
 
 
-void I_Error (char *error, ...);
+void I_Error (char *error, ...)
+#if defined(__clang__) || defined(__GNUC__)
+    __attribute__ ((format (printf, 1, 2)))	/* OO-2: so audit16 checks its formats */
+#endif
+    ;
 
 
 #endif

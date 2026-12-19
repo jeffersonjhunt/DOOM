@@ -32,10 +32,12 @@
 //
 // Fixed point, 32bit as 16.16.
 //
-#define FRACBITS		16
-#define FRACUNIT		(1<<FRACBITS)
+#include "doomtype.h"
 
-typedef int fixed_t;
+#define FRACBITS		16
+#define FRACUNIT		((fixed_t)1<<FRACBITS)	/* OO-2: 32 bits where an int is 16 */
+
+typedef int32_t fixed_t;	/* OO-2: 32 bits where an int is 16 */
 
 fixed_t FixedMul	(fixed_t a, fixed_t b);
 fixed_t FixedDiv	(fixed_t a, fixed_t b);

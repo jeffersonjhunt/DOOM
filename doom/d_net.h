@@ -62,7 +62,7 @@ typedef enum
 typedef struct
 {
     // High bit is retransmit request.
-    unsigned		checksum;
+    uint32_t		checksum;	/* OO-2: 32 bits, as the packet has it; the high bits carry NCMD_ flags */
     // Only valid if NCMD_RETRANSMIT.
     byte		retransmitfrom;
     

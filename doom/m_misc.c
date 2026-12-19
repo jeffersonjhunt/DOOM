@@ -136,21 +136,22 @@ M_WriteFile
 //
 // M_ReadFile
 //
-int
+int32_t	/* OO-2: 32 bits where an int is 16 */
 M_ReadFile
 ( char const*	name,
   byte**	buffer )
 {
-    int	handle, count, length;
-    struct stat	fileinfo;
+    int	handle;
+    int32_t	count, length;	/* OO-2: 32 bits where an int is 16 */
     byte		*buf;
 	
     handle = open (name, O_RDONLY | O_BINARY, 0666);
     if (handle == -1)
 	I_Error ("Couldn't read file %s", name);
-    if (fstat (handle,&fileinfo) == -1)
+    /* OO-2: the size by seeking to the end, as oocc has no fstat. Reads past 64 KB (a savegame) are D2's I/O work. */
+    length = lseek (handle, 0, SEEK_END);
+    if (length == -1 || lseek (handle, 0, SEEK_SET) == -1)
 	I_Error ("Couldn't read file %s", name);
-    length = fileinfo.st_size;
     buf = Z_Malloc (length, PU_STATIC, NULL);
     count = read (handle, buf, length);
     close (handle);
@@ -456,7 +457,7 @@ WritePCXfile
     pcx_t*	pcx;
     byte*	pack;
 	
-    pcx = Z_Malloc (width*height*2+1000, PU_STATIC, NULL);
+    pcx = Z_Malloc ((int32_t)width*height*2+1000, PU_STATIC, NULL);	/* OO-2: in 32 bits; an int is 16 */
 
     pcx->manufacturer = 0x0a;		// PCX id
     pcx->version = 5;			// 256 color

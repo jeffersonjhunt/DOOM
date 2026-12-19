@@ -37,7 +37,7 @@ M_WriteFile
   void*		source,
   int		length );
 
-int
+int32_t	/* OO-2: 32 bits where an int is 16 */
 M_ReadFile
 ( char const*	name,
   byte**	buffer );

@@ -151,17 +151,17 @@ void P_MovePlayer (player_t* player)
 	
     cmd = &player->cmd;
 	
-    player->mo->angle += (cmd->angleturn<<16);
+    player->mo->angle += ((angle_t)(int32_t)cmd->angleturn<<16);
 
     // Do not let the player control movement
     //  if not onground.
     onground = (player->mo->z <= player->mo->floorz);
 	
     if (cmd->forwardmove && onground)
-	P_Thrust (player, player->mo->angle, cmd->forwardmove*2048);
+	P_Thrust (player, player->mo->angle, (fixed_t)cmd->forwardmove*2048);	/* OO-2: in 32 bits; an int is 16 */
     
     if (cmd->sidemove && onground)
-	P_Thrust (player, player->mo->angle-ANG90, cmd->sidemove*2048);
+	P_Thrust (player, player->mo->angle-ANG90, (fixed_t)cmd->sidemove*2048);	/* OO-2: in 32 bits; an int is 16 */
 
     if ( (cmd->forwardmove || cmd->sidemove) 
 	 && player->mo->state == &states[S_PLAY] )
@@ -206,7 +206,7 @@ void P_DeathThink (player_t* player)
 	
 	delta = angle - player->mo->angle;
 	
-	if (delta < ANG5 || delta > (unsigned)-ANG5)
+	if (delta < ANG5 || delta > (angle_t)-ANG5)	/* OO-2: an unsigned is 16 bits */
 	{
 	    // Looking at killer,
 	    //  so fade damage flash down.

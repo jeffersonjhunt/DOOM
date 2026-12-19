@@ -198,9 +198,9 @@ void D_Display (void)
     static  boolean		fullscreen = false;
     static  gamestate_t		oldgamestate = -1;
     static  int			borderdrawcount;
-    int				nowtime;
-    int				tics;
-    int				wipestart;
+    int32_t				nowtime;	/* OO-2: 32 bits where an int is 16 */
+    int32_t				tics;	/* OO-2: 32 bits where an int is 16 */
+    int32_t				wipestart;	/* OO-2: 32 bits where an int is 16 */
     int				y;
     boolean			done;
     boolean			wipe;
@@ -728,7 +728,7 @@ void FindResponseFile (void)
 	if (myargv[i][0] == '@')
 	{
 	    FILE *          handle;
-	    int             size;
+	    int32_t             size;	/* OO-2: 32 bits where an int is 16 */
 	    int             k;
 	    int             index;
 	    int             indexinfile;

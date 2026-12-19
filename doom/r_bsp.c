@@ -79,8 +79,8 @@ void R_ClearDrawSegs (void)
 //
 typedef	struct
 {
-    int	first;
-    int last;
+    int32_t	first;	/* OO-2: 32 bits where an int is 16 */
+    int32_t last;	/* OO-2: 32 bits where an int is 16 */
     
 } cliprange_t;
 

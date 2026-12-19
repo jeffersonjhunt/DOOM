@@ -112,6 +112,14 @@ That would be a GPU in the sense of oo-2 issue 5, and it should wait until the m
 | **A3** | **Samples over 32 KB** (in the emulator; check the card). | `DSSPIDTH`, 33,880 bytes, and other games' longer sounds. | the ES5503's table sizes, the firmware's cache |
 | **A4** | **A MIDI-style synthesiser:** note-on/off, program, pitch bend and controllers per channel, played from instrument patches. Either OPL3-compatible FM (an OPL emulation in the card's firmware, given `GENMIDI`'s patches) or GM samples on the ES5503. | DOOM's music played live from its MUS lumps: 853 KB instead of tens of MB of rendered audio, with the original's sound, and any game's MIDI music. | the sound card's firmware: the card already mixes in software at 48 kHz |
 
+## Requirements for the compiler
+
+| # | Feature | What DOOM gets | Where |
+| --- | --- | --- | --- |
+| **C1** | **Objects and arrays over 64 KB:** indexing and pointer arithmetic that cross a bank, at least for a declared kind of pointer. oocc's pointer arithmetic stays in one bank, and `__far` on objects comes after 1.5. | `lines` (E2M7's 1,764 come to over 100 KB; five maps pass 64 KB) and `segs` (E2M2 and E2M7, up to 78 KB) as plain arrays, instead of chunked ones reached by macros (D2). Also the 84 KB of visplanes and other games' big tables. | oocc (its `spec/abi-65816.md`, §9.10) |
+
+| **C2** | **Warnings for code ported from 32-bit machines** ([work packet](../reference/oocc-warnings-packet.md)). In an opt-in group, `-W +port32`: (1) implicit narrowing of a 32-bit value into a 16-bit type; (2) arithmetic done in 16 bits and then widened; (3) a narrowing cast whose result is widened again; (6) `int op= long`. On by default: (4) printf format checking, including the `format` attribute, which oocc 1.5 refuses as an error; (5) a comparison the type's range decides, extending `const-comparison`. | The bugs behind nine of the D2 review's findings, and 40 more places fixed in the integer pass: all from the compiler that builds the code, instead of a second compiler with borrowed widths (`make audit16`), which the port then drops. Every C program ported from a 32-bit machine gains. | oocc |
+
 ## Requirements for storage and the system
 
 | # | Feature | Why |

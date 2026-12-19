@@ -31,8 +31,8 @@
 
 extern lighttable_t*	dc_colormap;
 extern int		dc_x;
-extern int		dc_yl;
-extern int		dc_yh;
+extern int32_t		dc_yl;	/* OO-2: 32 bits where an int is 16 */
+extern int32_t		dc_yh;	/* OO-2: 32 bits where an int is 16 */
 extern fixed_t		dc_iscale;
 extern fixed_t		dc_texturemid;
 

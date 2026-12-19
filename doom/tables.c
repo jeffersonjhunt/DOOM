@@ -48,10 +48,10 @@ rcsid[] = "$Id: tables.c,v 1.4 1997/02/03 16:47:57 b1 Exp $";
 
 int
 SlopeDiv
-( unsigned	num,
-  unsigned	den)
+( uint32_t	num,	/* OO-2: 32 bits where an int is 16 */
+  uint32_t	den)	/* OO-2: 32 bits where an int is 16 */
 {
-    unsigned 	ans;
+    uint32_t 	ans;	/* OO-2: 32 bits where an int is 16 */
     
     if (den < 512)
 	return SLOPERANGE;
@@ -64,7 +64,7 @@ SlopeDiv
 
 
 
-int finetangent[4096] =
+fixed_t finetangent[4096] =	/* OO-2: fixed_t, 32 bits, where an int is 16 */
 {
     -170910304,-56965752,-34178904,-24413316,-18988036,-15535599,-13145455,-11392683,
     -10052327,-8994149,-8137527,-7429880,-6835455,-6329090,-5892567,-5512368,
@@ -581,7 +581,7 @@ int finetangent[4096] =
 };
 
 
-int finesine[10240] =
+fixed_t finesine[10240] =	/* OO-2: as finetangent */
 {
     25,75,125,175,226,276,326,376,
     427,477,527,578,628,678,728,779,

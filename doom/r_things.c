@@ -196,7 +196,7 @@ void R_InitSpriteDefs (char** namelist)
     if (!numsprites)
 	return;
 		
-    sprites = Z_Malloc(numsprites *sizeof(*sprites), PU_STATIC, NULL);
+    sprites = Z_Malloc((int32_t)numsprites *sizeof(*sprites), PU_STATIC, NULL);	/* OO-2: in 32 bits; an int is 16 */
 	
     start = firstspritelump-1;
     end = lastspritelump+1;
@@ -274,7 +274,7 @@ void R_InitSpriteDefs (char** namelist)
 	// allocate space for the frames present and copy sprtemp to it
 	sprites[i].numframes = maxframe;
 	sprites[i].spriteframes = 
-	    Z_Malloc (maxframe * sizeof(spriteframe_t), PU_STATIC, NULL);
+	    Z_Malloc ((int32_t)maxframe * sizeof(spriteframe_t), PU_STATIC, NULL);	/* OO-2: in 32 bits; an int is 16 */
 	memcpy (sprites[i].spriteframes, sprtemp, maxframe*sizeof(spriteframe_t));
     }
 
@@ -350,8 +350,8 @@ fixed_t		sprtopscreen;
 
 void R_DrawMaskedColumn (column_t* column)
 {
-    int		topscreen;
-    int 	bottomscreen;
+    int32_t		topscreen;	/* OO-2: 32 bits where an int is 16 */
+    fixed_t 	bottomscreen;	/* OO-2: 32 bits where an int is 16 */
     fixed_t	basetexturemid;
 	
     basetexturemid = dc_texturemid;
@@ -374,7 +374,7 @@ void R_DrawMaskedColumn (column_t* column)
 	if (dc_yl <= dc_yh)
 	{
 	    dc_source = (byte *)column + 3;
-	    dc_texturemid = basetexturemid - (column->topdelta<<FRACBITS);
+	    dc_texturemid = basetexturemid - ((fixed_t)column->topdelta<<FRACBITS);
 	    // dc_source = (byte *)column + 3 - column->topdelta;
 
 	    // Drawn by either R_DrawColumn
@@ -472,7 +472,7 @@ void R_ProjectSprite (mobj_t* thing)
     unsigned		rot;
     boolean		flip;
     
-    int			index;
+    int32_t			index;	/* OO-2: 32 bits where an int is 16 */
 
     vissprite_t*	vis;
     
@@ -511,8 +511,8 @@ void R_ProjectSprite (mobj_t* thing)
     sprdef = &sprites[thing->sprite];
 #ifdef RANGECHECK
     if ( (thing->frame&FF_FRAMEMASK) >= sprdef->numframes )
-	I_Error ("R_ProjectSprite: invalid sprite frame %i : %i ",
-		 thing->sprite, thing->frame);
+	I_Error ("R_ProjectSprite: invalid sprite frame %i : %li ",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 thing->sprite, (long)thing->frame);
 #endif
     sprframe = &sprdef->spriteframes[ thing->frame & FF_FRAMEMASK];
 
@@ -520,7 +520,7 @@ void R_ProjectSprite (mobj_t* thing)
     {
 	// choose a different rotation based on player view
 	ang = R_PointToAngle (thing->x, thing->y);
-	rot = (ang-thing->angle+(unsigned)(ANG45/2)*9)>>29;
+	rot = (ang-thing->angle+(angle_t)(ANG45/2)*9)>>29;	/* OO-2: an unsigned is 16 bits */
 	lump = sprframe->lump[rot];
 	flip = (boolean)sprframe->flip[rot];
     }
@@ -664,8 +664,8 @@ void R_DrawPSprite (pspdef_t* psp)
     sprdef = &sprites[psp->state->sprite];
 #ifdef RANGECHECK
     if ( (psp->state->frame & FF_FRAMEMASK)  >= sprdef->numframes)
-	I_Error ("R_ProjectSprite: invalid sprite frame %i : %i ",
-		 psp->state->sprite, psp->state->frame);
+	I_Error ("R_ProjectSprite: invalid sprite frame %i : %li ",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 psp->state->sprite, (long)psp->state->frame);
 #endif
     sprframe = &sprdef->spriteframes[ psp->state->frame & FF_FRAMEMASK ];
 
@@ -692,7 +692,7 @@ void R_DrawPSprite (pspdef_t* psp)
     // store information in a vissprite
     vis = &avis;
     vis->mobjflags = 0;
-    vis->texturemid = (BASEYCENTER<<FRACBITS)+FRACUNIT/2-(psp->sy-spritetopoffset[lump]);
+    vis->texturemid = ((fixed_t)BASEYCENTER<<FRACBITS)+FRACUNIT/2-(psp->sy-spritetopoffset[lump]);
     vis->x1 = x1 < 0 ? 0 : x1;
     vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;	
     vis->scale = pspritescale<<detailshift;

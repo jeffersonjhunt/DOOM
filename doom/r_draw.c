@@ -84,8 +84,8 @@ byte		translations[3][256];
 //
 lighttable_t*		dc_colormap; 
 int			dc_x; 
-int			dc_yl; 
-int			dc_yh; 
+int32_t			dc_yl;	/* OO-2: 32 bits where an int is 16 */
+int32_t			dc_yh;	/* OO-2: 32 bits where an int is 16 */
 fixed_t			dc_iscale; 
 fixed_t			dc_texturemid;
 
@@ -104,7 +104,7 @@ int			dccount;
 // 
 void R_DrawColumn (void) 
 { 
-    int			count; 
+    int32_t			count;	/* OO-2: 32 bits where an int is 16 */
     byte*		dest; 
     fixed_t		frac;
     fixed_t		fracstep;	 
@@ -119,7 +119,7 @@ void R_DrawColumn (void)
     if ((unsigned)dc_x >= SCREENWIDTH
 	|| dc_yl < 0
 	|| dc_yh >= SCREENHEIGHT) 
-	I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x); 
+	I_Error ("R_DrawColumn: %li to %li at %i", (long)dc_yl, (long)dc_yh, dc_x);	/* OO-2: %li, a long is pushed as 4 bytes */ 
 #endif 
 
     // Framebuffer destination address.
@@ -154,7 +154,7 @@ void R_DrawColumn (void)
 #if 0
 void R_DrawColumn (void) 
 { 
-    int			count; 
+    int32_t			count;	/* OO-2: 32 bits where an int is 16 */
     byte*		source;
     byte*		dest;
     byte*		colormap;
@@ -210,7 +210,7 @@ void R_DrawColumn (void)
 
 void R_DrawColumnLow (void) 
 { 
-    int			count; 
+    int32_t			count;	/* OO-2: 32 bits where an int is 16 */
     byte*		dest; 
     byte*		dest2;
     fixed_t		frac;
@@ -228,7 +228,7 @@ void R_DrawColumnLow (void)
 	|| dc_yh >= SCREENHEIGHT)
     {
 	
-	I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
+	I_Error ("R_DrawColumn: %li to %li at %i", (long)dc_yl, (long)dc_yh, dc_x);	/* OO-2: %li, a long is pushed as 4 bytes */
     }
     //	dccount++; 
 #endif 
@@ -284,7 +284,7 @@ int	fuzzpos = 0;
 //
 void R_DrawFuzzColumn (void) 
 { 
-    int			count; 
+    int32_t			count;	/* OO-2: 32 bits where an int is 16 */
     byte*		dest; 
     fixed_t		frac;
     fixed_t		fracstep;	 
@@ -308,8 +308,8 @@ void R_DrawFuzzColumn (void)
     if ((unsigned)dc_x >= SCREENWIDTH
 	|| dc_yl < 0 || dc_yh >= SCREENHEIGHT)
     {
-	I_Error ("R_DrawFuzzColumn: %i to %i at %i",
-		 dc_yl, dc_yh, dc_x);
+	I_Error ("R_DrawFuzzColumn: %li to %li at %i",	/* OO-2: %li, a long is pushed as 4 bytes */
+		 (long)dc_yl, (long)dc_yh, dc_x);
     }
 #endif
 
@@ -384,7 +384,7 @@ byte*	translationtables;
 
 void R_DrawTranslatedColumn (void) 
 { 
-    int			count; 
+    int32_t			count;	/* OO-2: 32 bits where an int is 16 */
     byte*		dest; 
     fixed_t		frac;
     fixed_t		fracstep;	 
@@ -398,8 +398,8 @@ void R_DrawTranslatedColumn (void)
 	|| dc_yl < 0
 	|| dc_yh >= SCREENHEIGHT)
     {
-	I_Error ( "R_DrawColumn: %i to %i at %i",
-		  dc_yl, dc_yh, dc_x);
+	I_Error ( "R_DrawColumn: %li to %li at %i",	/* OO-2: %li, a long is pushed as 4 bytes */
+		  (long)dc_yl, (long)dc_yh, dc_x);
     }
     
 #endif 

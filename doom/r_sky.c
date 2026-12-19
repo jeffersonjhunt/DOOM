@@ -46,7 +46,7 @@ rcsid[] = "$Id: m_bbox.c,v 1.1 1997/02/03 22:45:10 b1 Exp $";
 //
 int			skyflatnum;
 int			skytexture;
-int			skytexturemid;
+int32_t			skytexturemid;	/* OO-2: 32 bits where an int is 16 */
 
 
 
