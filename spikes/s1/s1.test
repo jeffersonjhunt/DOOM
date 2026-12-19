@@ -1,0 +1,6 @@
+# S1: the assembly against its C references, then timed (s1test.c).
+fail s1: FAIL
+wait SYSTEM:/>
+usb S1TEST\r
+wait s1: PASS
+wait SYSTEM:/>

@@ -44,6 +44,8 @@ Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 
   ca65 for oocc's ABI.
   - **Measure:** cycles per call and per pixel. Use the profiler and `tm_ms`.
   - **Done:** each matches its C version on 10,000 random inputs, and its speed is reported.
+  - *Measured 2026-12-18:* `FixedMul` 465-716 cycles, `FixedDiv` 982-1,774, the column loop 58 cycles a pixel
+    (31.5 at low detail), all exact (findings §9).
 - **S2 — The tile-layer frame buffer.**
   - Allocate two 320×240 8-bpp surfaces of 16×16 tiles, numbered column-major, and map them with `vid_map`.
   - Draw a test pattern with S1's column loop, flip at vertical blank, and set a 256-colour palette.
