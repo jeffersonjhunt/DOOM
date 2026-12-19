@@ -171,17 +171,18 @@ compared ([spikes/s1/README.md](../spikes/s1/README.md)).
 | --- | --- | --- |
 | `FixedMul`, quarter squares from a 512 KB table | **465-716** a call (465 when one operand is under 65,536) | about 6× faster |
 | `FixedDiv`, id's clamp, then bit by bit | **982** a call when \|b\| < 65,536, **1,774** above | about 12-22× faster |
-| Column loop, full detail, fraction stepped in full | **58 a pixel** | about 3.6× faster |
+| Column loop, full detail, a 24-bit fraction step (all the texel needs) | **58 a pixel** | about 3.6× faster |
 | Column loop, low detail, one 16-bit store a pair | **63 a pair**, 31.5 a screen pixel | |
 
 **What it means:**
 
-- **The column loop costs 58 cycles a pixel, not 20-25.** The 65816's data bus is 8 bits wide, and stepping a
-  32-bit fraction costs about 29 of those cycles. The texel fetch, the colour map and the store cost the rest. A full
+- **The column loop costs 58 cycles a pixel, not 20-25.** The 65816's data bus is 8 bits wide, and stepping the
+  fraction, 24 bits of it, costs about 29 of those cycles. The texel fetch, the colour map and the store cost the rest. A full
   view's walls, about 54,000 pixels, take about **0.3 s** at full detail, and about 0.17 s at low detail.
 - **Per-column set-up costs more than the model said.** Each wall column has a `FixedMul` and a 32-bit divide
-  (`dc_iscale`), about 2,600 cycles together. 320 columns cost about 0.8 M cycles.
-- **The software baseline is about 2-4 frames a second** at a reduced view in low detail, before the game logic.
+  (`dc_iscale`), about 2,600 cycles together. 320 columns cost about 0.8 M cycles. That is slightly low: S1's figures are the routines' bodies, without the call and return.
+- **The software baseline is about 2-4 frames a second** before the game logic: about 2 at full view, about 3
+  at low detail, and about 4 at a reduced view in low detail.
   The earlier 5-10 assumed the estimates above. The rebuilt frame model is in
   [requirements.md](requirements.md#the-model-of-a-frame).
 - **So the requirements matter sooner than planned:**

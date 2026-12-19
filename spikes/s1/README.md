@@ -20,17 +20,20 @@ against a C reference on the OO-2 and timed there.
   the end, rounding down as id's 64-bit shift does.
 - **`FixedDiv`** has id's clamp, then divides bit by bit: 32 steps, with the remainder in the accumulator when |b| is
   under 65,536.
-- **The column loops** step the fraction in full, as id's code does, and unroll 16 rows. The destination is reached
+- **The column loops** step as much of the fraction as decides the texel, so they give what id's full 32-bit step gives. `ColFull` steps 24 bits, `ColLow` 32, and unroll 16 rows. The destination is reached
   through DBR, so a column must not take its offset past `$FFFF`. That always holds for the tile layer.
 
 ## Exactness
 
 - `FixedMul` gives `((long long)a * b) >> 16`, as `m_fixed.c` does.
 - `FixedDiv` gives the exact integer quotient, `((long long)a << 16) / b`, which is what DOS DOOM gives.
-  - **linuxdoom divides in `double`** (`FixedDiv2`), but past the clamp the two always agree. There |a| · 65536 is under
-    2^53, so the double's rounding error is smaller than the quotient's distance to the next integer. 168 million
-    random divisions on the host agreed.
-  - The one exception is `FixedDiv(INT_MIN, 0)`, which in id's code calls `I_Error`. Here it returns a value.
+  - **linuxdoom divides in `double`** (`FixedDiv2`). Wherever its quotient fits in 32 bits, the two agree: |a| · 65536
+    is under 2^53, so the double's rounding error is smaller than the quotient's distance to the next integer.
+    `hostcheck` compares the two on every division it makes.
+  - **The exception is a = `INT_MIN`.** id's clamp never fires for it, because `abs(INT_MIN)` stays negative, so
+    every b from −65,536 to 65,535 overflows: 131,071 divisors. There id's `FixedDiv2` calls `I_Error` ("divide by
+    zero"), and the DOS version's `idiv` would fault. S1's routines return the quotient's low 32 bits instead.
+    DOOM never divides `INT_MIN` in play.
 
 ## Result (2026-12-18, SDK 0.2.0, `cl65 -t oodos -O -Oi`, in the emulator at 10.23 MHz)
 
@@ -48,7 +51,7 @@ against a C reference on the OO-2 and timed there.
 | `ColFull`, 168 rows | ≈ **58 cycles a pixel** | ≈ 208 |
 | `ColLow`, 168 rows | ≈ **63 cycles a pair** (31.5 a screen pixel) | |
 
-The figures are averaged from `tm_ms` over 2,000 calls, less the loop's own time, or over 200 columns. They are a
+The figures are averaged from `tm_ms` over 2,000 calls, or over 200 columns. Each per-call figure is less the time of the same loop calling a function that does almost nothing, so it is the routine's body only: the call and return, about 40 cycles more, are left out. They are a
 record, not a test: the test checks only the results.
 
 **What it means** is in [../../docs/findings.md](../../docs/findings.md) §9. In short, the column loop is the cost

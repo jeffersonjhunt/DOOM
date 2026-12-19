@@ -17,6 +17,16 @@ static int32_t div64(int32_t a, int32_t b)
     return (int32_t)(uint32_t)(((int64_t)a * 65536) / b);
 }
 
+/* linuxdoom's FixedDiv2, in double: -1 for its I_Error, where the quotient doesn't fit in 32 bits. */
+static int id_double(int32_t a, int32_t b, int32_t *out)
+{
+    double c = ((double)a) / ((double)b) * 65536.0;
+    if (c >= 2147483648.0 || c < -2147483648.0)
+        return -1;
+    *out = (int32_t)c;
+    return 0;
+}
+
 static int32_t pick(void)
 {
     static const int32_t edge[] = { 0, 1, -1, 2, -2, 65535, 65536, 65537, -65535, -65536, -65537, 0x7FFF, 0x8000,
@@ -31,7 +41,7 @@ static int32_t pick(void)
 
 int main(int argc, char **argv)
 {
-    long n = argc > 1 ? atol(argv[1]) : 20000000L, i, bad = 0, examined = 0, errored = 0;
+    long n = argc > 1 ? atol(argv[1]) : 20000000L, i, bad = 0, examined = 0, errored = 0, doubled = 0, overflow = 0;
     for (i = 0; i < n; ++i) {
         int32_t a = pick(), b = pick();
         if (FixedMulRef(a, b) != mul64(a, b)) {
@@ -46,7 +56,22 @@ int main(int argc, char **argv)
             if (bad++ < 5) printf("div %d %d: %d, not %d\n", a, b, FixedDivRef(a, b), div64(a, b));
         }
         examined++;
+        {   /* past the clamp, linuxdoom's double gives the same, or calls I_Error */
+            int32_t aa = a < 0 ? (int32_t)(0u - (uint32_t)a) : a, ab = b < 0 ? (int32_t)(0u - (uint32_t)b) : b, d;
+            if ((aa >> 14) < ab) {
+                if (id_double(a, b, &d) != 0) {
+                    ++overflow;
+                    if (a != INT32_MIN && bad++ < 5) printf("double %d %d: I_Error, not INT_MIN\n", a, b);
+                } else if (d != FixedDivRef(a, b)) {
+                    if (bad++ < 5) printf("double %d %d: %d, not %d\n", a, b, d, FixedDivRef(a, b));
+                }
+                ++doubled;
+            }
+        }
     }
+    printf("hostcheck: %ld divisions past the clamp against linuxdoom's double, %ld its I_Error (a = INT_MIN)\n",
+           doubled, overflow);
+    if (doubled == 0) ++bad;
     printf("hostcheck: %ld checks, %ld mismatches (%ld FixedDiv(INT_MIN, 0), id's I_Error, left out)\n", examined, bad, errored);
     return bad != 0 || examined == 0;
 }

@@ -10,7 +10,8 @@
 ;
 ; dest is reached through DBR, set to its bank, and X, its offset: the stores are `sta n,x`, unrolled 16 rows at a
 ; time. So dest's column must not take X past $FFFF: dest's offset + 16 * count <= $10000. src and cmap are reached
-; by [dp],y. The fraction is stepped in full, 32 bits, as id's code steps it.
+; by [dp],y. The fraction is stepped as far as it decides the texel: ColFull 24 bits, ColLow 32. Each gives what
+; id's 32-bit step gives.
 ;
 ; ColLow is DOOM's low detail: each texel twice, side by side, one 16-bit store of a colour map entry made double.
 
@@ -22,6 +23,7 @@
         .export _ColFull, _ColLow
 
         .include "oocc816.inc"
+        .forceimport __oocc_model_large ; LARGE only: refused at link beside another model (oocc spec 9.1)
         .macpack longbranch
 
 SRC     = r0

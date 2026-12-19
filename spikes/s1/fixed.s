@@ -17,6 +17,7 @@
         .export _FixedMul, _FixedDiv, _fx_tbank
 
         .include "oocc816.inc"
+        .forceimport __oocc_model_large ; LARGE only: refused at link beside another model (oocc spec 9.1)
         .macpack longbranch     ; jeq: the zero skips jump over whole products
 
 ; The pointers to the table, in the scratch direct page. Each is 24 bits: the low word is written for each look-up,
@@ -317,7 +318,8 @@ divide: lda     DQ+2
         stz     DQ
         bra     dmain
 
-; a = INT_MIN: the remainder of 2^15 by |b|, a bit at a time. (b = 0 is id's I_Error; here it gives a value.)
+; a = INT_MIN: the remainder of 2^15 by |b|, a bit at a time. (Where |b| <= 65535, or b = -65536, the quotient
+; overflows and id's FixedDiv2 calls I_Error; here it gives the quotient's low 32 bits.)
 amin:   stz     DR+2
         lda     DB+2
         bne     ahigh           ; |b| > 2^15: the remainder is 2^15

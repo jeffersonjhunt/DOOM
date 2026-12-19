@@ -124,7 +124,7 @@ static uint16_t *cmap2;
 
 static void check_cols(void)
 {
-    unsigned t, i, written = 0, differ = 0;
+    unsigned t, i, written = 0, differ = 0, changed = 0;
     unsigned long n = 0;
     uint8_t first = 0;
 
@@ -151,13 +151,15 @@ static void check_cols(void)
                 break;
             }
         }
-        if (count) {    /* a test that compares nothing fails: the pixels drawn must differ among themselves */
+        if (count) {    /* a test that compares nothing fails: both must have drawn, and drawn different pixels */
+            unsigned last = x + 16u * (count - 1u);
+            if (da[last] != (uint8_t)(last * 7u + 0x5A) || dc[last] != (uint8_t)(last * 7u + 0x5A)) ++changed;
             if (!written++) first = dc[x];
-            else if (dc[x + 16u * (count - 1u)] != first) ++differ;
+            else if (dc[last] != first) ++differ;
         }
     }
     printf("s1: columns: %lu bytes compared, %u columns drawn, %u mismatched\n", n, written, failed);
-    if (n == 0 || written == 0 || differ == 0) fail("columns: nothing compared", 0, 0, 0, 0);
+    if (n == 0 || written == 0 || differ == 0 || changed == 0) fail("columns: nothing compared", 0, 0, 0, 0);
 }
 
 /* --- timing --- */

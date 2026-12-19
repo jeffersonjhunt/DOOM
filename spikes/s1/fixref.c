@@ -4,8 +4,9 @@
  * arithmetic (hostcheck.c). The assembly in fixed.s and col.s is tested against these on the OO-2.
  *
  * FixedMul is id's: ((long long)a * b) >> 16, its low 32 bits. FixedDiv is id's clamp, then the exact integer
- * quotient ((long long)a << 16) / b, truncated toward zero, its low 32 bits: the DOS version's arithmetic. (linuxdoom
- * divides in double instead, which can differ in rare cases; see issue 2.)
+ * quotient ((long long)a << 16) / b, truncated toward zero, its low 32 bits: the DOS version's arithmetic. linuxdoom
+ * divides in double instead: the same wherever the quotient fits in 32 bits (hostcheck.c compares them), and an
+ * I_Error where it doesn't, which only a = INT_MIN reaches (README.md).
  */
 #include "fixref.h"
 
