@@ -1,0 +1,116 @@
+# DOOM as the OO-2's requirements engine
+
+DOOM is a well-understood, demanding, deterministic workload. This document turns it into requirements for the next
+stage of the OO-2 and its cards. Every requirement here says which part of DOOM's frame it takes off the 65816,
+roughly how many cycles that is, and what it costs the card that would carry it. The numbers start as a **model**
+(below). They are replaced by **measurements** as the port runs (PLAN, Phase B). None of this is decided: each
+requirement goes to the owner, and becomes an oo-2, oodos or ooap issue only on the owner's word.
+
+## How a requirement is proven
+
+1. **Measure the software baseline.** The port runs in software first. A per-frame profile (oocc's `ooprof`, plus
+   counters in the game) says where the cycles go, on fixed scenes: E1M1's start, `DEMO1`, and a busy E3 room.
+2. **Model the feature in the emulator first.** The emulator implements a card's commands at a high level (HLE),
+   so a new draw command is days of work in ooe-6502, not an RTL change. The port uses it behind the card's feature
+   bit and keeps the software path for cards without it.
+3. **Measure again.** The difference in frames per second, and in cycles per frame, is the requirement's case. It
+   goes into the request with the scenes and the build.
+4. **Then the hardware.** Only a feature that proved itself goes on to the card's spec (oo-2 `hw/design.md`) and
+   its RTL. The emulator's model becomes the golden reference that the RTL is checked against, as the card's
+   existing commands already are.
+
+## The model of a frame (to be replaced by measurement)
+
+These are estimates for a typical E1M1 view at full detail, 320×168, with the hot loops already in 65816 assembly
+(spikes S0 and S1). S0 measured the C costs; the assembly costs are estimates until S1. Columns are counted twice
+where a wall has an upper and a lower part.
+
+| Part of the frame | What it does | Estimated cycles a frame | Share |
+| --- | --- | --- | --- |
+| **Pixel fill: walls, floors, sprites** | about 54,000 pixels plus sprite overdraw, at about 22 cycles each | ~1.3 M | ~45% |
+| **Wall columns: set-up** | `R_RenderSegLoop`: per column, a texture offset (FixedMul), a scale step, `dc_iscale` (a 32-bit divide), clipping | ~0.4 M | ~14% |
+| **Planes: spans** | `R_MakeSpans`/`R_MapPlane`: per span, a distance and two steps (FixedMul ×3), set-up | ~0.5 M | ~17% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine` (`R_PointToAngle`, SlopeDiv), solid-seg clipping | ~0.45 M | ~16% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, clip arrays | ~0.1 M | ~3% |
+| **Status bar, HUD, flip** | redrawn parts only | ~0.1 M | ~3% |
+| **Sum, rendering** | | **~2.9 M ≈ 0.28 s** | about 3.5 frames a second |
+| **Game logic** | `P_Ticker` at 35 tics a second, whatever the frame rate | **unknown: D4 measures it** | |
+
+The CPU has 10.23 M cycles a second. If the game logic needs 0.3 M cycles a tic, it costs 10.5 M a second, the whole
+machine, before any drawing. **The game logic's cost is the model's biggest unknown, and it decides which
+requirements come first.** D4 measures it before anything else is asked for.
+
+## Requirements for the video card
+
+The card has an ECP5-25 FPGA with 18×18 multipliers, a RISC-V-class soft core running the protocol, a draw engine,
+32 MB of SDRAM fitted (8 MB used) at about 170 MB/s, and 40-280 of the SDRAM's 335 fetches a line left for drawing
+after scan-out (oo-2 `hw/video-card-hw.md`). Its outputs (the ADV7123 and the TFP410) already take 24-bit colour.
+The requirements are listed in tiers, cheapest first.
+
+### Tier 1: small, cheap, and useful well beyond DOOM
+
+| # | Feature | What DOOM gets | Card cost |
+| --- | --- | --- | --- |
+| **V1** | **Bitmap 320, doubled:** an I8 layer of 320×240 (or 320×200, centred) shown at 2× in both directions. It is bitmap 256's twin at 320 wide. Plus a surface flag that allocates bank-aligned in the aperture. | A plain linear frame buffer of pitch 320, 64,000 bytes in one 64 KB bank of the aperture. 16-bit indexed stores, no tile layout, and the same layout as the host build's reference images. | Scan-out already doubles bitmap 256; only the width and the fetch count change (about 20 fetches a line). |
+| **V2** | **A palette of 24-bit colour** (or 18-bit), beside the 12-bit one. | `PLAYPAL` and the 34 colour maps fade to black in small steps. At 4 bits a channel, the dark half of DOOM's lighting bands visibly. This is about quality, not speed. | The DACs already take 24 bits. The shadow palette grows from 512 bytes to 1 KB. |
+| **V3** | **Output brightness** (the luminosity STAX is getting) **and a gamma table.** | DOOM's five gamma levels and any fade, with no palette rewrite. A small gain: DOOM already does gamma through the palette. | A multiplier and a 256-entry table in the output path. |
+| **V4** | **A per-column vertical scroll on a layer** (a table of 320 offsets). | The melt wipe (`f_wipe`): the old screen on layer 1 slides down column by column, with no pixels moved. It also serves other games' column effects. | A table in block RAM, and one adder in the layer's fetch address. |
+| **V5** | **DRAWPATCH:** draw a DOOM-style column-post image (transparent runs), unscaled, from card memory, with an optional colour translation. | The status bar, the HUD font, menus, intermission and finale pictures, all held on the card and drawn by command. The 2D screens then cost almost no CPU. | Firmware on the soft core, or draw-engine logic: posts are byte runs. |
+
+### Tier 2: the big one, which takes the pixels off the CPU
+
+| # | Feature | What DOOM gets | Card cost |
+| --- | --- | --- | --- |
+| **V6** | **Textures, flats and colour maps resident on the card.** Uploaded once per level (or once per game: the WAD's graphics are about 9 MB raw and less cooked, and 32 MB is fitted). Colour maps (34 × 256 bytes, 8.7 KB) live in block RAM. | Every command below names a texture by handle. No texture data crosses the bus per frame. | Memory only. The cooking (composite textures into column strips) is done by a build tool. |
+| **V7** | **DRAWCOLS:** a batch of textured, colour-mapped vertical columns. Each record is x, y1, y2, a texture column, a 16.16 start and step, and a light level. Variants: masked (sprites, mid-textures), fuzz (spectres), translated (player colours). | It replaces `R_DrawColumn` and its variants: about 35-40% of the frame by the model. The CPU writes about 12-16 bytes a column into the ring instead of filling about 168 pixels. | A texture-mapping loop in the draw engine: one fetch from the texture, one look-up in the colour map, one write. At the draw engine's bandwidth, a 54,000-pixel view is well under a frame. |
+| **V8** | **DRAWSPANS:** a batch of textured spans across a 64×64 flat. Each record is y, x1, x2, a 16.16 position and step in each direction, and a light level. | It replaces `R_DrawSpan`: the floors and ceilings. | The same loop, stepping in two directions. |
+| **V9** | **One command list per frame:** commands written into a card-memory buffer, run by one command (CALL), with VSYNC and the flip at its end. | It cuts the ring's per-command cost when there are 600+ columns and spans a frame, and the CPU builds the next frame while the card draws this one. | Firmware: the parser reads from SDRAM instead of the ring. |
+
+**Expected effect (model):** V6-V9 remove about 1.3 M cycles of pixel fill a frame and add about 0.1 M of record
+writing. The rendering estimate falls from about 2.9 M to about 1.6 M a frame: roughly **6 frames a second at full
+view and full detail**, or more with the other tiers. The game logic is the floor below that.
+
+### Tier 3: the card renders the scene from DOOM's own structures
+
+| # | Feature | What DOOM gets | Card cost |
+| --- | --- | --- | --- |
+| **V10** | **DRAWSEG:** one command per wall seg. It carries the seg's screen x range, its scale and the scale's step, its texture offset and distance, its heights, and its light. The card runs `R_RenderSegLoop` itself, against clip arrays (`ceilingclip` and `floorclip`, 320 entries each) that it keeps between commands. It marks visplane tops and bottoms in arrays of its own. | It removes the per-column set-up (FixedMul, the `dc_iscale` divide, clipping) and the column records: about another 0.4 M. | The soft core, or a small fixed-point pipeline on the FPGA's 18×18 multipliers. A 32-bit divide per column is the hard part: a reciprocal table plus a multiply. |
+| **V11** | **DRAWPLANES:** once the walls are done, the card turns its visplane arrays into spans (`R_MakeSpans`) and draws them (`R_MapPlane`), using `yslope` and `distscale` tables and the view's angle and position. | It removes the planes: about 0.5 M. | The same multipliers, and about 3 KB of tables in block RAM. |
+| **V12** | **DRAWSPRITE:** a scaled masked patch, clipped by the clip arrays as they stand after the walls. | It removes `R_DrawVisSprite`'s work. | It builds on V7's masked variant. |
+
+**Expected effect (model):** with V10-V12 the CPU keeps the BSP walk, the seg clipping, sprite projection and the
+game logic: about 0.6 M cycles a frame of rendering. That is **10-15 frames a second, set by the CPU**. This is the
+SNES DOOM split, with the video card in the SuperFX's place. Beyond it, the BSP walk itself could move to the card.
+That would be a GPU in the sense of oo-2 issue 5, and it should wait until the measurements ask for it.
+
+## Requirements for the CPU and the machine
+
+| # | Feature | What DOOM gets | Where it could live |
+| --- | --- | --- | --- |
+| **M1** | **A fast multiply and divide**, reachable in about 20-40 CPU cycles a 16.16 FixedMul. The SNES had a multiplier in its I/O space; the OO-2 has none on the CPU card. | It takes FixedMul and FixedDiv everywhere, game logic included, from about 300 cycles (assembly, estimated) down to about 30. This matters most if D4 finds the game logic too slow. | **The OO-AP's register path:** operands written to its scalar registers, the result read back with /WAIT, with no ring and no reply event. Its 11 µs per call today is the protocol's, not the arithmetic's (1.2 µs). Or a small multiply/divide unit on a card. The north bridge is already tight in its CPLDs (oo-2 `hw/design.md`). |
+| **M2** | **The OO-AP fitted and reachable** (oo-2 issue 1, APO2; ooap's APE6; OODOS's device group `$15`). | M1, and later the batch jobs (WALLCOLS, PLANEROWS, SPRITEPROJ) if the video card doesn't take that work (V10, V11). | Already on the roadmap. DOOM gives it a measured case. |
+| **M3** | **A second 65816** (oo-2 issue 11, SMP). | The game logic on one CPU and the BSP walk on the other, about doubling what Tier 3 leaves. DOOM's split between tics and frames is clean, and a demo checks it. | Already an open issue. DOOM gives it a workload and a test. |
+
+## Requirements for sound
+
+| # | Feature | What DOOM gets | Where |
+| --- | --- | --- | --- |
+| **A1** | **Sound objects up to what the store holds**, not 32. **Coming in OODOS 2.13** (the owner, 2026-12-18). | All 108 effects loaded at start: one `snd_fload` of a bank file. | OODOS only: `SND_OBJECTS` in the kernel. The card has no such limit ([../reference/sound-objects.md](../reference/sound-objects.md)) |
+| **A2** | **VOICE_SET:** change a playing voice's volume, pan and pitch. | DOOM's positional sound, updated every tic as the listener moves. | the sound card's firmware, `$36-$3F` |
+| **A3** | **Samples over 32 KB** (in the emulator; check the card). | `DSSPIDTH`, 33,880 bytes, and other games' longer sounds. | the ES5503's table sizes, the firmware's cache |
+| **A4** | **A MIDI-style synthesiser:** note-on/off, program, pitch bend and controllers per channel, played from instrument patches. Either OPL3-compatible FM (an OPL emulation in the card's firmware, given `GENMIDI`'s patches) or GM samples on the ES5503. | DOOM's music played live from its MUS lumps: 853 KB instead of tens of MB of rendered audio, with the original's sound, and any game's MIDI music. | the sound card's firmware: the card already mixes in software at 48 kHz |
+
+## Requirements for storage and the system
+
+| # | Feature | Why |
+| --- | --- | --- |
+| **F1** | **Read speed is known and good:** `fs_read` of the WAD's lumps at a rate that loads a level in a few seconds. S3 measures it first; this becomes a requirement only if it is slow. | Level loads read about 1-2 MB of lumps. |
+| **F2** | **A load straight to a card from a file**, for textures (`vid_fload` exists; check it takes a handle and an offset for many lumps from one file). | V6's per-level uploads go straight from the WAD volume to the video card by DMA, never through program RAM. |
+
+## What a requirement is not
+
+- Not a promise of the order the hardware is built in. The owner orders the work.
+- Not a cut to DOOM's faithfulness. Every feature has the software path beside it, and the demos must sync either
+  way.
+- Not DOOM-only. Each one is written for any game or program that would use it (2D screens, textured spans,
+  MIDI, a math unit), with DOOM as the measured case.

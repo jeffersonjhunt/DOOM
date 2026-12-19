@@ -1,0 +1,216 @@
+# One Off Doom: plan
+
+The work in order. Each unit is one branch in its own worktree, taken through the `sdlc` skill's phases
+([CLAUDE.md](CLAUDE.md)), and merged by the owner before the next unit starts. "Done" means what the unit's
+verification shows, not what was written. Where a unit says *measure*, the number goes in the unit's PR; it is
+reported, never pinned in a test. Where it says *ask*, stop and ask.
+
+The spec is [spec.md](spec.md); the research and the first numbers are in [docs/findings.md](docs/findings.md).
+Each unit has an issue on the DOOM board, which says where it stands, what it waits on, and the owner's decisions
+(CLAUDE.md, "Where work is tracked").
+
+## The shape of it
+
+DOOM is two things here: a port, and **the OO-2's requirements engine** ([docs/requirements.md](docs/requirements.md)).
+The port runs in software first, and is measured. Then the measurements say which features the cards and the machine
+should get next. Each feature is modelled in the emulator, used by the port behind its feature bit, and measured
+again before anything goes to hardware.
+
+- **Phase A: software baseline (S1-S3, D0-D10).** A faithful port, playable, with sound, using only what the OO-2
+  has today. Its target is the demos syncing and the game playable at a reduced view. Its other product is the
+  per-frame profile.
+- **Phase B: requirements (R-units).** The measurements turn requirements.md's model into numbers. The owner picks
+  the features to pursue, and each becomes an issue in its own repo.
+- **Phase C: accelerated (X-units).** The chosen features, modelled in ooe-6502 and used by the port. The target is
+  **30 frames a second at full view on E1M1** (the owner, 2026-12-18), with the demos still syncing.
+
+In plain C on the 10 MHz 65816, the pixel fill alone comes to about one frame a second (findings §8). So Phase A
+measures first, makes the game logic exact before the renderer (so the demos test everything after), and writes the
+hot loops in assembly.
+
+```
+Phase A   S1 S2 S3 ─> D0 ─> D1 ─> D2 ─> D3 ─> D4 (demos sync, headless; logic measured)
+                                           ├─> D5 video ─> D6 renderer + profile ─> D7 input ─> playable
+                                           └─> D8 effects ─> D9 music ─> D10 menus/saves
+Phase B   P1 (profile the scenes) ─> P2 (requirements with numbers) ─> the owner picks
+Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 video ─> X5 sound ─> release
+```
+
+## Spikes (before D0, each a throwaway in `spikes/`, results recorded in findings)
+
+- **S0 — Cost of C.** *Done 2026-12-18:* `FixedMul` is about 2,400 cycles in C, and the column loop about 190
+  cycles a pixel (findings §8).
+- **S1 — The hot loops in assembly.** Write `FixedMul`, `FixedDiv` and a column loop (stride 16, colour-mapped) in
+  ca65 for oocc's ABI.
+  - **Measure:** cycles per call and per pixel. Use the profiler and `tm_ms`.
+  - **Done:** each matches its C version on 10,000 random inputs, and its speed is reported.
+- **S2 — The tile-layer frame buffer.**
+  - Allocate two 320×240 8-bpp surfaces of 16×16 tiles, numbered column-major, and map them with `vid_map`.
+  - Draw a test pattern with S1's column loop, flip at vertical blank, and set a 256-colour palette.
+  - **Measure:** a full-frame column fill, and a flip.
+  - **Done:** `pixel` checks on the pattern pass, sampling points of different colours across tile boundaries.
+- **S3 — Reading the WAD.**
+  - Put `DOOM.WAD` on its own OOFS volume (`WAD.OOF`, `--file` and `MOUNT`).
+  - Read the directory, then read lumps with `fs_read` into heap blocks.
+  - **Measure:** the open time, the read speed in KB/s, and the time to read E1M1's lumps.
+  - **Done:** the lump count and a CRC of three lumps match the host's.
+
+## D0 — Scaffold
+
+- A `Makefile` modelled on oocs `examples/starter` and stax:
+  - `OO2SDK`, with the version pinned in the README;
+  - `cl65 -t oodos -O`, with warnings as errors;
+  - `make wad`, which fetches from the private bucket into `private/` and checks the MD5;
+  - `make card`, which builds the OODOS card plus `WAD.OOF`;
+  - `make run`, `make test` and `make clean`.
+- `tools/` in `python3 -I`, standard library only where possible.
+- `test/doom.test`: boot, run `DOOM`, wait for `doom: ready`.
+- **Done:** `make clean test` passes from a fresh clone that has only the SDK and `private/DOOM.WAD`.
+
+## D1 — Import and 32-bit cleanup
+
+- **Commit 1:** linuxdoom-1.10 copied into `doom/` **unchanged**. The licence stays beside it, and THIRD-PARTY.md is
+  updated. Every change after that shows as a diff against id's code.
+- **A host build** (`make host`): the same sources built with the host's `cc`, with a headless `I_` layer.
+- **The integer pass:**
+  - `int` becomes `int32_t` wherever 32 bits matter: `fixed_t`, `angle_t` math, map coordinates, tic counts,
+    `memset` sizes, the zone allocator's sizes.
+  - Under oocc, `FixedMul` and `FixedDiv` become 32-bit versions without `long long`.
+  - **Check:** the host build is compiled with `-DINT16_CHECK`, a header that makes the narrowing visible, plus
+    `-Wconversion` on the files that were touched.
+- **Done:** the host build plays `DEMO1`-`DEMO3` with per-tic checksums identical to unmodified linuxdoom's
+  (spec, "Verification", 1).
+
+## D2 — Memory and code layout on the OO-2
+
+- **The zone:** `Z_Init` over `mem_alloc` banks. A block never crosses a bank. The zone cache is purgeable, as id
+  made it.
+- **Static data off the data bank:** `tables.c`, `info.c` and the renderer's arrays move to the heap or to banks.
+  The 64 KB data bank keeps only what is small.
+- **The lumps over 64 KB:**
+  - A build tool re-cuts the 9 full-screen pictures into two halves, loaded as two lumps and drawn as one.
+  - `SIDEDEFS` is read in pieces by `P_LoadSideDefs`, into an array of 30-byte `side_t` records in banks. It is
+    never held whole.
+- **Code segments:** each module gets its own `--code-name`, within the 16-segment limit. **Measure** the code size
+  per module.
+- **The stack:** measure the deepest `R_RenderBSPNode` recursion on E1-E3, and set `--stack-size` with margin.
+- **Done:** the OO-2 build loads E1M1 (`P_SetupLevel`) and prints the counts of things, lines and sectors, matching
+  the host.
+
+## D3 — Fixed point and tables in assembly
+
+- S1's `FixedMul`/`FixedDiv` go into the build. `SlopeDiv` and `R_PointToAngle` follow if they measure hot.
+- Each has a C reference, and a test program (`DOOMTEST`) that compares the two on 10,000 inputs on the card.
+- **Measure:** game-logic tics a second on `DEMO1`, headless.
+- **Done:** DOOMTEST passes on the card.
+
+## D4 — Demos sync on the OO-2 (headless)
+
+- Run `-timedemo demo1` with no rendering on the card, printing a checksum each tic on COM1.
+- `test/demosync.test` compares the checksums with the goldens for all three demos.
+- **Measure:** the logic's tics a second. If the logic alone can't hold 35 Hz, *ask*: the owner chooses between
+  more assembly in `p_*` and accepting slow-motion play.
+- **Done:** all three demos match the goldens, tic for tic, on the card.
+
+## D5 — Video and the 2D screens
+
+- `i_video` over S2's tile frame buffer:
+  - `I_FinishUpdate` flips the buffers;
+  - `I_SetPalette` writes the 12-bit `PLAYPAL` that `tools/` made;
+  - `V_DrawPatch` and the rest draw into the tile layout.
+- The title, menus, status bar, intermission, finale and automap.
+- The melt wipe (`f_wipe`) is kept if it measures under a second; otherwise a palette fade, *ask*.
+- **Done:** pixel checks on the title, the main menu and the status bar pass against the host build's images.
+
+## D6 — The renderer
+
+- `R_DrawColumn`, `R_DrawSpan`, the fuzz column and the translated column, in assembly, over the tile layout.
+- Low detail is the default, and the view size is set by `screenblocks` as in DOOM.
+- **Measure:** frames a second, and per-frame time in the BSP walk, the walls, the planes and the sprites. Use E1M1
+  and `DEMO1`, at each of three view sizes.
+- **Done:** E1M1's first `DEMO1` frame matches the host renderer's image at the sampled points, and a full `DEMO1`
+  `-timedemo` run finishes. Its frames a second are reported.
+
+## D7 — Input and the main loop
+
+- `I_StartTic` from `in_read` events: keys (HID to DOOM's codes), the mouse and the gamepad.
+- Tics from `tm_ms`, at 35 Hz, with DOOM's own catch-up.
+- **Done:** an `oo2-test` script walks forward from E1M1's start, opens the first door, and checks the player's
+  position, which the game prints.
+- **The game is playable** at this point. Make an image for the owner (CLAUDE.md, "At the end of each unit").
+
+## D8 — Sound effects
+
+- `tools/mksfx.py` turns the DMX lumps into one bank file of raw samples plus an effect table. It handles
+  `DSSPIDTH` being over 32 KB by resampling or trimming.
+- **Loading:** OODOS 2.13 raises the 32-object limit (the owner, 2026-12-18). On 2.13 and later, all 108 effects
+  load once at the start. Before 2.13, the effects the level's things can make are loaded per level, at most 29,
+  and the rest are skipped and counted. The check is `SND_OBJECTS` at build time, and `E_FULL` at run time.
+- `I_StartSound` maps to `PLAY`:
+  - volume ×2;
+  - separation → pan;
+  - pitch → cents;
+  - priority squeezed to 0-3.
+- `I_UpdateSoundParams` is a no-op until the card can change a playing voice (requirements.md, A2).
+- **Done:** the effect counters that `DEMO1` prints match the host build's.
+
+## D9 — Music
+
+- `tools/mkmusic.py`:
+  - MUS → MIDI;
+  - MIDI → OPL3 (an emulator on the host, using `GENMIDI`);
+  - then 22,050 Hz 8-bit PCM, or MP3, into `build/` and onto `WAD.OOF`.
+- `I_PlaySong` opens a stream; `NEED` events are answered with `snd_fload`. Loops use `STREAM_NEXT`.
+- **Done:** every song starts at its map, and the counters show it. The owner listens in the Mac app.
+
+## D10 — Menus, saves and settings
+
+- Save and load games to `SYSTEM:/Data/DOOM/` (or the WAD volume, *ask*). The defaults file is `DOOM.CFG`.
+- **Done:** a save made in E1M2 loads and plays on with the same checksums as the uninterrupted run.
+
+## D11 — Release of the software baseline
+
+- The owner plays E1M1-E1M3 in the Mac app with sound (spec, "Verification", 5).
+- A card image for the owner's own use only. **No public release that carries the WAD.**
+
+# Phase B: requirements
+
+## P1 — The profile
+
+- A build option (`make PROFILE=1`) that counts cycles per part of the frame: BSP, wall set-up, pixel fill, planes,
+  sprites, 2D, the flip, and the game logic per tic. The parts are requirements.md's table. Counting uses the
+  timebase (`tm_ticks`), printed on COM1 every N frames; `ooprof` gives the routine-level view.
+- Three fixed scenes: E1M1's start, a full `DEMO1` `-timedemo`, and a busy E3 room loaded from a save.
+- **Done:** the profile of each scene is in `docs/profile.md`, and requirements.md's model is replaced by it.
+
+## P2 — Requirements with numbers
+
+- For each requirement in requirements.md: the cycles it would take off each scene, from P1, and its expected frames
+  a second. Rank by gain over the card's cost.
+- *Ask:* the owner picks which to pursue and in what order. Each one picked becomes an issue in oo-2, oodos, ooap or
+  ooe-6502, written by its template and linking requirements.md.
+- **Done:** the owner's picks are recorded in requirements.md, quoted and dated.
+
+# Phase C: accelerated
+
+**The owner, 2026-12-18:** get it working now, then migrate slowly as the OO-2 gains capabilities, as a real-world
+test of the system. So Phase C is not one block: each X-unit starts when its capability lands in the SDK (or in the
+emulator, for a feature being modelled), and the port stays playable on every SDK from 0.2.0 on.
+
+Each X-unit is the port's side of a feature the owner picked. The feature itself (its spec text, its emulator model)
+is the other repo's work, done there by its own process. Each unit:
+
+- uses the feature behind its card's feature bit, keeping the software path;
+- passes the same demo-sync and pixel tests with the feature on and off;
+- reports the profile before and after.
+
+The units, in the order the model expects them to pay off:
+
+- **X1 — Tier 1 video (V1-V5):** a bitmap 320 layer, 24-bit palette, gamma and brightness, column scroll for the
+  wipe, DRAWPATCH for the 2D screens.
+- **X2 — Tier 2 video (V6-V9):** textures on the card, DRAWCOLS, DRAWSPANS, command lists. The big one.
+- **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the OO-AP's registers, or whatever unit is picked.
+- **X4 — Tier 3 video (V10-V12):** DRAWSEG, DRAWPLANES, DRAWSPRITE. The CPU keeps only the BSP walk and the logic.
+- **X5 — Sound (A1-A4):** all effects loaded, positional updates, live music from MUS.
+- **X6 — A second CPU (M3),** if oo-2 issue 11 goes ahead: the logic and the BSP walk on separate 65816s.
+- **X7 — Release:** the owner plays E1-E3 at the agreed frame rate, with sound and music.

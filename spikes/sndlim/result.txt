@@ -1,0 +1,38 @@
+sndlim: store 8323072 bytes, 8323072 free, firmware 1.0
+sndlim: load 1 ok, handle $0100
+sndlim: load 2 ok, handle $0101
+sndlim: load 3 ok, handle $0102
+sndlim: load 4 ok, handle $0103
+sndlim: load 5 ok, handle $0104
+sndlim: load 6 ok, handle $0105
+sndlim: load 7 ok, handle $0106
+sndlim: load 8 ok, handle $0107
+sndlim: load 9 ok, handle $0108
+sndlim: load 10 ok, handle $0109
+sndlim: load 11 ok, handle $010A
+sndlim: load 12 ok, handle $010B
+sndlim: load 13 ok, handle $010C
+sndlim: load 14 ok, handle $010D
+sndlim: load 15 ok, handle $010E
+sndlim: load 16 ok, handle $010F
+sndlim: load 17 ok, handle $0110
+sndlim: load 18 ok, handle $0111
+sndlim: load 19 ok, handle $0112
+sndlim: load 20 ok, handle $0113
+sndlim: load 21 ok, handle $0114
+sndlim: load 22 ok, handle $0115
+sndlim: load 23 ok, handle $0116
+sndlim: load 24 ok, handle $0117
+sndlim: load 25 ok, handle $0118
+sndlim: load 26 ok, handle $0119
+sndlim: load 27 ok, handle $011A
+sndlim: load 28 ok, handle $011B
+sndlim: load 29 ok, handle $011C
+sndlim: load 30 ok, handle $011D
+sndlim: load 31 ok, handle $011E
+sndlim: load 32 ok, handle $011F
+sndlim: load 33 refused, error 5 (E_FULL is 5)
+sndlim: after the loads, store 8290304 bytes free
+sndlim: freed $0100, error 0
+sndlim: load after a free: error 0, handle $0100
+sndlim: done

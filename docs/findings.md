@@ -1,0 +1,166 @@
+# Findings: DOOM, the OO-2 and the SDK
+
+The research behind [../spec.md](../spec.md) and [../PLAN.md](../PLAN.md). It was gathered on 2026-12-18 from
+`3rd_Party/DOOM` (id's release at `a77dfb96`), the OO-2 SDK 0.2.0, and the OOCS repos at their `origin/main`:
+oo-2 `hw/design.md`, oodos's Programmer's Guide, oocc `doc/` and `spec/abi-65816.md`, and ooap `docs/` and
+`contracts/host.md`. Each section says where its facts come from. Numbers marked **measured** came from the
+emulator; everything else is from the documents.
+
+## 1. The source
+
+- **linuxdoom-1.10:** about 45,000 lines of C in about 60 modules. The game logic is `p_*`, `g_game`, `info` (4,670
+  lines of tables) and `tables.c`. The renderer is `r_*`. The 2D screens are `v_video`, `st_*`, `hu_*`, `m_menu`,
+  `wi_stuff`, `f_*` and `am_map`. The platform layer is `i_system`, `i_video`, `i_sound` and `i_net`: X11, OSS and
+  sockets, all to be replaced. Sound in this release lives in a separate process (`sndserv/`); the port drops that
+  process and writes its own `i_sound`.
+- **It assumes 32-bit `int` everywhere.** `fixed_t` is `int` (`m_fixed.h`), and `FixedMul` and `FixedDiv` use
+  `long long` (`m_fixed.c`). Angles are 32-bit unsigned values that are expected to wrap.
+- **Static tables:** `finesine`, `finetangent` and `tantoangle` in `tables.c` come to about 64 KB on their own.
+  `info.c`'s `states[]` and `mobjinfo[]` are large too. `MAXOPENINGS` is `SCREENWIDTH*64` shorts.
+- **Zone heap:** 6 MB by default (`i_system.c`, `mb_used`). Allocations are tagged, and purgeable lumps are evicted
+  when memory runs short.
+- **Determinism:** `m_random` uses a table, the game logic runs on fixed 35 Hz tics, and the demo lumps in the WAD
+  (`DEMO1`, `DEMO2`, `DEMO3`) replay exactly. **This is our strongest test oracle** (spec, "Verification").
+
+## 2. The WAD
+
+- **Registered DOOM v1.9.** 11,159,840 bytes, MD5 `1cd63c5ddff1bf8ce844237f580e9cf3`, 2,194 lumps, 27 maps (E1M1
+  to E3M9). Kept in the team's private assets bucket, never in the repo
+  ([BUILD.md](BUILD.md#the-wad)).
+- **11 lumps are larger than 64 KB:**
+  - The full-screen pictures: `TITLEPIC`, `HELP1`, `HELP2`, `CREDIT`, `WIMAP0-2`, `VICTORY2`, `PFUB1` and `PFUB2`,
+    at 66,888 to 68,168 bytes each.
+  - Two `SIDEDEFS` lumps, at 67,560 and 62,280 bytes.
+  - These collide with the 64 KB object limit (section 4).
+- **Sound effects:** 122 DMX lumps, 1.2 MB in all. 120 are at 11,025 Hz and 2 at 22,050 Hz. The largest is
+  `DSSPIDTH` at 33,880 bytes. That is over the sound card's 32 KB playback limit (section 6).
+- **Music:** 45 MUS lumps (`D_*`), 853 KB in all, the largest 59,535 bytes. `GENMIDI` holds the OPL instrument
+  patches.
+
+## 3. The CPU and its compiler (oocc 1.5)
+
+- **Types:** `char` 8, `short` and `int` 16, `long` 32 bits. Pointers are 24 bits, stored in 4 bytes (LARGE model,
+  which `-t oodos` always uses). `size_t` is 16 bits. **There is no `long long` and no `float`.**
+- **No hardware multiply.** 32-bit `*`, `/` and `%` are shift-and-add runtime routines (oocc `libsrc/rt816.s`), at
+  1,000 cycles or more each.
+- **The optimiser** is a peephole pass per function. `long` arithmetic goes through runtime calls. Inline asm
+  allows one instruction per `asm()`; `.s` files follow `spec/abi-65816.md`. The cycle-exact profiler is
+  `util/profile/ooprof.py`.
+- **The budget:** 10.23 MHz ÷ 35 Hz ≈ **292,000 cycles per game tic**. At 10 frames a second, a frame gets about 1M
+  cycles.
+
+## 4. Memory and files (OODOS 2.9)
+
+- **One object per bank:** no C object may cross a 64 KB bank. `malloc` gives at most **65,529 bytes** per block.
+  Static data (`DATA`, `RODATA`, `BSS`) together must fit in **one 64 KB bank**. **Measured:** a static 64,000-byte
+  framebuffer overflows it and the link fails.
+  The rule is oocc's spec (`spec/abi-65816.md` 9.3, "One object never crosses a bank"), still on oocc `main` (1.7,
+  1.8 unreleased). The spec records the owner's direction that "data across banks is to be LARGE with `__far` on
+  objects", but no release or issue schedules it (Gitea, 2026-12-18). If it lands, D2's lump-splitting gets simpler;
+  nothing else in the plan changes.
+- **Large memory:** `mem_alloc(pages, MAF_CROSS/MAF_BANK, …)` hands out pages across about 14.5 MB of free RAM. It
+  never moves memory and returns 24-bit addresses. DOOM's zone can live here, one bank per block.
+- **Code:** each function must fit in one bank. Several source files share `CODE` unless each is given its own
+  segment with `--code-name`. A `.816` file holds at most 16 segments. With about 45k lines of C, segment placement
+  is real work.
+- **Stack:** 4 KB by default, 16 KB at most, in bank 0. DOOM's recursive BSP walk (`R_RenderBSPNode`) and its large
+  locals need checking against that.
+- **Files:** OOFS lengths are 32-bit, so an 11 MB WAD fits on a card volume. `fs_read` reads at most 65,535 bytes
+  per call into one bank. Seeks are 32-bit. There are 32 file handles shared across the whole system. Read speed is
+  not documented and must be measured (D0).
+
+## 5. Video (the video card, `$93`)
+
+- 640×480 at 60 Hz. 8 MB of card memory, named by handles. A 512 KB **aperture** maps surfaces the program holds:
+  a write takes 1 cycle (posted), a read 2 to 4.
+- **Layer types** that fit DOOM's 320-wide 8-bit frame:
+  - **Tile layer** (type 2): 320×240, doubled in both directions to 640×480, with 8 bits per pixel and 16×16 tiles
+    (`VCF_TILE16 | VCF_TILE8BPP`). Number the 300 tiles **column by column** (15 per column). Then each 16-pixel
+    strip of the screen is a linear run with a pitch of 16 bytes, and a screen column becomes a constant stride-16
+    walk. DOOM's column drawer wants exactly that. A frame is 76.8 KB. Two frames fit in the 1,024 tile numbers and
+    the aperture, and a flip is a `vid_layer` call latched at vertical blank. **This is the plan's choice**; it needs
+    a spike to confirm (S2).
+  - **Bitmap 256** (type 3): 256×240, doubled. Simple and linear, but 64 columns too narrow.
+  - **Bitmap 640** with software doubling: about 4× the writes. Rejected.
+- **Palette:** 256 entries of 12-bit `$0RGB`, set with `vid_palset`, taking effect from the next line. `PLAYPAL`'s
+  14 palettes (damage, pickup, radiation suit) are converted to 4 bits per channel at build time; each flash is one
+  call.
+- **Draw commands:** FILL, COPY, BLIT (with key and expand), DRAWLINE and DRAWTEXT. **None of them scales, textures
+  or uses a colour map.** The card is an ECP5 with "a draw engine and a soft processor" and updatable firmware
+  (oo-2 `hw/design.md` "Video"). ooap's `docs/design.md` "Game workloads" already foresees textured column and span
+  commands for DOOM, "added one at a time during the ports", but they are not specified anywhere yet.
+
+## 6. Sound (the sound card, revision 3)
+
+- **Effects: native on the ES5503.**
+  - `SAMPLE_LOAD` takes unsigned 8-bit samples at any recorded rate up to 65,535 Hz, which is exactly what a DMX
+    lump holds once its header and padding are stripped.
+  - `snd_fload` moves a sample by DMA from a file to the card, so it never passes through program RAM.
+  - `PLAY` takes volume 0-255, pan 0-255, priority 0-3 and pitch in cents, and returns a voice. The card has
+    **16 stereo voices**, shared with music.
+  - Wave RAM is 128 KB, used as an LRU cache of the card's 8 MB store.
+  - (oo-2 `hw/design.md` "Sound"; oodos Programmer's Guide ch. 9; the emulator's `sound_fw.cpp`.)
+- **Gaps for DOOM:**
+  - **There is no command to change a playing voice's volume, pan or pitch.** DOOM moves a sound's volume and
+    separation every tic (`S_UpdateSounds`). The choices are to fix them at the start, or to ask for a
+    `VOICE_SET` command ([requirements.md](requirements.md), A2).
+  - **A program may hold only 32 sound objects** (oodos Programmer's Guide ch. 9, "Objects": handles
+    `$0100-$011F`, `E_FULL` past them). Each sample is one object, and so are the effect table, a stream's ring and
+    a note block. A sample effect has no start offset (oo-2 `hw/design.md`, "The sound bank's definitions"), so
+    effects can't share one sample. DOOM has 108 effects. **The limit is OODOS's, not the card's:** the card
+    takes loads until its store is full. Measured: the 33rd load is `E_FULL` with 99.6% of the store free
+    ([reference/sound-objects.md](../reference/sound-objects.md)). Either pack samples, load them per level,
+    or ask for more.
+  - **Samples over 32 KB play only their first 32 KB** in the emulator. `DSSPIDTH` is 33,880 bytes.
+- **Music: there is no FM and no MIDI.** The options are:
+  1. **MUS rendered offline to a stream.** A host tool turns MUS into MIDI and plays it through an OPL3 emulator
+     using `GENMIDI`, giving the AdLib sound. The game plays the result through the card's gapless stream (raw PCM
+     or MP3, `STREAM_OPEN`/`STREAM_DATA`, fed by `snd_fload`). This is cheap for the CPU, and the stream's latency
+     doesn't matter for music. **This is the plan's choice.**
+  2. **MUS converted to note blocks** (`MUSIC_LOAD`). This allows at most 8 voices and has no pitch bend. It takes
+     ES5503 voices away from the effects, and it needs an instrument sample set. Kept as a fallback.
+  3. **MUS converted to a 4-channel MOD.** Too few voices. Rejected.
+
+## 7. The OO-AP
+
+- A microcoded array processor card with **16.16 fixed-point commands that match DOOM's `m_fixed.c` bit for bit**:
+  FXMUL (about 30 cycles at 25 MHz), FXDIV and FXRECIP. Its jobs include VFXMUL, VFXDIV and VGATHER. Its design
+  already sketches a `DOOM.MC` overlay with WALLCOLS, PLANEROWS and SPRITEPROJ jobs (ooap `docs/design.md`,
+  "Game workloads").
+- **It is not available yet:**
+  - The emulator models only its scalar commands. JOB and UCLOAD answer `E_UNKNOWN`.
+  - It is commented out of every `oo-2.machine`.
+  - OODOS has no API for it.
+  - Its microcode has only the kernel's skeleton.
+  - The overlays wait on the owner (ooap's AP10), and DOOM is called a stretch goal there.
+- One scalar command from the host costs about 11 µs, roughly 110 CPU cycles. That still beats a software FixedMul
+  (below). It is worth having only as a later accelerator; the port must stand without it.
+
+## 8. Measured: the first benchmark (spike S0)
+
+`spikes/bench/bench.c`, built with `cl65 -t oodos -O -Oi` (SDK 0.2.0) and run by `oo2-test` in the emulator at the
+machine's 10.23 MHz:
+
+| What | Result | Per unit |
+| --- | --- | --- |
+| `FixedMul` in C, 16-bit partial products | 10,000 calls in 2,346 ms | ≈ 235 µs ≈ **2,400 cycles** per call |
+| `R_DrawColumn` loop in C, 320 columns × 168 rows, a `long` frac step, colour-mapped | 1,007 ms | ≈ **190 cycles per pixel** |
+
+**What it means:**
+
+- In plain C, filling only the walls of a full 320×168 view takes about a second: **1 frame per second before any
+  BSP, planes or sprites.**
+- A hand-written 65816 column loop should take about 20-25 cycles per pixel. That uses a 16-bit fraction in a
+  register, a long-indirect texel fetch, a colour-map lookup and a stride-16 store. At that speed a full view's
+  pixels cost about 110-130 ms.
+- In low detail (160 columns, doubled), with the view reduced as SNES DOOM did, the fill comes to about 30-50 ms.
+- `FixedMul` in assembly, with 16×16 partial products, should take about 250-400 cycles.
+
+**So the port is feasible, but only with assembly in the hot loops, low detail and a smaller view by default.** The
+honest software-only target is about **5-10 frames a second** at reduced size on simple maps, while the game logic
+keeps its 35 Hz tics. The big wins after that are:
+
+1. Textured column and span commands on the video card (R1). These take the pixel fill off the CPU.
+2. The OO-AP for projection math (R3).
+
+The spikes in [PLAN.md](../PLAN.md) measure each of these before we commit to it.

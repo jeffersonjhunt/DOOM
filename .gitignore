@@ -1,0 +1,13 @@
+build/
+dist/
+# The WAD and everything made from it: never committed (README, "The game data").
+private/
+*.WAD
+*.wad
+*.img
+*.OOF
+.DS_Store
+__pycache__/
+*.pyc
+.sdlc-state.json
+.review-state.json

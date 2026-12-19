@@ -1,0 +1,41 @@
+# One Off Doom
+
+A port of id Software's DOOM to the OO-2, built from the 1997 linuxdoom-1.10 source release (GPL-2.0), with sound
+and music. The OO-2 is a W65C816S at 10.23 MHz with 16 MB of RAM, running OODOS 2.x. The port is written in C,
+with assembly for the hot loops, and built with the OO-2 SDK.
+
+**Status:** planning. No code has been ported yet.
+
+It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
+video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.
+The target is 30 frames a second ([docs/requirements.md](docs/requirements.md)).
+
+| Where | What |
+| --- | --- |
+| [spec.md](spec.md) | what the port is, what "done" means, the platform's rules |
+| [PLAN.md](PLAN.md) | the work: Phase A the software port, Phase B the requirements, Phase C the move onto new capabilities |
+| [docs/requirements.md](docs/requirements.md) | what the cards and the machine could add, and what each would gain |
+| [docs/findings.md](docs/findings.md) | what the source, the SDK, the cards and the first measurements showed |
+| [docs/BUILD.md](docs/BUILD.md) | the SDK, `OO2SDK`, and getting the WAD |
+| [reference/](reference/) | notes for the owner and the OOCS engineers |
+| [spikes/](spikes/) | throwaway measurements, kept with their results |
+| [CLAUDE.md](CLAUDE.md) | how to work here (for people and agents) |
+
+The work is tracked as issues in this repository, on the DOOM board.
+
+Builds with the **OO-2 SDK 0.2.0** (OODOS 2.9's card, oocc 1.5).
+
+## The game data
+
+The port needs the IWAD from the registered DOOM v1.9 (`DOOM.WAD`, 11,159,840 bytes, MD5
+`1cd63c5ddff1bf8ce844237f580e9cf3`). It is a commercial game's data, under its own licence. **It is never committed,
+never put on a card image that is shared, and never uploaded anywhere public.** Bring your own copy
+([docs/BUILD.md](docs/BUILD.md#the-wad)).
+
+The same applies to anything derived from the WAD: the converted sound bank, the rendered music and the re-cut
+pictures. Those are built into `build/` or `private/` and are never committed.
+
+## Licence
+
+The DOOM source is GPL-2.0 ([LICENSE](LICENSE), as id released it). The port is a derived work, so the program as a
+whole is GPL-2.0. See [THIRD-PARTY.md](THIRD-PARTY.md) and [TRADEMARKS.md](TRADEMARKS.md).

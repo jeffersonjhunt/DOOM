@@ -1,0 +1,4 @@
+wait SYSTEM:/> 
+usb BENCH\r
+wait bench: done
+wait SYSTEM:/> 
