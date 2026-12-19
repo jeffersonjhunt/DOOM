@@ -30,7 +30,7 @@
 // Global parameters/defines.
 //
 // DOOM version
-enum { VERSION =  110 };
+enum { VERSION =  109 };	/* OO-2: v1.9's, which the WAD's demos were recorded with; 1.10 refuses them */
 
 
 // Game mode handling - identify IWAD version
