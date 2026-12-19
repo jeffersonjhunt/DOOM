@@ -148,6 +148,12 @@ In three pull requests (the owner, 2026-12-18, on #7):
 - Each has a C reference, and a test program (`DOOMTEST`) that compares the two on 10,000 inputs on the card.
 - **Measure:** game-logic tics a second on `DEMO1`, headless.
 - **Done:** DOOMTEST passes on the card.
+- **In two pull requests** (the owner, 2026-12-19, on #8):
+  1. **S1's routines in** (`src/oo2/fixed.s`; `m_fixed.c`'s C is their reference, `FixedMulC` and `FixedDivC` under
+     oocc, and the host's code). `FXTAB.BIN`, FixedMul's 512 KB table, is in `DOOM.APP`, read at start into eight
+     banks, and refused if missing, short or stale. `DOOMTEST.816` sits beside `DOOM.APP` on the test card. Measured:
+     game logic went from 3.2 to 3.8 tics a second (findings §16): FixedMul and FixedDiv were about a fifth of it.
+  2. **What the measurements show is worth it,** exactly: the 16-bit forms above, and whatever takes the time.
 
 ## D4 — Demos sync on the OO-2 (headless)
 

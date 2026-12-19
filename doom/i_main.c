@@ -39,6 +39,7 @@ main
 { 
 #ifdef __OOCC__
     OO_StackPaint ();	/* OO-2: the stack's deepest use, reported at the end (src/oo2/i_system.c) */
+    OO_FixedInit ();	/* OO-2: FixedMul's table, before the first FixedMul (src/oo2/i_system.c) */
 #endif
     myargc = argc; 
     myargv = argv; 

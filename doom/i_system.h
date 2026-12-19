@@ -40,6 +40,7 @@ void I_Init (void);
 byte*	I_ZoneBase (int n, int32_t *size);	/* OO-2: the nth of the zone's banks (z_zone.c), and its size */
 #ifdef __OOCC__
 void	OO_StackPaint (void);	/* OO-2: the stack's deepest use, reported at exit (src/oo2/i_system.c) */
+void	OO_FixedInit (void);	/* OO-2: FixedMul's table, from DOOM.APP (src/oo2/i_system.c) */
 #endif
 
 

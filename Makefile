@@ -31,7 +31,8 @@ NAME   := DOOM
 STACK  := 3072
 B      := build
 WAD    := private/DOOM.WAD
-TESTS  := $(B)/title.test $(B)/e1m1.test $(B)/e2m7.test
+GENTESTS := $(B)/title.test $(B)/e1m1.test $(B)/e2m7.test
+TESTS  := test/doomtest.test $(GENTESTS)
 
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
 # compared tic for tic with the reference build's (make goldens). char is unsigned, as under oocc, so anything in
@@ -59,10 +60,12 @@ all: $(B)/$(NAME).816
 # sound for now (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
-OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c host/i_video_host.c \
-	host/i_sound_host.c src/port/oodata.c
-OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s)))
-OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -I$(GEN)
+OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
+	host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+# The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference
+OO2OWN   := src/oo2/fixed.s
+OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
+OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -I$(GEN)
 vpath %.c src/oo2 src/port host doom
 
 $(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
@@ -87,7 +90,7 @@ $(WAD):
 # GAMES.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD. On it, DOOM.APP: an
 # OODOS bundle (a folder flagged as one, run by its COMMAND.816) with everything DOOM needs in it (the owner,
 # 2026-12-19). The shell finds DOOM.APP in the current folder when DOOM is typed, so the card makes GAMES: current.
-$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 tools/wadcheck.py | $(B)
+$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/DOOMTEST.816 tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
 	$(OO2SDK)/bin/mkfs.oofs -s 16M -L GAMES -q $@
@@ -96,7 +99,23 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 tools/wadcheck.py | $(B)
 	$(OO2SDK)/bin/oofs $@ settype :DOOM.APP/COMMAND.816 X816
 	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.APP/DOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :DOOM.APP/OODOOM.WAD
+	$(OO2SDK)/bin/oofs $@ cp $(B)/FXTAB.BIN :DOOM.APP/FXTAB.BIN
 	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
+	$(OO2SDK)/bin/oofs $@ cp $(B)/DOOMTEST.816 :DOOMTEST.816
+	$(OO2SDK)/bin/oofs $@ settype :DOOMTEST.816 X816
+
+# FixedMul's quarter-square table (src/oo2/fixed.s, fxtab.c): 512 KB, from code, not the WAD
+$(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
+	python3 -I tools/mkfxtab.py $@
+
+# DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
+# 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN.
+$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s \
+		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
+		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
+	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 \
+		-I $(OO2SDK)/include -o $@ \
+		src/test/doomtest.c doom/m_fixed.c src/oo2/fxtab.c src/oo2/fixed.s $(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img
 
@@ -114,7 +133,7 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
 	HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom -oosum -ooquit 10 > $@ 2>&1
 
-$(TESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
+$(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
 test: $(B)/doom.img $(TESTS)

@@ -388,3 +388,42 @@ view. That is an estimate; D6 measures it.
 - **The data bank is full:** 3 KB of `d_main`'s path buffers went to 768 bytes (OODOS paths are at most 255
   characters) to make room for this pull request's code. `f_finale`'s text (8 KB) is the next to move out.
 
+## 16. Fixed point in assembly, and where game logic's time goes (D3)
+
+**S1's `FixedMul` and `FixedDiv` are in the OO-2 build** (`src/oo2/fixed.s`), checked by DOOMTEST on the card
+against the C they replace (`m_fixed.c`, the host's code): every pair of 24 edge values, 10,000 pseudo-random pairs
+each, and `FixedDiv`'s clamp boundary (`|a| >> 14` against `|b|`, and one either side), all equal. The only pairs
+left out are those where the C stops with `I_Error`: `INT_MIN` divided by any `b` from -65,536 to 65,535. With them in, E1M1 and E2M7 still load and draw to the reference's exact state and frame. A
+planted rounding fault (`FixedMul(1, -1)` gave 0), a stale table and a clamp off by one (`>` for `>=`) all fail
+DOOMTEST. `DOOM.816` still links the C references, unused, in its code banks (about 1 KB, not the data bank).
+
+| On the card, 10.23 MHz | Assembly | C |
+| --- | --- | --- |
+| `FixedMul`, a call (DOOMTEST, 2,000 calls, the call included) | ~780 cycles | ~3,990 |
+| `FixedDiv`, a call, random pairs (many take the clamp's early return) | ~1,560 cycles | ~10,860 |
+| `FixedDiv`, a call, none clamped (the full 32-step loop) | ~1,810 cycles | ~12,750 |
+| **DEMO1, game logic only** (`-timedemo demo1 -nodraw`, 1,710 tics) | 455 s: **3.8 tics a second** | 532 s: 3.2 |
+
+**Game logic is the problem, not only rendering.** At 3.8 tics a second a tic takes about 265 ms, 2.7 M cycles,
+where 35 tics a second allows 290,000: about nine times too slow, before any drawing. On the host, DEMO1 makes
+146,697 `FixedMul` and 38,374 `FixedDiv` calls: at the card's costs, 18 s of the 455 at most (every divide
+unclamped), under 4%. In C they were 98 to 105 s, depending on how many divides clamp, against the 77 s saved: the
+same size, though the mix in DEMO1 isn't measured. The rest is elsewhere. The host's call counts (gprof, `-nodraw`) point at:
+
+| Function | Calls in DEMO1 | What it is |
+| --- | --- | --- |
+| `P_DivlineSide` | 1,178,612 | sight checks' line side test: two 32-bit multiplies in C, by oocc's general helper |
+| `P_MobjThinker` | 426,053 | every thing, every tic |
+| `R_PointOnSide` | 233,701 | the BSP side test (sight and `R_PointInSubsector`) |
+| `PIT_CheckLine` | 113,896 | movement's line checks |
+| `P_CrossSubsector` | 107,650 | sight checks |
+| `PIT_CheckThing` | 61,525 | movement's thing checks |
+| `P_BlockThingsIterator` | 58,250 | the blockmap's thing lists |
+| `P_CheckSight` | 37,618 | from `A_Look` and `A_Chase` |
+
+Call counts aren't time: what each costs on the 65816 decides. A profile on the card (sampling the program counter
+through the emulator's monitor, which halts and prints it) would say where the 2.7 M cycles a tic go; it is the next
+step for D3's second pull request. The sight checks are the first suspect: `P_DivlineSide`'s multiplies are of
+16-bit values (`(dy >> FRACBITS) * (dx >> FRACBITS)`), which a 16-by-16 multiply gives exactly, far cheaper than a
+general 32-bit one.
+
