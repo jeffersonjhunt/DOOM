@@ -378,7 +378,11 @@ view. That is an estimate; D6 measures it.
   peak is `R_DrawSprite`'s clip arrays (1,280 bytes), not BSP depth: `R_RenderBSPNode` takes only 11 bytes a level,
   and the deepest BSP tree in E1-E3 is 22 levels. The stack is 3 KB, from 8. Not yet measured: a sprite re-read from
   the WAD while drawing, `I_Error`, sight checks, menus, saves, the intermission and the finale (D4). DOOM reports an
-  overflow at exit, and the card's tests fail on it.
+  overflow at exit, and the card's tests fail on it. The paint covers all but
+  the stack's lowest ~500 bytes (its exact bottom isn't known: up to 512 bytes may be above `main`), so "overflow"
+  means past the part surely painted: within 500 bytes of the end, or past it. Below that, OODOS's own guard word
+  (2.3) ends a program that reaches its stack's bottom as a fault. Planted arrays of 2,800 and 3,200 bytes, filled,
+  both fail the card's test; one written only at its two ends goes unseen, as a paint can't see bytes not written.
 - **Berserk** counts up every tic in `powers[]`, an `int`: 16 bits under oocc wrap in 15.6 minutes and drop berserk
   at 31. `powers[]` is `int32_t`.
 - **The data bank is full:** 3 KB of `d_main`'s path buffers went to 768 bytes (OODOS paths are at most 255
