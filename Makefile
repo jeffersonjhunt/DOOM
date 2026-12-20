@@ -124,10 +124,11 @@ $(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxt
 card: $(B)/doom.img
 
 # Where DEMO1's game logic spends its time on the card (tools/ooprof.py): the program counter read every 100 ms of
-# machine time, each sample named by its function. A record, not a test. Writes build/profile.txt and .raw.
+# machine time from the first frame of the level (-oolevel), each sample named by its function. A record, not a test.
+# Writes build/profile.txt and .raw.
 profile: $(B)/doom.img
-	python3 -I tools/ooprof.py $(OO2SDK) $(B)/doom.img $(B)/$(NAME).816 $(B)/$(NAME).lbl $(B)/$(NAME).map \
-		'DOOM -timedemo demo1 -nodraw' realtics 100 $(B)/profile.txt
+	python3 -I tools/ooprof.py --start 'oolevel:' $(OO2SDK) $(B)/doom.img $(B)/$(NAME).816 $(B)/$(NAME).lbl \
+		$(B)/$(NAME).map 'DOOM -timedemo demo1 -nodraw -oolevel' realtics 100 $(B)/profile.txt
 
 $(B)/doom.img: $(B)/GAMES.OOF Makefile $(SDKDEP)
 	$(OO2SDK)/bin/oo2-mkcard --file GAMES.OOF=$(B)/GAMES.OOF \

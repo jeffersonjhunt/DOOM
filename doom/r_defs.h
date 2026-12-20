@@ -131,6 +131,7 @@ typedef	struct
 
     int			linecount;
     struct line_s**	lines;	// [linecount] size
+    int		secnum;	/* OO-2: its index in sectors[], set at load: sector - sectors divides by its size (#40) */
     
 } sector_t;
 

@@ -251,6 +251,7 @@ void P_LoadSectors (int lump)
 	ss->special = SHORT(ms->special);
 	ss->tag = SHORT(ms->tag);
 	ss->thinglist = NULL;
+	ss->secnum = i;	/* OO-2: P_CheckSight's index, with no divide (#40) */
     }
 	
     Z_Free (data);

@@ -70,6 +70,7 @@ static int summing = -1;	/* -1 until the options are read */
 static long quitafter;	/* -ooquit's N, or 0 */
 static long frames;
 static int purging;	/* -oopurge */
+static int levelmark;	/* -oolevel: print one line at the first frame of a loaded level, for make profile (#40) */
 extern boolean nodrawers;	/* g_game.c's: -nodraw */
 #ifndef OO_REF
 #define MAXWIN 16
@@ -123,6 +124,7 @@ void I_StartFrame(void)
         quitafter = i && i < myargc - 1 ? atol(myargv[i + 1]) : 0;
         if (M_CheckParm("-oosingle"))
             singletics = true;
+        levelmark = M_CheckParm("-oolevel") != 0;
 #ifndef OO_REF
         purging = M_CheckParm("-oopurge") != 0;
         i = M_CheckParm("-oodraw");
@@ -183,6 +185,10 @@ void I_StartFrame(void)
 #else
     (void)nodrawers;
 #endif
+    if (levelmark && gamestate == GS_LEVEL && thinkercap.next) {
+        printf("oolevel: loaded\n");
+        levelmark = 0;
+    }
     if (quitafter && frames++ >= quitafter)
         exit(0);
     if (!summing)

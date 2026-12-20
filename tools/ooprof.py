@@ -1,9 +1,10 @@
 """ooprof: where an OO-2 program's time goes, by sampling its program counter in the SDK's emulator.
 
-    python3 -I tools/ooprof.py SDK CARD PROGRAM.816 PROGRAM.lbl PROGRAM.map 'COMMAND LINE' END [MS] [OUT]
+    python3 -I tools/ooprof.py [--start TEXT] SDK CARD PROGRAM.816 PROGRAM.lbl PROGRAM.map 'COMMAND LINE' END [MS] [OUT]
 
 Boots CARD headless, types COMMAND LINE at the shell's prompt, then runs MS milliseconds of machine time at a time
-(default 50) and reads the program counter at each stop, until COM1 prints END. A sample is the function it fell in.
+(default 50) and reads the program counter at each stop, until COM1 prints END. With --start, sampling begins once
+COM1 prints TEXT (DOOM's -oolevel line, so a level's load is left out). A sample is the function it fell in.
 
 OODOS puts each of a program's segments where it chooses, a whole bank or a page in one, so a sample's bank says
 nothing by itself. The first samples in each bank read the code around the program counter (the debugger's fetch)
@@ -202,6 +203,9 @@ def caller(stack, where, linkseg, segbank, bankseg, relocs, labs, addrs, mods, m
 
 
 def main(argv):
+    first = None
+    if len(argv) > 1 and argv[0] == "--start":
+        first, argv = argv[1], argv[2:]
     if len(argv) < 7:
         sys.exit(__doc__)
     sdk, card, prog, lbl, mapfile, line, end = argv[:7]
@@ -237,6 +241,10 @@ def main(argv):
     m.command("wait 1000")
     m.command("key capslock")
     m.command("type " + line + "\\r")
+    if first:
+        m.command("until " + first)
+        if first.encode() not in m.out:
+            sys.exit("ooprof: %r never printed" % first)
     regs = re.compile(rb"PC=([0-9A-F]{2}):([0-9A-F]{4}).* S=([0-9A-F]{4})")
     raw = []                                    # (bank, offset, the stack's first STACK bytes)
     windows = collections.defaultdict(list)     # bank: [(offset, bytes)]
