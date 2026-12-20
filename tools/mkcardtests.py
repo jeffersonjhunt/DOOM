@@ -4,14 +4,15 @@
 
 GOLDENS is make goldens' folder (levels.sum, title.sum: tools/ref/goldens.sh); HOSTLOG a host run's output, for the
 port's own OO_LoadData line (the reference has no port PWAD). Writes OUTDIR/title.test, e1m1.test and e2m7.test,
-oo2-test scripts that type DOOM at the GAMES: prompt (the card makes it the current folder, where DOOM.APP is):
+oo2-test scripts that wait for COM1's prompt, check the screen's shell is at GAMES: (the card makes it the current
+folder, where DOOM.APP is), and type DOOM on the USB keyboard:
 - title: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's frame;
 - e1m1, e2m7: -warp loads the level to the reference's state (every thing, player and sector), and a tic later
   draws the reference's first frame; E2M7 has the SIDEDEFS over a zone block.
-Each ends at the prompt again, after DOOM's stack report. Exit 1 if an input lacks what a test needs."""
+Each ends on the last word of DOOM's stack report. Exit 1 if an input lacks what a test needs."""
 import sys
 
-PROMPT = "SYSTEM:/> "  # COM1's terminal's prompt (OODOS 2.13): DOOM is typed on the screen, which COM1 doesn't show
+PROMPT = "SYSTEM:/>"  # COM1's terminal's prompt (OODOS 2.13): DOOM is typed on the screen, which COM1 doesn't show
 START = "00000000"  # the frame checksum before any frame is drawn: never a page
 
 
@@ -35,7 +36,7 @@ def main(argv):
         with open("%s/%s.test" % (out, name), "w") as f:
             f.write("# Made by tools/mkcardtests.py from the goldens and the host's start-up: never edit.\n")
             # The headless emulator starts with Caps Lock on: one press, so DOOM gets the case typed
-            f.write("fail Error:\nfail stack: overflow\nwait %s\nkey capslock\nusb DOOM %s\\r\n" % (PROMPT, args))
+            f.write("fail Error:\nfail stack: overflow\nwait %s\nsleep 1000\nscreen-shows GAMES:/>\nkey capslock\nusb DOOM %s\\r\n" % (PROMPT, args))
             # The stack report's last word: a wait stops the run where its text appears, so wait for the line's end
             for w in waits + ["above)"]:
                 f.write("wait %s\n" % w)

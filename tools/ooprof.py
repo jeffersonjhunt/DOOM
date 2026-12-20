@@ -234,6 +234,7 @@ def main(argv):
     # COM1's own prompt (OODOS 2.13: the screen's never reaches COM1); then the program is typed on the screen's
     # USB keyboard, with one press of Caps Lock first, as the headless emulator starts with it on
     m.command("until SYSTEM:/>")
+    m.command("wait 1000")
     m.command("key capslock")
     m.command("type " + line + "\\r")
     regs = re.compile(rb"PC=([0-9A-F]{2}):([0-9A-F]{4}).* S=([0-9A-F]{4})")

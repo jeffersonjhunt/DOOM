@@ -527,8 +527,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 
 ## 18. SDK 0.3.0: OODOS 2.13 and oocc 1.10 (#41)
 
-- **Nothing in DOOM changed for the new compiler.** Its code is 338 KB, down from 350 KB, and oocc's library
-  37.8 KB, down from 39.1 KB. All three demos, the title, both levels and the ten pages match as before.
+- **Nothing in DOOM changed for the new compiler** but one declaration (below). In the link's map, DOOM's code
+  segments come to 339,657 bytes and oocc's library (LIBCODE) to 37,865, against 350,845 and 39,073 with SDK 0.2.0. All three demos, the title, both levels and the ten pages match as before.
 - **Game logic is 12% faster:** DEMO1 with drawing off runs 1,710 tics in 8,967 realtics, 6.67 tics a second, against
   5.97 on SDK 0.2.0. The profile (DEMO1, `make profile`, level load included) against D3's:
 
@@ -547,12 +547,24 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   The divides fell to less than half; the rest grew as shares of a shorter run. `n816_mul32`'s time is mostly
   `OO_LoadData`'s, at the level's load.
 - **COM1 is a terminal of its own** in OODOS 2.13, so what DOOM prints on the screen no longer reaches the card
-  tests. `src/oo2/oosay.c` prints each `printf` again as an `ESC _` string, which OODOS sends to COM1 and the screen
-  never shows (the SDK's starter does the same). The card build sends every `printf` and `vprintf` there by
-  `-D`, so id's files are unchanged. Tests wait for COM1's own prompt, `SYSTEM:/>`, and end on the stack report's last
-  word, as a `wait` stops the run where its text appears. The transcript keeps the `ESC _` and `ESC \`, which
-  `tools/demosum.py` and the pages test take out.
+  tests. `src/oo2/oosay.c` defines `printf` and `vprintf`, in place of the library's: each prints its text, and sends
+  each whole line to COM1 as one `ESC _` string, which the screen never shows (the SDK's starter does the same). A
+  line printed in pieces, as `I_Error`'s is, reaches COM1 whole, so a test's `fail Error: R_` can match it. As the
+  names are the library's, id's files are unchanged and oocc still checks every call's format, which it does by name
+  (renaming `printf` with `-D` turned that check off, and oocc takes a format attribute only on a function's first
+  declaration, which is `stdio.h`'s). Tests wait for COM1's own prompt, `SYSTEM:/>`, check the screen's shell is at
+  `GAMES:/>`, and end on the stack report's last word, as a `wait` stops the run where its text appears. The
+  transcript keeps the `ESC _` and `ESC \`, which `tools/demosum.py` and the pages test take out.
+- **What goes to stderr, `puts` or `putchar` doesn't reach COM1:** id's warnings to stderr, such as "Demo is from a
+  different game version!", show on the screen only, so a card test that stops on one shows nothing on COM1. SDK
+  0.4.0's debugging channel is the fix.
 - **The headless emulator still starts with Caps Lock on.**
 - **oocc 1.10's range check** (on by default) found id's savegame check, `if (length > SAVEGAMESIZE)`, which could
   never fire with `length` a 16-bit `int` (the warnings packet's item 5). `length` is now `int32_t`. The pointer
   difference it is set from is still 16 bits, as `savebuffer` is one 180,224-byte block: D10's (#15).
+- **`-W +port32` is in `make oocheck`** (the owner, 2026-12-20). On the game code it warns at 70 lines, every one on
+  audit16's reviewed list, and found nothing new; `oocheck` fails on one that isn't. audit16 stays: 11 lines it
+  reports, port32 leaves alone by design (seven 16-bit `int`s stored in a byte-sized enum or boolean, four casts not
+  widened again).
+- **The screen's shell is ready 200-500 ms after COM1's prompt**, so each card test sleeps 1 s and checks the screen
+  shows `GAMES:/>` before it types.

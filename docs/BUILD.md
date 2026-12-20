@@ -99,7 +99,7 @@ make clean
 make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
-make oocheck    # every game file compiled with oocc: no error, no warning of lost bits
+make oocheck    # every game file compiled with oocc (-W +port32): no error, no warning of lost bits that audit16 has not reviewed
 make audit16    # clang with oocc's widths: no 16-bit int bug, no wrong printf format, unless reviewed (Docker)
 ```
 
