@@ -1,0 +1,9 @@
+# DEMO3 headless on the card (D4): every tic's checksum (-oosum), which tools/demosum.py --logic compares with the
+# goldens: every field but rnd and fb. It must reach the demo's end ("timed N gametics").
+fail stack: overflow
+wait GAMES:/> 
+key capslock
+usb DOOM -timedemo demo3 -nodraw -oosum\r
+wait realtics
+wait stack: 
+wait GAMES:/> 

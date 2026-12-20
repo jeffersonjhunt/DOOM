@@ -34,7 +34,8 @@ def main(argv):
     def test(name, args, waits):
         with open("%s/%s.test" % (out, name), "w") as f:
             f.write("# Made by tools/mkcardtests.py from the goldens and the host's start-up: never edit.\n")
-            f.write("fail Error:\nfail stack: overflow\nwait %s\nusb DOOM %s\\r\n" % (PROMPT, args))
+            # The headless emulator starts with Caps Lock on: one press, so DOOM gets the case typed
+            f.write("fail Error:\nfail stack: overflow\nwait %s\nkey capslock\nusb DOOM %s\\r\n" % (PROMPT, args))
             for w in waits + ["stack: ", PROMPT]:
                 f.write("wait %s\n" % w)
 

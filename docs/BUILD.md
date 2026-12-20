@@ -69,9 +69,21 @@ make clean
     and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
 
   Each ends with DOOM's stack report: its deepest use at exit.
+
+  Then `make demotest` (D4), whose card tests leave transcripts that `tools/demosum.py` compares with the goldens:
+  - `test/demo1.test`..`demo3.test`: each demo headless (`-nodraw -oosum`) to its end, every tic compared but `rnd`
+    and `fb` (`--logic`: the screen wipe draws from `M_Random`, and `-nodraw` skips it);
+  - `test/drawn1.test`..`drawn3.test`: each demo's first 105 tics drawn, every field compared (`--first 105`);
+  - `test/purge1.test`: DEMO1's first 105 tics drawn with a cold cache (`-oopurge`);
+  - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`.
+
+  It prints each run's stack use. `make test-cards` and `make demotest` run either half alone.
+- `make demotest-full` draws the whole demos on the card, every tic and frame compared: about 2 hours, run once for
+  D4 and at milestones.
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
   checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
-  one tic a frame, as `-timedemo` does.
+  one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
+  ends; `-oopurge` (the port only) frees the zone's purgeable blocks every frame.
 - C is built with `--warnings-as-errors`.
 - **Done for a unit** means `make clean test` passes.
 
@@ -80,7 +92,7 @@ make clean
 ```
 make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
-make hosttest   # the host build's demos against the goldens, tic for tic
+make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
 make oocheck    # every game file compiled with oocc: no error, no warning of lost bits
 make audit16    # clang with oocc's widths: no 16-bit int bug, no wrong printf format, unless reviewed (Docker)
 ```

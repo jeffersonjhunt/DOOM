@@ -1,0 +1,9 @@
+# DEMO1's first frames drawn with a cold cache (-oopurge: every purgeable block freed each frame, so every sprite,
+# texture and flat is read again from the WAD while drawing): the stack's deepest use there, and the demo must still
+# match (tools/demosum.py --first 105).
+fail stack: overflow
+wait GAMES:/> 
+key capslock
+usb DOOM -timedemo demo1 -oosum -ooquit 110 -oopurge\r
+wait stack: 
+wait GAMES:/> 

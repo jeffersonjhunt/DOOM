@@ -166,6 +166,20 @@ In three pull requests (the owner, 2026-12-18, on #7):
 - **Measure:** the logic's tics a second. If the logic alone can't hold 35 Hz, *ask*: the owner chooses between
   more assembly in `p_*` and accepting slow-motion play.
 - **Done:** all three demos match the goldens, tic for tic, on the card.
+- **As built** (the owner, 2026-12-19, #9):
+  - `make demotest` (part of `make test`):
+    - **headless:** `test/demo1.test`..`demo3.test` run each demo with `-nodraw -oosum`, and `tools/demosum.py --logic`
+      compares every tic but two fields. `rnd`, `M_Random`'s index, is left out: the screen wipe draws from it, and
+      `-nodraw` skips the wipe; the host shows nothing else differs. `fb` is left out too, as nothing is drawn.
+    - **drawn:** each demo's first 105 tics are drawn and compared whole (`--first 105`), and DEMO1's again with
+      `-oopurge`, a cold cache that reads every picture from the WAD again while drawing. These measure the stack in
+      play.
+    - **pages:** the ten full-screen pictures, each drawn alone (`-oopage`), against the reference.
+  - `make demotest-full` draws the whole demos, every frame compared: about 2 hours, once for D4 and at milestones.
+  - **Speed:** game logic can't hold 35 Hz (6.0 tics a second, D3). The owner chose (4a, revised): keep the game
+    exact; do the game-logic items of #40, which survive any new hardware; keep the renderer in plain C plus S1's
+    column loop, measure it, and turn its profile into requirements for the video card and the OO-AP rather than
+    hand-optimise loops they would take over. Slow motion is decided at D11.
 
 ## D5 — Video and the 2D screens
 

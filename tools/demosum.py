@@ -1,19 +1,26 @@
 """demosum: compares a demo run's per-tic checksums with the goldens, tic for tic.
 
-    python3 -I tools/demosum.py GOLDEN RUN
+    python3 -I tools/demosum.py [--logic] [--first N] GOLDEN RUN
 
 GOLDEN is a goldens file (tools/ref/goldens.sh); RUN is the output of a run with DOOMSUM set: its "tic ..." lines, and
 -timedemo's last line, "timed N gametics". Exit 0 if every tic matches, there is at least one, and the run reached
 the demo's end (N is the number of tics); otherwise what differs, and exit 1. Zero compared is not a pass, and a run
 that stopped early (a crash, an I_Error) fails even if its tics so far match.
+
+--logic compares the game alone, for a run with -nodraw: every field but rnd (M_Random's index, which the screen
+wipe draws from, and -nodraw skips the wipe) and fb (the frame). --first N compares the first N tics whole, for a run
+stopped after them (-ooquit): it needs at least N, and not the demo's end.
 """
 import re
 import sys
 
 
-def tics(path):
+def tics(path, logic=False):
     with open(path, errors="replace") as f:
-        return [l.rstrip("\n") for l in f if l.startswith("tic ")]
+        out = [l.rstrip("\r\n") for l in f if l.startswith("tic ")]
+    if logic:
+        out = [re.sub(r" fb [0-9a-f]+$", "", re.sub(r" rnd -?\d+", "", l)) for l in out]
+    return out
 
 
 def timed(path):
@@ -24,21 +31,39 @@ def timed(path):
 
 
 def main(argv):
-    if len(argv) != 3:
-        print("usage: demosum.py GOLDEN RUN", file=sys.stderr)
+    argv = list(argv)
+    logic = "--logic" in argv
+    if logic:
+        argv.remove("--logic")
+    first = None
+    if "--first" in argv:
+        i = argv.index("--first")
+        first = int(argv[i + 1])
+        del argv[i:i + 2]
+    if len(argv) != 3 or (first is not None and first < 1):
+        print("usage: demosum.py [--logic] [--first N] GOLDEN RUN", file=sys.stderr)
         return 2
     try:
-        gold, run = tics(argv[1]), tics(argv[2])
+        gold, run = tics(argv[1], logic), tics(argv[2], logic)
     except OSError as e:
         print("demosum: %s" % e, file=sys.stderr)
         return 1
     if not gold or not run:
         print("demosum: no tics in %s" % (argv[1] if not gold else argv[2]), file=sys.stderr)
         return 1
+    if first is not None:
+        if len(run) < first or len(gold) < first:
+            print("demosum: %d tics, fewer than the %d asked for" % (min(len(run), len(gold)), first),
+                  file=sys.stderr)
+            return 1
+        gold, run = gold[:first], run[:first]
     for i, (g, r) in enumerate(zip(gold, run)):
         if g != r:
             print("demosum: tic %d differs\n  golden: %s\n  run:    %s" % (i, g, r), file=sys.stderr)
             return 1
+    if first is not None:
+        print("demosum: the first %d tics match" % first)
+        return 0
     if len(gold) != len(run):
         print("demosum: %d tics, against the goldens' %d" % (len(run), len(gold)), file=sys.stderr)
         return 1

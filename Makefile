@@ -143,11 +143,53 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-test: $(B)/doom.img $(TESTS)
+test: test-cards demotest
+
+# The card tests from D2 and D3: DOOMTEST, the title and two levels
+test-cards: $(B)/doom.img $(TESTS)
 	@for t in $(TESTS); do \
 		echo "== $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
 			|| exit 1; \
+	done
+
+# D4: the demos on the card (the owner, 2026-12-19, #9). Each card test leaves its transcript in build/, which
+# tools/demosum.py compares with the goldens:
+#   - all three demos headless (-nodraw), every tic, every field but rnd and fb (--logic), to the demo's end;
+#   - each demo's first 105 tics drawn, every field (--first 105), and DEMO1's again with a cold cache (-oopurge);
+#   - the ten full-screen pictures, each alone (-oopage), against pages.sum.
+DEMOFIRST := 105
+# The WAD's full-screen pictures (also in tools/ref/goldens.sh and test/pages.test: a difference fails the diff)
+PAGES := TITLEPIC CREDIT HELP1 HELP2 VICTORY2 PFUB1 PFUB2 WIMAP0 WIMAP1 WIMAP2
+demotest: $(B)/doom.img $(B)/goldens/demo1.sum
+	@for d in 1 2 3; do \
+		echo "== demo$$d, headless"; \
+		$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/demo$$d.log $(B)/doom.img test/demo$$d.test \
+			|| exit 1; \
+		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/demo$$d.log || exit 1; \
+	done
+	@for t in drawn1 drawn2 drawn3 purge1; do \
+		echo "== $$t: the first $(DEMOFIRST) tics drawn"; \
+		$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/$$t.log $(B)/doom.img test/$$t.test || exit 1; \
+		d=$$(echo $$t | tr -dc 0-9); \
+		python3 -I tools/demosum.py --first $(DEMOFIRST) $(B)/goldens/demo$$d.sum $(B)/$$t.log || exit 1; \
+	done
+	@echo "== the ten pages"; \
+	$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/pages.log $(B)/doom.img test/pages.test || exit 1; \
+	tr -d '\r' < $(B)/pages.log | grep '^oopage ' > $(B)/pages.sum; \
+	diff $(B)/goldens/pages.sum $(B)/pages.sum && echo "$$(wc -l < $(B)/pages.sum) pages match"
+	@for t in demo1 demo2 demo3 drawn1 drawn2 drawn3 purge1 pages; do \
+		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
+
+# The whole demos drawn on the card, every tic and frame: about 2 hours. Once for D4, and at milestones.
+demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
+	@for d in 1 2 3; do \
+		echo "== demo$$d, drawn"; \
+		printf 'fail stack: overflow\nwait GAMES:/> \nkey capslock\nusb DOOM -timedemo demo%s -oosum\\r\nwait realtics\nwait stack: \nwait GAMES:/> \n' \
+			$$d > $(B)/full$$d.test; \
+		$(OO2SDK)/bin/oo2-test --timeout 14400 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
+			|| exit 1; \
+		python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/full$$d.log || exit 1; \
 	done
 
 host: $(B)/host/doom
@@ -190,6 +232,9 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 			-ooquit 2 > $(B)/host/level.log 2>&1; \
 		grep '^tic ' $(B)/host/level.log | sed "s/^/E$${e}M$$m /" >> $(B)/host/levels.sum; \
 	done; done; diff $(B)/goldens/levels.sum $(B)/host/levels.sum && echo "27 levels match"
+	@echo "== the ten pages"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
+		-oopage $(PAGES) 2>&1 | grep '^oopage ' > $(B)/host/pages.sum; \
+		diff $(B)/goldens/pages.sum $(B)/host/pages.sum && echo "$$(wc -l < $(B)/host/pages.sum) pages match"
 
 # Every game file compiled with oocc; fails on errors and on warnings that mean lost bits (tools/oocheck.py).
 oocheck: | $(B)
@@ -205,4 +250,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test host goldens hosttest oocheck audit16 clean
+.PHONY: all wad card run test test-cards demotest demotest-full profile host goldens hosttest oocheck audit16 clean

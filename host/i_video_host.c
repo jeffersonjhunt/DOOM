@@ -21,6 +21,16 @@
  * tic a frame, as -timedemo does (id's singletics), so -warp's -oosingle -ooquit 2 prints that state and then, a tic
  * later, the state and the first frame drawn: the same on every machine, however slow.
  *
+ * -oopage NAME... draws each named full-screen picture alone on the screen, prints
+ *     oopage NAME fb F
+ * F an FNV-1a hash of the screen's pixels (no palette), and ends DOOM: every picture checked, not just the title's.
+ * The reference build (OO_REF, tools/ref/goldens.sh) draws it as id did, with V_DrawPatch; the port with V_DrawPage,
+ * which reads a picture over 64 KB in pieces (v_video.c).
+ *
+ * -oopurge (the port only, never the reference) frees every purgeable block in the zone at each frame's start, so
+ * every sprite, texture and flat is read again from the WAD while it is drawn: the cold cache, run with the demos to
+ * measure the stack there. It changes no game state, so a demo must still match.
+ *
  * The sums are 32 bits on every machine (uint32_t, not unsigned: an int is 16 bits under oocc). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,6 +44,8 @@
 #include "p_local.h"
 #include "r_state.h"
 #include "m_argv.h"
+#include "w_wad.h"
+#include "z_zone.h"
 
 extern int prndindex;
 extern boolean singletics;	/* d_main.c's: -timedemo's one tic a frame */
@@ -45,6 +57,7 @@ static byte palette_shown[768];	/* a copy: id passes a purgeable lump's memory *
 static int summing = -1;	/* -1 until the options are read */
 static long quitafter;	/* -ooquit's N, or 0 */
 static long frames;
+static int purging;	/* -oopurge */
 
 static void sum(uint32_t *h, uint32_t v)
 {
@@ -69,7 +82,32 @@ void I_StartFrame(void)
         quitafter = i && i < myargc - 1 ? atol(myargv[i + 1]) : 0;
         if (M_CheckParm("-oosingle"))
             singletics = true;
+#ifndef OO_REF
+        purging = M_CheckParm("-oopurge") != 0;
+#endif
+        i = M_CheckParm("-oopage");
+        if (i) {
+            for (i++; i < myargc && myargv[i][0] != '-'; i++) {
+                uint32_t f = 2166136261UL;
+                int32_t k;
+
+                memset(screens[0], 0, (int32_t)SCREENWIDTH * SCREENHEIGHT);
+#ifdef OO_REF
+                V_DrawPatch(0, 0, 0, W_CacheLumpName(myargv[i], PU_CACHE));
+#else
+                V_DrawPage(0, myargv[i], PU_CACHE);
+#endif
+                for (k = 0; k < (int32_t)SCREENWIDTH * SCREENHEIGHT; k++)
+                    f = (f ^ screens[0][k]) * 16777619UL;
+                printf("oopage %s fb %08lx\n", myargv[i], (unsigned long)f);
+            }
+            exit(0);
+        }
     }
+#ifndef OO_REF
+    if (purging)
+        Z_FreeTags(PU_PURGELEVEL, PU_CACHE);
+#endif
     if (quitafter && frames++ >= quitafter)
         exit(0);
     if (!summing)
