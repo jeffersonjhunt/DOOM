@@ -28,6 +28,7 @@ MARGIN = 0.1    # how much better the best placement must match than the next: c
 MAXSAMPLES = 50000  # a run that never prints END stops here, and says so
 STACK = 48      # bytes of stack read at a sample, to find a library routine's caller
 PROBES = 6      # samples a bank's placement is checked against
+STARTWAIT = 600 # seconds to wait for --start's text: a level loads in under a minute at full speed
 
 
 def load_oo2test(sdk):
@@ -242,9 +243,14 @@ def main(argv):
     m.command("key capslock")
     m.command("type " + line + "\\r")
     if first:
-        m.command("until " + first)
-        if first.encode() not in m.out:
+        m.timeout, wait = STARTWAIT, m.timeout
+        try:
+            m.command("until " + first)
+        except Exception:                       # the emulator's time ran out first, or it stopped: no samples
+            m.quit()
+            shutil.rmtree(tmp, ignore_errors=True)
             sys.exit("ooprof: %r never printed" % first)
+        m.timeout = wait
     regs = re.compile(rb"PC=([0-9A-F]{2}):([0-9A-F]{4}).* S=([0-9A-F]{4})")
     raw = []                                    # (bank, offset, the stack's first STACK bytes)
     windows = collections.defaultdict(list)     # bank: [(offset, bytes)]

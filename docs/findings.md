@@ -572,13 +572,13 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 ## 19. Game logic speed, PR 1 (#40)
 
 - **`make profile` samples the tics only** (the owner, 2026-12-20): DOOM's `-oolevel` prints one line at the level's
-  first frame, and `ooprof --start` waits for it. DEMO1's profile is then 2,562 samples of 100 ms, exactly its
-  8,967 realtics; before, about a fifth was the level's load. On the tics alone the sight walk is 43%:
+  first frame, and `ooprof --start` waits for it. DEMO1's profile is then 2,562 samples of 100 ms, its 8,967
+  realtics to within a frame; before, about a fifth was the level's load. On the tics alone the sight walk is 43%:
   `P_DivlineSide` 22.4%, `P_CrossSubsector` 11.9%, `P_CrossBSPNode` 6.2%, `P_CheckSight` 2.2%.
 - **A sector keeps its index** (`secnum`, set in `P_LoadSectors`), so `P_CheckSight` no longer divides a pointer
   difference by the sector's size for every monster's sight check.
 - **`P_UpdateSpecials` divides once an animation**, then steps the frame with a wrap: exactly id's
-  `(leveltime/speed + i) % numpics`. Its divides fell from 95 samples to 27.
+  `(leveltime/speed + i) % numpics`. Its divide and remainder samples fell from 98 to 28 (oocc's `n816_sdiv32` and `n816_smod32`, called from it).
 - **A 32-by-16 divide in assembly didn't pay.** Long division a word at a time, which skips the high word when it is
   below the divisor, ran 2,000 of `P_UpdateSpecials`' divide-and-remainder pairs in 337 ms. oocc 1.10's unsigned C
   took 342 ms, and id's signed C 361. oocc's divide is already close to hand-written, so the gain was in dividing

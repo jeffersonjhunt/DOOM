@@ -43,6 +43,9 @@
  * measure the stack there. It changes no game state, so a demo must still match. With -oodraw, only in the last
  * window.
  *
+ * -oolevel prints "oolevel: loaded" once, at the first frame with a level set up, so make profile can start
+ * sampling there and leave the level's load out (tools/ooprof.py --start, #40).
+ *
  * The sums are 32 bits on every machine (uint32_t, not unsigned: an int is 16 bits under oocc). */
 #include <stdio.h>
 #include <stdlib.h>
