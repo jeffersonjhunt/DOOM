@@ -1,0 +1,9 @@
+# The ten full-screen pictures, each drawn alone (-oopage): their hashes are compared with the goldens' pages.sum.
+# The headless emulator starts with Caps Lock on: each test presses it once, so DOOM gets the case typed (D4).
+fail stack: overflow
+fail Error:
+wait GAMES:/> 
+key capslock
+usb DOOM -oopage TITLEPIC CREDIT HELP1 HELP2 VICTORY2 PFUB1 PFUB2 WIMAP0 WIMAP1 WIMAP2\r
+wait stack: 
+wait GAMES:/> 

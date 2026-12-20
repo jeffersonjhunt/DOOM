@@ -313,8 +313,8 @@ P_CheckSight
 {
     int		s1;
     int		s2;
-    int		pnum;
-    int		bytenum;
+    int32_t	pnum;	/* OO-2: up to numsectors^2, over 32767 from 182 sectors (E2M2 has 245) */
+    int32_t	bytenum;
     int		bitnum;
     
     // First check for trivial rejection.
@@ -322,7 +322,7 @@ P_CheckSight
     // Determine subsector entries in REJECT table.
     s1 = (t1->subsector->sector - sectors);
     s2 = (t2->subsector->sector - sectors);
-    pnum = s1*numsectors + s2;
+    pnum = (int32_t)s1*numsectors + s2;	/* OO-2: in 32 bits */
     bytenum = pnum>>3;
     bitnum = 1 << (pnum&7);
 

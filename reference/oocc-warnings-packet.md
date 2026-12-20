@@ -40,6 +40,12 @@ Checked with `cc65 -t oodos -O` (SDK 0.2.0, `cc65 (oocc) 1.5.0 - Git d986d9d`):
 | 5 | **A comparison that the type's range decides.** An extension of `const-comparison`. Like clang's `-Wtautological-constant-out-of-range-compare`. | `if (i > 180224L)` | `if (length > SAVEGAMESIZE)`: the savegame overflow check can never fire. | 1, kept for D10 |
 | 6 | **`int op= long`.** A compound assignment into a 16-bit `int` of a 32-bit value. clang's `-Wconversion` misses this too. | `i += some_long;` | `free += block->size` in `Z_FreeMemory`. The lump-size totals in `r_data.c`. | 4 fixed, 8 fit |
 
+### A seventh, found later on the card (D4)
+
+| # | Warning | Fires on | From DOOM | Found |
+| --- | --- | --- | --- | --- |
+| 7 | **A product of two `int` variables that can overflow, used as an index or stored in an `int`.** No widening is involved, so item 2 misses it, and so does clang with the host's 32-bit `int`. Only where neither operand is a constant and nothing bounds them: in `-W +port32` at most, as most products of two counts fit. | `int i = a * b;` with neither constant | `P_CheckSight`'s `pnum = s1*numsectors + s2` finds a pair of sectors' bit in the REJECT table. It passes 32,767 on any map with more than 181 sectors, so on E2M2 (245) the card read the wrong bit, a monster didn't see the player, and DEMO2 went out of sync at tic 32. | 1, by the demos on the card (D4, #9); every host check missed it |
+
 ## How to ship them
 
 - **One opt-in group, `-W +port32`,** for items 1, 2, 3 and 6. Code written for the 65816 means its 16-bit `int`s,

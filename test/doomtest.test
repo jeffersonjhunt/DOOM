@@ -2,6 +2,7 @@
 fail doomtest: FAIL
 fail Error:
 wait GAMES:/> 
+key capslock
 usb DOOMTEST\r
 wait doomtest: PASS
 wait GAMES:/> 

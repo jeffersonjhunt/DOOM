@@ -143,11 +143,70 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-test: $(B)/doom.img $(TESTS)
+test: test-cards demotest
+
+# The card tests from D2 and D3: DOOMTEST, the title and two levels
+test-cards: $(B)/doom.img $(TESTS)
 	@for t in $(TESTS); do \
 		echo "== $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
 			|| exit 1; \
+	done
+
+# D4: the demos on the card (the owner, 2026-12-19 and 2026-12-20, #9): a smoke test. Each demo runs on the card
+# headless (-nodraw), drawn only in windows of 35 tics (-oodraw): the first, from tic line 0 with the screen wipe,
+# and 3 at random tic lines from SEED (tools/smoke.py), printed so a failure can be run again. DEMO1's last window
+# is drawn with a cold cache (-oopurge). DOOM ends -timedemo through I_Error ("Error: timed N gametics"), so the
+# test has no "fail Error:": demosum needs that line with N the tics printed, which another I_Error never gives.
+# tools/demosum.py compares the card's run:
+#   - with the reference's goldens: every tic to the demo's end, every field but rnd and fb (--logic), and the
+#     first window whole, frames and the wipe included (--first): no frame is skipped before it;
+#   - with the host build's run with the same windows: every field of every tic, and the frames in the windows
+#     (--draw). The fuzz effect's position carries from frame to frame (r_draw.c's fuzzpos), so a window after
+#     frames not drawn can't match the reference's frames; the host build is checked against the reference in
+#     full, every frame, by make hosttest.
+# And the ten full-screen pictures, each alone (-oopage), against pages.sum.
+SEED ?= $(shell date +%s)
+SEED := $(SEED)
+SMOKEWIN := 35
+# I_Error's messages, as fail lines: not "fail Error:", which -timedemo's end matches ("Error: timed N gametics")
+DOOMERRORS := "fail Error: Z_" "fail Error: W_" "fail Error: R_" "fail Error: P_" "fail Error: V_" "fail Error: I_" \
+	"fail Error: G_" "fail Error: M_" "fail Error: S_"
+# The WAD's full-screen pictures (also in tools/ref/goldens.sh and test/pages.test: a difference fails the diff)
+PAGES := TITLEPIC CREDIT HELP1 HELP2 VICTORY2 PFUB1 PFUB2 WIMAP0 WIMAP1 WIMAP2
+demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.sum
+	@echo "== the smoke test's seed: $(SEED) (make demotest SEED=$(SEED) runs it again)"
+	@for d in 1 2 3; do \
+		w=$$(python3 -I tools/smoke.py $(SEED) $(B)/goldens/demo$$d.sum $(SMOKEWIN)) || exit 1; \
+		a="-timedemo demo$$d -nodraw -oosum -oodraw $$(echo $$w | tr , ' ') -oowin $(SMOKEWIN)"; \
+		test $$d = 1 && a="$$a -oopurge"; \
+		echo "== demo$$d: windows from tic lines $$w"; \
+		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $$a > $(B)/host/smoke$$d.log 2>&1; \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait GAMES:/> " "key capslock" \
+			"usb DOOM $$a\\r" "wait realtics" "wait stack: " "wait GAMES:/> " > $(B)/smoke$$d.test; \
+		$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/smoke$$d.log $(B)/doom.img $(B)/smoke$$d.test \
+			|| exit 1; \
+		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
+		python3 -I tools/demosum.py --first $$(($(SMOKEWIN) + 1)) $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
+		python3 -I tools/demosum.py --draw $(SMOKEWIN) $$w $(B)/host/smoke$$d.log $(B)/smoke$$d.log || exit 1; \
+	done
+	@echo "== the ten pages"; \
+	$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/pages.log $(B)/doom.img test/pages.test || exit 1; \
+	tr -d '\r' < $(B)/pages.log | grep '^oopage ' > $(B)/pages.sum; \
+	diff $(B)/goldens/pages.sum $(B)/pages.sum && echo "$$(wc -l < $(B)/pages.sum) pages match"
+	@for t in smoke1 smoke2 smoke3 pages; do \
+		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
+
+# The whole demos drawn on the card, every tic and frame, against the reference: before D11 and X7 are accepted
+# (the owner, 2026-12-20). About 1.2 s a drawn tic, so roughly 1.5 hours for DEMO3; the limit is 2 hours a demo.
+demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
+	@for d in 1 2 3; do \
+		echo "== demo$$d, drawn"; \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait GAMES:/> " "key capslock" \
+			"usb DOOM -timedemo demo$$d -oosum\\r" "wait realtics" "wait stack: " "wait GAMES:/> " > $(B)/full$$d.test; \
+		$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
+			|| exit 1; \
+		python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/full$$d.log || exit 1; \
 	done
 
 host: $(B)/host/doom
@@ -190,6 +249,9 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 			-ooquit 2 > $(B)/host/level.log 2>&1; \
 		grep '^tic ' $(B)/host/level.log | sed "s/^/E$${e}M$$m /" >> $(B)/host/levels.sum; \
 	done; done; diff $(B)/goldens/levels.sum $(B)/host/levels.sum && echo "27 levels match"
+	@echo "== the ten pages"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
+		-oopage $(PAGES) 2>&1 | grep '^oopage ' > $(B)/host/pages.sum; \
+		diff $(B)/goldens/pages.sum $(B)/host/pages.sum && echo "$$(wc -l < $(B)/host/pages.sum) pages match"
 
 # Every game file compiled with oocc; fails on errors and on warnings that mean lost bits (tools/oocheck.py).
 oocheck: | $(B)
@@ -205,4 +267,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test host goldens hosttest oocheck audit16 clean
+.PHONY: all wad card run test test-cards demotest demotest-full profile host goldens hosttest oocheck audit16 clean

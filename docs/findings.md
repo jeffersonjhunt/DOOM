@@ -477,3 +477,50 @@ stops the emulator, reads the program counter and the stack through the debugger
 **Sight is still about 40% of game logic.** The 32-bit divides and the multiplies by a constant (18%) are the
 compiler's runtime doing general work for specific cases. These measurements are in oocc's code-generation packet,
 section D. At 6.0 tics a second, game logic alone is about six times too slow for 35, before any drawing.
+
+## 17. The demos on the card (D4)
+
+- **The demos run in sync on the card.** With drawing off, all three match the reference on every tic in every
+  game-state field: DEMO1 1,710 tics, DEMO2 2,347, DEMO3 3,863. Drawn in full, DEMO1 and DEMO2 matched on every tic
+  and frame, and DEMO3 its first 2,845 tics before the run's time limit. The ten full-screen pictures match.
+- **The test checksums were the slow part.** The emulator runs flat out, about 23 M cycles a second (2.3 times a
+  10 MHz OO-2). FNV-1a, a 32-bit multiply a byte, cost about 107 M cycles a drawn frame, four times the frame's
+  drawing (about 25.8 M), and about 7 M a headless tic. Fletcher's sum over 16-bit words, with no multiply, took the
+  card tests from about 2 hours to about 40 minutes.
+- **A smoke test in place of the whole demos drawn.** Each demo runs headless with drawing on in 4 windows of
+  35 tics, the first from tic 0 and 3 at random tics from a printed seed. Two things carry over from frame to frame,
+  and only these:
+  - the wipe at a demo's start runs one frame before its first tic line, as the level is set up, and draws from
+    `M_Random`. So a window from tic 0 draws that frame too;
+  - the fuzz effect's position (`fuzzpos`, `r_draw.c`), which moves on with every fuzzy pixel drawn. A window after
+    frames not drawn has the shimmer elsewhere than the reference's. With `fuzzpos` reset every frame in a scratch
+    build, windowed frames matched fully drawn ones on every tic. So the windows are compared with the host build's
+    windowed run, and the host is compared with the reference in full.
+- **Drawing off changes only `M_Random`.** On the host, `-nodraw` matches the reference everywhere but `rnd`,
+  `M_Random`'s index, which the screen wipe draws from. `-nodraw` skips the wipe. `P_Random`, which gameplay uses,
+  matches everywhere.
+- **A bug only the card could find.** DEMO2 went out of sync at tic 32: a monster didn't see the player.
+  - `P_CheckSight` finds a pair of sectors' bit in the REJECT table with `pnum = s1*numsectors + s2`, in a 16-bit
+    `int`. That passes 32,767 on any map with more than 181 sectors: E2M2 has 245, E3M5 268.
+  - The host's `int` is 32 bits, so the host never overflows. `audit16` looks for 16-bit arithmetic that is then
+    widened, and this product never is. Swapping the assembly routines back to C left the fault in place.
+  - The fix: `pnum` and `bytenum` are `int32_t`, and the product is taken in 32 bits.
+  - The other products of level counts index the blockmap, whose largest DOOM 1 grid is a few thousand cells.
+  - It went into the oocc warnings packet as item 7.
+- **The stack's deepest use** of 3,072 bytes:
+
+  | Run | Bytes |
+  | --- | --- |
+  | DEMO1 headless | 1,059 |
+  | DEMO2 headless | 1,257 |
+  | DEMO3 headless | 745 |
+  | DEMO1 to DEMO3, first 105 tics drawn | 1,691 |
+  | DEMO1 smoke test, its last window with a cold cache (`-oopurge`) | 1,788 |
+  | DEMO2 and DEMO3 smoke tests | 1,691 |
+  | pages | 555 |
+
+- **Two transcript faults in the tests, not the game:**
+  - The headless emulator starts with Caps Lock on, so text typed over USB arrives case-inverted. It never mattered
+    while DOOM matched options and lump names without regard to case. Each card test now presses Caps Lock once.
+  - The emulator stops as soon as a `wait` matches, so its debugger lines can land mid-line. A test waits only for a
+    line's last word (`realtics`) or for a line printed later (`stack: `).

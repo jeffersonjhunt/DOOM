@@ -5,13 +5,19 @@
  *
  * With DOOMSUM set in the environment, I_StartFrame prints one line per frame while a level is on:
  *     tic N gt G rnd R prnd P mobjs M sum S fb F
- * G is gametic; R and P are M_Random's and P_Random's indexes; M the map objects; S an FNV-1a hash of:
+ * G is gametic; R and P are M_Random's and P_Random's indexes; M the map objects; S a checksum of:
  *   - every map object: type, position, momentum, angle, flags, health, state and its tics;
  *   - every player in the game: health, armour, ammo and its maximums, weapons owned, the weapon up and the one
  *     coming, powers, keys, the kill, item and secret counts, the view height, and both weapon sprites' states;
  *   - every sector: floor and ceiling heights, light level and special.
- * and F, an FNV-1a hash of the last frame drawn (I_FinishUpdate) and the palette it was shown with, so the
- * renderer is compared too.
+ * and F, a checksum of the last frame drawn (I_FinishUpdate) and the palette it was shown with, so the renderer is
+ * compared too.
+ * Each checksum is Fletcher's over 16-bit words: A, the words' sum, and B, the sum of A after each word, both kept
+ * to 16 bits, printed as B then A. A changed word changes A, and a moved one B. It has no multiply: on the OO-2,
+ * FNV-1a's 32-bit multiply a byte cost about 107 M cycles a frame, four times the frame's drawing (D4).
+ * It is weaker than FNV-1a: the sums are mod 2^16, so a word's high byte (a pixel in an odd column) counts its
+ * position only mod 256 words, and some paired changes there cancel. A drawing fault nearly always touches even
+ * columns too, so it is caught (D4's review, D4-5).
  * With -timedemo, DOOM runs one tic a frame, so each line is a tic.
  *
  * -oosum is DOOMSUM for a machine with no environment (the OO-2). Outside a level, each frame prints
@@ -20,6 +26,22 @@
  * ends DOOM after N frames: with -warp, -ooquit 1 prints a level's state as P_SetupLevel left it. -oosingle runs one
  * tic a frame, as -timedemo does (id's singletics), so -warp's -oosingle -ooquit 2 prints that state and then, a tic
  * later, the state and the first frame drawn: the same on every machine, however slow.
+ *
+ * -oopage NAME... draws each named full-screen picture alone on the screen, prints
+ *     oopage NAME fb F
+ * F the checksum of the screen's pixels (no palette), and ends DOOM: every picture checked, not just the title's.
+ * The reference build (OO_REF, tools/ref/goldens.sh) draws it as id did, with V_DrawPatch; the port with V_DrawPage,
+ * which reads a picture over 64 KB in pieces (v_video.c).
+ *
+ * -oodraw S... [-oowin W] (the port only) draws only in windows of W tics (35 if not given) from each tic line S,
+ * with -nodraw's nodrawers off there and on elsewhere: a smoke test that checks every tic's state and the frames in
+ * the windows (tools/demosum.py --draw). A window opens with no wipe (wipegamestate), as if drawing had never
+ * stopped. The frame drawn at tic line T is on line T+1, so a window from S checks lines S+1 to S+W.
+ *
+ * -oopurge (the port only, never the reference) frees every purgeable block in the zone at each frame's start, so
+ * every sprite, texture and flat is read again from the WAD while it is drawn: the cold cache, run with the demos to
+ * measure the stack there. It changes no game state, so a demo must still match. With -oodraw, only in the last
+ * window.
  *
  * The sums are 32 bits on every machine (uint32_t, not unsigned: an int is 16 bits under oocc). */
 #include <stdio.h>
@@ -34,22 +56,54 @@
 #include "p_local.h"
 #include "r_state.h"
 #include "m_argv.h"
+#include "w_wad.h"
+#include "z_zone.h"
 
 extern int prndindex;
 extern boolean singletics;	/* d_main.c's: -timedemo's one tic a frame */
 
 static unsigned long tic;
-static uint32_t frame = 2166136261UL;	/* the last frame's hash */
+static uint32_t frame;	/* the last frame's checksum */
 static byte palette_shown[768];	/* a copy: id passes a purgeable lump's memory */
 
 static int summing = -1;	/* -1 until the options are read */
 static long quitafter;	/* -ooquit's N, or 0 */
 static long frames;
+static int purging;	/* -oopurge */
+extern boolean nodrawers;	/* g_game.c's: -nodraw */
+#ifndef OO_REF
+#define MAXWIN 16
+static long winat[MAXWIN];	/* -oodraw's tic lines */
+static int nwin;
+static long winlen = 35;	/* -oowin */
+#endif
 
-static void sum(uint32_t *h, uint32_t v)
+/* Fletcher's checksum over 16-bit words (uint16_t: the same arithmetic on every machine) */
+typedef struct { uint16_t a, b; } fletcher_t;
+
+static void words(fletcher_t *f, const byte *p, int32_t n)	/* n bytes, n even */
 {
-    *h ^= v;
-    *h *= 16777619UL;
+    uint16_t a = f->a, b = f->b;
+
+    for (; n > 0; n -= 2, p += 2) {
+        a += (uint16_t)(p[0] | (uint16_t)p[1] << 8);
+        b += a;
+    }
+    f->a = a;
+    f->b = b;
+}
+
+static void sum(fletcher_t *f, uint32_t v)
+{
+    f->a += (uint16_t)v;
+    f->b += f->a;
+    f->a += (uint16_t)(v >> 16);
+    f->b += f->a;
+}
+
+static uint32_t done(fletcher_t *f)
+{
+    return (uint32_t)f->b << 16 | f->a;
 }
 
 static uint32_t stateof(state_t *s)
@@ -60,7 +114,7 @@ static uint32_t stateof(state_t *s)
 void I_StartFrame(void)
 {
     thinker_t *th;
-    uint32_t h = 2166136261UL;
+    fletcher_t h = { 1, 0 };
     int n = 0, p, i;
 
     if (summing < 0) {
@@ -69,7 +123,66 @@ void I_StartFrame(void)
         quitafter = i && i < myargc - 1 ? atol(myargv[i + 1]) : 0;
         if (M_CheckParm("-oosingle"))
             singletics = true;
+#ifndef OO_REF
+        purging = M_CheckParm("-oopurge") != 0;
+        i = M_CheckParm("-oodraw");
+        if (i) {
+            for (i++; i < myargc && myargv[i][0] != '-'; i++) {
+                if (nwin == MAXWIN)
+                    I_Error("-oodraw: more than %d windows", MAXWIN);
+                winat[nwin] = atol(myargv[i]);
+                if (nwin && winat[nwin] <= winat[nwin - 1])
+                    I_Error("-oodraw: the windows' tic lines must rise");
+                nwin++;
+            }
+            if (!summing)
+                I_Error("-oodraw needs -oosum: windows count the tic lines it prints");
+        }
+        i = M_CheckParm("-oowin");
+        if (i && i < myargc - 1)
+            winlen = atol(myargv[i + 1]);
+#endif
+        i = M_CheckParm("-oopage");
+        if (i) {
+            for (i++; i < myargc && myargv[i][0] != '-'; i++) {
+                fletcher_t f = { 1, 0 };
+
+                memset(screens[0], 0, (int32_t)SCREENWIDTH * SCREENHEIGHT);
+#ifdef OO_REF
+                V_DrawPatch(0, 0, 0, W_CacheLumpName(myargv[i], PU_CACHE));
+#else
+                V_DrawPage(0, myargv[i], PU_CACHE);
+#endif
+                words(&f, screens[0], (int32_t)SCREENWIDTH * SCREENHEIGHT);
+                printf("oopage %s fb %08lx\n", myargv[i], (unsigned long)done(&f));
+            }
+            exit(0);
+        }
     }
+#ifndef OO_REF
+    if (nwin && gamestate == GS_LEVEL && thinkercap.next) {
+        /* -oodraw: draw this frame if this tic line is in a window */
+        boolean was = nodrawers;
+
+        nodrawers = true;
+        for (i = 0; i < nwin; i++)
+            if ((long)tic >= winat[i] && (long)tic < winat[i] + winlen)
+                nodrawers = false;
+        if (was && !nodrawers)
+            wipegamestate = gamestate;	/* a window opens with no wipe */
+        if (purging && !nodrawers && (long)tic >= winat[nwin - 1])
+            Z_FreeTags(PU_PURGELEVEL, PU_CACHE);
+    } else if (nwin) {
+        /* before the first tic line: the frame that sets the level up wipes to it, so draw it if a window opens at
+           tic line 0 */
+        nodrawers = !(tic == 0 && winat[0] == 0);
+        if (purging && !nodrawers && nwin == 1)
+            Z_FreeTags(PU_PURGELEVEL, PU_CACHE);
+    } else if (purging)
+        Z_FreeTags(PU_PURGELEVEL, PU_CACHE);
+#else
+    (void)nodrawers;
+#endif
     if (quitafter && frames++ >= quitafter)
         exit(0);
     if (!summing)
@@ -130,7 +243,7 @@ void I_StartFrame(void)
         sum(&h, (uint32_t)sectors[i].special);
     }
     printf("tic %lu gt %ld rnd %d prnd %d mobjs %d sum %08lx fb %08lx\n", tic++, (long)gametic, rndindex, prndindex, n,
-           (unsigned long)h, (unsigned long)frame);
+           (unsigned long)done(&h), (unsigned long)frame);
 }
 
 void I_InitGraphics(void) {}
@@ -139,15 +252,13 @@ void I_StartTic(void) {}
 void I_UpdateNoBlit(void) {}
 void I_FinishUpdate(void)
 {
-    int32_t i;
+    fletcher_t f = { 1, 0 };
 
-    if (summing <= 0)	/* only with -oosum or DOOMSUM: on the OO-2 a frame's hash is 64,000 32-bit multiplies */
+    if (summing <= 0)	/* only with -oosum or DOOMSUM */
         return;
-    frame = 2166136261UL;
-    for (i = 0; i < (int32_t)SCREENWIDTH * SCREENHEIGHT; i++)
-        frame = (frame ^ screens[0][i]) * 16777619UL;
-    for (i = 0; i < 768; i++)
-        frame = (frame ^ palette_shown[i]) * 16777619UL;
+    words(&f, screens[0], (int32_t)SCREENWIDTH * SCREENHEIGHT);
+    words(&f, palette_shown, 768);
+    frame = done(&f);
 }
 void I_ReadScreen(byte *scr) { memcpy(scr, screens[0], (size_t)SCREENWIDTH * SCREENHEIGHT); }
 void I_SetPalette(byte *palette) { memcpy(palette_shown, palette, sizeof(palette_shown)); }

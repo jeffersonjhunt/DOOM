@@ -166,6 +166,28 @@ In three pull requests (the owner, 2026-12-18, on #7):
 - **Measure:** the logic's tics a second. If the logic alone can't hold 35 Hz, *ask*: the owner chooses between
   more assembly in `p_*` and accepting slow-motion play.
 - **Done:** all three demos match the goldens, tic for tic, on the card.
+- **As built** (the owner, 2026-12-19 and 2026-12-20, #9):
+  - **The checksums** are Fletcher's over 16-bit words, with no multiply. FNV-1a's 32-bit multiply a byte cost about
+    107 M cycles a drawn frame on the card, four times the frame's drawing.
+  - `make demotest` (part of `make test`, about 34 minutes) is a **smoke test**:
+    - each demo runs headless (`-nodraw`) and is drawn only in windows of 35 tics (`-oodraw`): from tic line 0, with
+      the screen wipe, and at 3 random tic lines from a seed it prints (`tools/smoke.py`; `SEED=` runs it again);
+    - DEMO1's last window is drawn with a cold cache (`-oopurge`), which reads every picture from the WAD again;
+    - `tools/demosum.py --logic` compares every tic with the reference to the demo's end, every field but `rnd`
+      (`M_Random`'s index, which the wipes draw from) and `fb`;
+    - `tools/demosum.py --draw` compares every field of every tic, and the frames in the windows, with the host
+      build's run with the same windows. The fuzz effect's position (`r_draw.c`'s `fuzzpos`) carries from frame to
+      frame, so a window after frames not drawn can't match the reference's frames; `make hosttest` checks the host
+      build against the reference in full, every frame;
+    - **pages:** the ten full-screen pictures, each drawn alone (`-oopage`), against the reference.
+  - `make demotest-full` draws the whole demos, every frame against the reference, about 2.5 to 3 hours: before
+    the software baseline (D11) and the release (X7) are accepted (the owner, 2026-12-20).
+  - **The one full check for D4,** with the old checksums: DEMO1 and DEMO2 drawn in full matched on every tic and
+    frame, and DEMO3 its first 2,845 of 3,863 tics before the 4-hour limit then.
+  - **Speed:** game logic can't hold 35 Hz (6.0 tics a second, D3). The owner chose (4a, revised): keep the game
+    exact; do the game-logic items of #40, which survive any new hardware; keep the renderer in plain C plus S1's
+    column loop, measure it, and turn its profile into requirements for the video card and the OO-AP rather than
+    hand-optimise loops they would take over. Slow motion is decided at D11.
 
 ## D5 — Video and the 2D screens
 
@@ -236,6 +258,7 @@ In three pull requests (the owner, 2026-12-18, on #7):
 
 - The owner plays E1M1-E1M3 in the Mac app with sound (spec, "Verification", 5).
 - A card image for the owner's own use only. **No public release that carries the WAD.**
+- Before the owner accepts it: `make demotest-full`, every frame of the three demos against the reference (D4).
 
 # Phase B: requirements
 
@@ -277,4 +300,5 @@ The units, in the order the model expects them to pay off:
 - **X4 — Tier 3 video (V10-V12):** DRAWSEG, DRAWPLANES, DRAWSPRITE. The CPU keeps only the BSP walk and the logic.
 - **X5 — Sound (A1-A4):** all effects loaded, positional updates, live music from MUS.
 - **X6 — A second CPU (M3),** if oo-2 issue 11 goes ahead: the logic and the BSP walk on separate 65816s.
-- **X7 — Release:** the owner plays E1-E3 at the agreed frame rate, with sound and music.
+- **X7 — Release:** the owner plays E1-E3 at the agreed frame rate, with sound and music. Before the owner accepts
+  it: `make demotest-full` (D4).

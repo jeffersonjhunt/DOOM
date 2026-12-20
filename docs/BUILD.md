@@ -69,9 +69,23 @@ make clean
     and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
 
   Each ends with DOOM's stack report: its deepest use at exit.
+
+  Then `make demotest` (D4), the smoke test, about 34 minutes:
+  - each demo runs headless on the card to its end, drawn only in 4 windows of 35 tics (`-oodraw`): from tic line 0,
+    and at 3 random tic lines from a seed it prints. `make demotest SEED=N` runs the same windows again;
+  - DEMO1's last window is drawn with a cold cache (`-oopurge`);
+  - every tic is compared with the reference's goldens but `rnd` and `fb` (`demosum --logic`), and every field and
+    the windows' frames with the host build's run with the same windows (`demosum --draw`);
+  - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`.
+
+  It prints each run's stack use. `make test-cards` and `make demotest` run either half alone.
+- `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
+  D11 and X7 are accepted.
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
   checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
-  one tic a frame, as `-timedemo` does.
+  one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
+  ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
+  (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window.
 - C is built with `--warnings-as-errors`.
 - **Done for a unit** means `make clean test` passes.
 
@@ -80,7 +94,7 @@ make clean
 ```
 make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
-make hosttest   # the host build's demos against the goldens, tic for tic
+make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
 make oocheck    # every game file compiled with oocc: no error, no warning of lost bits
 make audit16    # clang with oocc's widths: no 16-bit int bug, no wrong printf format, unless reviewed (Docker)
 ```
