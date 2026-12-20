@@ -1272,7 +1272,7 @@ void G_DoSaveGame (void)
     char	name[100]; 
     char	name2[VERSIONSIZE]; 
     char*	description; 
-    int		length; 
+    int32_t	length;	/* OO-2: up to SAVEGAMESIZE, 180,224: in an int the overflow check never fired */
     int		i; 
 	
     if (M_CheckParm("-cdrom"))

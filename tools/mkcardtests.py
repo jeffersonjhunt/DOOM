@@ -11,7 +11,7 @@ oo2-test scripts that type DOOM at the GAMES: prompt (the card makes it the curr
 Each ends at the prompt again, after DOOM's stack report. Exit 1 if an input lacks what a test needs."""
 import sys
 
-PROMPT = "GAMES:/> "
+PROMPT = "SYSTEM:/> "  # COM1's terminal's prompt (OODOS 2.13): DOOM is typed on the screen, which COM1 doesn't show
 START = "00000000"  # the frame checksum before any frame is drawn: never a page
 
 
@@ -36,7 +36,8 @@ def main(argv):
             f.write("# Made by tools/mkcardtests.py from the goldens and the host's start-up: never edit.\n")
             # The headless emulator starts with Caps Lock on: one press, so DOOM gets the case typed
             f.write("fail Error:\nfail stack: overflow\nwait %s\nkey capslock\nusb DOOM %s\\r\n" % (PROMPT, args))
-            for w in waits + ["stack: ", PROMPT]:
+            # The stack report's last word: a wait stops the run where its text appears, so wait for the line's end
+            for w in waits + ["above)"]:
                 f.write("wait %s\n" % w)
 
     test("title", "-oosum -ooquit 10", [data[0], pages[-1]])

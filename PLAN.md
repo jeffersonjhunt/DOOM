@@ -282,7 +282,12 @@ In three pull requests (the owner, 2026-12-18, on #7):
 
 **The owner, 2026-12-18:** get it working now, then migrate slowly as the OO-2 gains capabilities, as a real-world
 test of the system. So Phase C is not one block: each X-unit starts when its capability lands in the SDK (or in the
-emulator, for a feature being modelled), and the port stays playable on every SDK from 0.2.0 on.
+emulator, for a feature being modelled).
+
+**The owner, 2026-12-20:** the port plays from the SDK that its release 1.0 ships with, and on later ones, not on
+every SDK from 0.2.0: "It will play from whatever version we ship release 1.0 of OODOOM forward. I would guess 0.5 or
+0.6 given the roadmaps. It will almost certainly require the OOAP and Video Card enhancements to be "playable"". Until
+then each unit builds on the SDK pinned in the README, and moves to a new one as its own unit (as #41 did for 0.3.0).
 
 Each X-unit is the port's side of a feature the owner picked. The feature itself (its spec text, its emulator model)
 is the other repo's work, done there by its own process. Each unit:

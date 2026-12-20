@@ -524,3 +524,35 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
     while DOOM matched options and lump names without regard to case. Each card test now presses Caps Lock once.
   - The emulator stops as soon as a `wait` matches, so its debugger lines can land mid-line. A test waits only for a
     line's last word (`realtics`) or for a line printed later (`stack: `).
+
+## 18. SDK 0.3.0: OODOS 2.13 and oocc 1.10 (#41)
+
+- **Nothing in DOOM changed for the new compiler.** Its code is 338 KB, down from 350 KB, and oocc's library
+  37.8 KB, down from 39.1 KB. All three demos, the title, both levels and the ten pages match as before.
+- **Game logic is 12% faster:** DEMO1 with drawing off runs 1,710 tics in 8,967 realtics, 6.67 tics a second, against
+  5.97 on SDK 0.2.0. The profile (DEMO1, `make profile`, level load included) against D3's:
+
+  | Share | 0.2.0 (D3) | 0.3.0 |
+  | --- | --- | --- |
+  | `P_DivlineSide` (assembly) | 16.3% | 18.8% |
+  | `P_CrossSubsector` | 9.2% | 9.5% |
+  | `n816_mul16` | 5.6% | 6.0% |
+  | `n816_mul32` | 4.5% | 5.8% |
+  | `P_MobjThinker` | 5.0% | 5.4% |
+  | `P_CrossBSPNode` | 4.1% | 4.8% |
+  | `P_RunThinkers` | 3.5% | 3.9% |
+  | `n816_sdiv32` | 8.5% | 3.2% |
+  | `n816_smod32` | 4.7% | 2.5% |
+
+  The divides fell to less than half; the rest grew as shares of a shorter run. `n816_mul32`'s time is mostly
+  `OO_LoadData`'s, at the level's load.
+- **COM1 is a terminal of its own** in OODOS 2.13, so what DOOM prints on the screen no longer reaches the card
+  tests. `src/oo2/oosay.c` prints each `printf` again as an `ESC _` string, which OODOS sends to COM1 and the screen
+  never shows (the SDK's starter does the same). The card build sends every `printf` and `vprintf` there by
+  `-D`, so id's files are unchanged. Tests wait for COM1's own prompt, `SYSTEM:/>`, and end on the stack report's last
+  word, as a `wait` stops the run where its text appears. The transcript keeps the `ESC _` and `ESC \`, which
+  `tools/demosum.py` and the pages test take out.
+- **The headless emulator still starts with Caps Lock on.**
+- **oocc 1.10's range check** (on by default) found id's savegame check, `if (length > SAVEGAMESIZE)`, which could
+  never fire with `length` a 16-bit `int` (the warnings packet's item 5). `length` is now `int32_t`. The pointer
+  difference it is set from is still 16 bits, as `savebuffer` is one 180,224-byte block: D10's (#15).

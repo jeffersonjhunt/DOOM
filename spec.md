@@ -5,7 +5,7 @@ plan gets fixed. Facts about the machine are in [docs/findings.md](docs/findings
 
 ## What it is
 
-- **The program:** `DOOM`, a bundle (`DOOM.APP`) for OODOS 2.9 or later, built with the OO-2 SDK. It plays the
+- **The program:** `DOOM`, a bundle (`DOOM.APP`) for OODOS 2.13 or later, built with the OO-2 SDK. It plays the
   registered DOOM v1.9 IWAD, episodes 1-3, from the card.
 - **Faithful game logic.** Same tics, same random table and same physics, so the WAD's demos play back exactly as
   they do on linuxdoom. This is the hard requirement, and it is how the port is tested.

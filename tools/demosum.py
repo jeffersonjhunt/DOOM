@@ -20,9 +20,14 @@ import re
 import sys
 
 
+def unwrap(line):
+    """A card's line as COM1 shows it, without the ESC _ and ESC \\ that carry it there (src/oo2/oosay.c)."""
+    return re.sub("\x1b[_\\\\]", "", line)
+
+
 def tics(path, logic=False):
     with open(path, errors="replace") as f:
-        out = [l.rstrip("\r\n") for l in f if l.startswith("tic ")]
+        out = [l.rstrip("\r\n") for l in map(unwrap, f) if l.startswith("tic ")]
     if logic:
         out = [re.sub(r" fb [0-9a-f]+$", "", re.sub(r" rnd -?\d+", "", l)) for l in out]
     return out

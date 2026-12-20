@@ -61,12 +61,15 @@ all: $(B)/$(NAME).816
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
-	host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+	src/oo2/oosay.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
 # p_sight.c's
 OO2OWN   := src/oo2/fixed.s src/oo2/sight.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
-OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -I$(GEN)
+# printf and vprintf go to src/oo2/oosay.c, which copies what they print to COM1 (OODOS 2.13, #41)
+OOSAY    := -Dprintf=OO_printf -Dvprintf=OO_vprintf
+OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL $(OOSAY) -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 \
+	-I$(GEN)
 vpath %.c src/oo2 src/port host doom
 
 $(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
@@ -111,12 +114,13 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 
 # DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
 # 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN.
-$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/fixed.s src/oo2/sight.s \
+$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/oosay.c \
+		src/oo2/fixed.s src/oo2/sight.s \
 		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
 		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
-	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 \
-		-I $(OO2SDK)/include -o $@ \
-		src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/fixed.s src/oo2/sight.s $(OO2SDK)/lib/os.lib
+	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX $(OOSAY) -Idoom -Isrc/compat -Isrc/port \
+		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
+		src/oo2/oosay.c src/oo2/fixed.s src/oo2/sight.s $(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img
 
@@ -169,6 +173,9 @@ test-cards: $(B)/doom.img $(TESTS)
 SEED ?= $(shell date +%s)
 SEED := $(SEED)
 SMOKEWIN := 35
+# COM1's terminal's prompt (OODOS 2.13): a card test waits for it, then types DOOM on the USB keyboard, on the screen.
+# What DOOM prints reaches COM1 by src/oo2/oosay.c; the screen's prompt (GAMES:/>) never does.
+COM1PROMPT := SYSTEM:/>
 # I_Error's messages, as fail lines: not "fail Error:", which -timedemo's end matches ("Error: timed N gametics")
 DOOMERRORS := "fail Error: Z_" "fail Error: W_" "fail Error: R_" "fail Error: P_" "fail Error: V_" "fail Error: I_" \
 	"fail Error: G_" "fail Error: M_" "fail Error: S_"
@@ -182,8 +189,8 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 		test $$d = 1 && a="$$a -oopurge"; \
 		echo "== demo$$d: windows from tic lines $$w"; \
 		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $$a > $(B)/host/smoke$$d.log 2>&1; \
-		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait GAMES:/> " "key capslock" \
-			"usb DOOM $$a\\r" "wait realtics" "wait stack: " "wait GAMES:/> " > $(B)/smoke$$d.test; \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "key capslock" \
+			"usb DOOM $$a\\r" "wait realtics" "wait above)" > $(B)/smoke$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/smoke$$d.log $(B)/doom.img $(B)/smoke$$d.test \
 			|| exit 1; \
 		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
@@ -192,7 +199,7 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 	done
 	@echo "== the ten pages"; \
 	$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/pages.log $(B)/doom.img test/pages.test || exit 1; \
-	tr -d '\r' < $(B)/pages.log | grep '^oopage ' > $(B)/pages.sum; \
+	tr -d '\r' < $(B)/pages.log | sed 's/\x1b[_\\]//g' | grep '^oopage ' > $(B)/pages.sum; \
 	diff $(B)/goldens/pages.sum $(B)/pages.sum && echo "$$(wc -l < $(B)/pages.sum) pages match"
 	@for t in smoke1 smoke2 smoke3 pages; do \
 		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
@@ -202,8 +209,8 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
 	@for d in 1 2 3; do \
 		echo "== demo$$d, drawn"; \
-		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait GAMES:/> " "key capslock" \
-			"usb DOOM -timedemo demo$$d -oosum\\r" "wait realtics" "wait stack: " "wait GAMES:/> " > $(B)/full$$d.test; \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "key capslock" \
+			"usb DOOM -timedemo demo$$d -oosum\\r" "wait realtics" "wait above)" > $(B)/full$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
 			|| exit 1; \
 		python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/full$$d.log || exit 1; \
