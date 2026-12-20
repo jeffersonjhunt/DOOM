@@ -1,8 +1,0 @@
-# DEMO1's first frames drawn on the card (D4), every field compared: tools/demosum.py --first 105. DOOM prints its
-# deepest stack at the end, and an overflow fails.
-fail stack: overflow
-wait GAMES:/> 
-key capslock
-usb DOOM -timedemo demo1 -oosum -ooquit 110\r
-wait stack: 
-wait GAMES:/> 

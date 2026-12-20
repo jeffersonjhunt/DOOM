@@ -70,20 +70,22 @@ make clean
 
   Each ends with DOOM's stack report: its deepest use at exit.
 
-  Then `make demotest` (D4), whose card tests leave transcripts that `tools/demosum.py` compares with the goldens:
-  - `test/demo1.test`..`demo3.test`: each demo headless (`-nodraw -oosum`) to its end, every tic compared but `rnd`
-    and `fb` (`--logic`: the screen wipe draws from `M_Random`, and `-nodraw` skips it);
-  - `test/drawn1.test`..`drawn3.test`: each demo's first 105 tics drawn, every field compared (`--first 105`);
-  - `test/purge1.test`: DEMO1's first 105 tics drawn with a cold cache (`-oopurge`);
+  Then `make demotest` (D4), the smoke test, about 34 minutes:
+  - each demo runs headless on the card to its end, drawn only in 4 windows of 35 tics (`-oodraw`): from tic line 0,
+    and at 3 random tic lines from a seed it prints. `make demotest SEED=N` runs the same windows again;
+  - DEMO1's last window is drawn with a cold cache (`-oopurge`);
+  - every tic is compared with the reference's goldens but `rnd` and `fb` (`demosum --logic`), and every field and
+    the windows' frames with the host build's run with the same windows (`demosum --draw`);
   - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`.
 
   It prints each run's stack use. `make test-cards` and `make demotest` run either half alone.
-- `make demotest-full` draws the whole demos on the card, every tic and frame compared: about 2 hours, run once for
-  D4 and at milestones.
+- `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
+  D11 and X7 are accepted.
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
   checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
-  ends; `-oopurge` (the port only) frees the zone's purgeable blocks every frame.
+  ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
+  (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window.
 - C is built with `--warnings-as-errors`.
 - **Done for a unit** means `make clean test` passes.
 

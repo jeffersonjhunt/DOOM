@@ -49,8 +49,8 @@ done
 # The title loop's first frames: the last is TITLEPIC, whole (a frame starts after the last one's wipe).
 HOME=/w DOOMWADDIR=/w /w/doomref -oosum -ooquit 10 > title.log 2>&1 || true
 grep '^page ' title.log > title.sum || { echo "goldens: the title loop drew no page: $(tail -1 title.log)" >&2; exit 1; }
-# 811c9dc5 is the hash before any frame is drawn: the last line must be a page drawn
-if tail -1 title.sum | grep -q '811c9dc5$'; then echo "goldens: the title loop drew no page in 10 frames" >&2; exit 1; fi
+# 00000000 is the checksum before any frame is drawn: the last line must be a page drawn
+if tail -1 title.sum | grep -q ' 00000000$'; then echo "goldens: the title loop drew no page in 10 frames" >&2; exit 1; fi
 # Every full-screen picture in the WAD, alone (-oopage): DOOM v1.9's ten, each over 64 KB
 HOME=/w DOOMWADDIR=/w /w/doomref -oopage $PAGES > pg.log 2>&1 || true
 grep '^oopage ' pg.log > pages.sum || true

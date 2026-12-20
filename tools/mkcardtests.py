@@ -12,7 +12,7 @@ Each ends at the prompt again, after DOOM's stack report. Exit 1 if an input lac
 import sys
 
 PROMPT = "GAMES:/> "
-START = "811c9dc5"  # the frame hash before any frame is drawn: never a page
+START = "00000000"  # the frame checksum before any frame is drawn: never a page
 
 
 def main(argv):

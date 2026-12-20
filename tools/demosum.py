@@ -1,6 +1,6 @@
 """demosum: compares a demo run's per-tic checksums with the goldens, tic for tic.
 
-    python3 -I tools/demosum.py [--logic] [--first N] GOLDEN RUN
+    python3 -I tools/demosum.py [--logic] [--first N] [--draw W S1,S2,...] GOLDEN RUN
 
 GOLDEN is a goldens file (tools/ref/goldens.sh); RUN is the output of a run with DOOMSUM set: its "tic ..." lines, and
 -timedemo's last line, "timed N gametics". Exit 0 if every tic matches, there is at least one, and the run reached
@@ -10,6 +10,10 @@ that stopped early (a crash, an I_Error) fails even if its tics so far match.
 --logic compares the game alone, for a run with -nodraw: every field but rnd (M_Random's index, which the screen
 wipe draws from, and -nodraw skips the wipe) and fb (the frame). --first N compares the first N tics whole, for a run
 stopped after them (-ooquit): it needs at least N, and not the demo's end.
+
+--draw W S1,S2,... is for a run drawn only in windows of W tics from tic lines S1, S2, ... (-oodraw, -oowin: host/
+i_video_host.c): every field of every tic but fb, and fb on the lines that show a window's frames, S+1 to S+W. It
+needs the demo's end, and fails if a window shows no frame.
 """
 import re
 import sys
@@ -35,13 +39,18 @@ def main(argv):
     logic = "--logic" in argv
     if logic:
         argv.remove("--logic")
+    draw = None
+    if "--draw" in argv:
+        i = argv.index("--draw")
+        draw = (int(argv[i + 1]), [int(s) for s in argv[i + 2].split(",")])
+        del argv[i:i + 3]
     first = None
     if "--first" in argv:
         i = argv.index("--first")
         first = int(argv[i + 1])
         del argv[i:i + 2]
     if len(argv) != 3 or (first is not None and first < 1):
-        print("usage: demosum.py [--logic] [--first N] GOLDEN RUN", file=sys.stderr)
+        print("usage: demosum.py [--logic] [--first N] [--draw W S1,S2,...] GOLDEN RUN", file=sys.stderr)
         return 2
     try:
         gold, run = tics(argv[1], logic), tics(argv[2], logic)
@@ -57,6 +66,19 @@ def main(argv):
                   file=sys.stderr)
             return 1
         gold, run = gold[:first], run[:first]
+    drawn = 0
+    if draw is not None:
+        w, starts = draw
+        shown = set(t for s in starts for t in range(s + 1, s + w + 1))
+        for i in range(min(len(gold), len(run))):
+            if i in shown:
+                drawn += 1
+            else:
+                gold[i] = re.sub(r" fb [0-9a-f]+$", "", gold[i])
+                run[i] = re.sub(r" fb [0-9a-f]+$", "", run[i])
+        if not drawn:
+            print("demosum: no window's frame is in the run", file=sys.stderr)
+            return 1
     for i, (g, r) in enumerate(zip(gold, run)):
         if g != r:
             print("demosum: tic %d differs\n  golden: %s\n  run:    %s" % (i, g, r), file=sys.stderr)
@@ -72,6 +94,9 @@ def main(argv):
         print("demosum: the run didn't reach the demo's end (timed %s gametics, %d tics)" % (n, len(run)),
               file=sys.stderr)
         return 1
+    if draw is not None:
+        print("demosum: %d tics match, and %d frames in %d windows" % (len(run), drawn, len(draw[1])))
+        return 0
     print("demosum: %d tics match" % len(run))
     return 0
 

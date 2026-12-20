@@ -481,8 +481,21 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 ## 17. The demos on the card (D4)
 
 - **The demos run in sync on the card.** With drawing off, all three match the reference on every tic in every
-  game-state field: DEMO1 1,710 tics, DEMO2 2,347, DEMO3 3,863. Drawn, the first 105 tics of each match in full, frame
-  hash included. So do the first 105 tics of DEMO1 with a cold cache (`-oopurge`), and the ten full-screen pictures.
+  game-state field: DEMO1 1,710 tics, DEMO2 2,347, DEMO3 3,863. Drawn in full, DEMO1 and DEMO2 matched on every tic
+  and frame, and DEMO3 its first 2,845 tics before the run's time limit. The ten full-screen pictures match.
+- **The test checksums were the slow part.** The emulator runs flat out, about 23 M cycles a second (2.3 times a
+  10 MHz OO-2). FNV-1a, a 32-bit multiply a byte, cost about 107 M cycles a drawn frame, four times the frame's
+  drawing (about 25.8 M), and about 7 M a headless tic. Fletcher's sum over 16-bit words, with no multiply, took the
+  card tests from about 2 hours to about 40 minutes.
+- **A smoke test in place of the whole demos drawn.** Each demo runs headless with drawing on in 4 windows of
+  35 tics, the first from tic 0 and 3 at random tics from a printed seed. Two things carry over from frame to frame,
+  and only these:
+  - the wipe at a demo's start runs one frame before its first tic line, as the level is set up, and draws from
+    `M_Random`. So a window from tic 0 draws that frame too;
+  - the fuzz effect's position (`fuzzpos`, `r_draw.c`), which moves on with every fuzzy pixel drawn. A window after
+    frames not drawn has the shimmer elsewhere than the reference's. With `fuzzpos` reset every frame in a scratch
+    build, windowed frames matched fully drawn ones on every tic. So the windows are compared with the host build's
+    windowed run, and the host is compared with the reference in full.
 - **Drawing off changes only `M_Random`.** On the host, `-nodraw` matches the reference everywhere but `rnd`,
   `M_Random`'s index, which the screen wipe draws from. `-nodraw` skips the wipe. `P_Random`, which gameplay uses,
   matches everywhere.
