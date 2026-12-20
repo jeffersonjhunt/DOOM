@@ -41,7 +41,7 @@ doom/g_game.c	cmd->angleturn += angleturn[tspeed];	warning: ast16: '+=' into 16-
 doom/g_game.c	cmd->angleturn -= angleturn[tspeed];	warning: ast16: '-=' into 16-bit 'short' of a 'long'	# fits: angleturn[] is a fixed_t table of 320, 640 and 1,280
 doom/g_game.c	forward += forwardmove[speed];	warning: ast16: '+=' into 16-bit 'int' of a 'long'	# fits: forwardmove[] is a fixed_t table of 0x19 and 0x32
 doom/g_game.c	forward -= forwardmove[speed];	warning: ast16: '-=' into 16-bit 'int' of a 'long'	# fits: forwardmove[] is a fixed_t table of 0x19 and 0x32
-doom/g_game.c	if (length > SAVEGAMESIZE)	warning: result of comparison of constant 180224 with expression of type 'int' is always false [-Wtautological-constant-out-of-range-compare]	# later: D10 (saves). A save is over 64 KB, so this check can never fire; the owner accepted it for D10, 2026-12-19, on #7
+doom/g_game.c	length = save_p - savebuffer;	warning: ast16: '-' done in 16-bit 'int', then widened to 'long'	# later: D10 (saves). savebuffer is one 180,224-byte block, which oocc can't address as one object, and a pointer difference is 16 bits (ptrdiff_t); length is 32 bits since #41, so the size check can fire once D10 splits the buffer (the owner, 2026-12-20, #41)
 doom/g_game.c	side += sidemove[speed];	warning: ast16: '+=' into 16-bit 'int' of a 'long'	# fits: sidemove[] is a fixed_t table of 0x18 and 0x28
 doom/g_game.c	side -= sidemove[speed];	warning: ast16: '-=' into 16-bit 'int' of a 'long'	# fits: sidemove[] is a fixed_t table of 0x18 and 0x28
 doom/p_enemy.c	z = 128 + P_Random()*2*FRACUNIT;	warning: ast16: '*' done in 16-bit 'int', then widened to 'long'	# fits: P_Random()*2 is at most 510

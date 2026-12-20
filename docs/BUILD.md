@@ -2,12 +2,12 @@
 
 ## The OO-2 SDK
 
-- **Version 0.2.0** (OODOS 2.9's card, oocc 1.5), pinned in [../README.md](../README.md). Nothing is built from the
+- **Version 0.3.0** (OODOS 2.13's card, oocc 1.10), pinned in [../README.md](../README.md). Nothing is built from the
   OOCS repos' sources.
 - Install it outside the repo, as stax does:
   ```
   mkdir -p ~/oo2-sdk && cd ~/oo2-sdk
-  V=0.2.0 P=linux-arm64          # or linux-x86_64, macos-universal
+  V=0.3.0 P=linux-arm64          # or linux-x86_64, macos-universal
   U=https://assets.oneoffendeavors.com/oo-2/sdk/$V
   curl -fLO $U/oo2-sdk-$V-$P.tar.gz && curl -fLO $U/oo2-sdk-$V-$P.tar.gz.sha256
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz
@@ -87,6 +87,10 @@ make clean
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window.
 - C is built with `--warnings-as-errors`.
+- **What DOOM prints reaches COM1** through `src/oo2/oosay.c`: the card build sends every `printf` and `vprintf` there
+  (`-Dprintf=OO_printf -Dvprintf=OO_vprintf`), which prints the text and then the same text as an `ESC _` string,
+  which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, presses Caps Lock once (the
+  headless emulator starts with it on), types DOOM on the USB keyboard, and ends on the stack report's last word.
 - **Done for a unit** means `make clean test` passes.
 
 ## The host build and the demos
@@ -95,7 +99,7 @@ make clean
 make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
-make oocheck    # every game file compiled with oocc: no error, no warning of lost bits
+make oocheck    # every game file compiled with oocc (-W +port32): no error, no warning of lost bits that audit16 has not reviewed
 make audit16    # clang with oocc's widths: no 16-bit int bug, no wrong printf format, unless reviewed (Docker)
 ```
 

@@ -46,6 +46,21 @@ Checked with `cc65 -t oodos -O` (SDK 0.2.0, `cc65 (oocc) 1.5.0 - Git d986d9d`):
 | --- | --- | --- | --- | --- |
 | 7 | **A product of two `int` variables that can overflow, used as an index or stored in an `int`.** No widening is involved, so item 2 misses it, and so does clang with the host's 32-bit `int`. Only where neither operand is a constant and nothing bounds them: in `-W +port32` at most, as most products of two counts fit. | `int i = a * b;` with neither constant | `P_CheckSight`'s `pnum = s1*numsectors + s2` finds a pair of sectors' bit in the REJECT table. It passes 32,767 on any map with more than 181 sectors, so on E2M2 (245) the card read the wrong bit, a monster didn't see the player, and DEMO2 went out of sync at tic 32. | 1, by the demos on the card (D4, #9); every host check missed it |
 
+### After oocc 1.9: what port32 does not report (#41)
+
+With SDK 0.3.0, `-W +port32` on DOOM's game code warns at 70 lines, every one already found by the clang audit
+(`make audit16`), and nothing new. The audit reports 11 lines port32 doesn't, all checked and fine in DOOM, so these
+are cases port32 could add, not bugs:
+
+- **A 16-bit `int` stored in a byte-sized enum or boolean** (seven lines). oocc makes an enum a byte where its values
+  fit one, so `int` to that enum narrows: `d[2] = tdir`, `olddir = actor->movedir` (p_enemy.c),
+  `G_DeferedInitNew (choice, ...)` (m_menu.c), `P_GiveAmmo (player, i, 1)` (p_inter.c), `P_SpawnMobj (..., i)` twice
+  (p_mobj.c), `oldweaponsowned[i] = ...` (st_stuff.c). A store of a value not in the enum's range could warn.
+- **An explicit narrowing cast whose result isn't widened again** (four lines): `(uintptr_t)` in a compare
+  (z_zone.c), `return (unsigned)n` (m_misc.c), `off = (unsigned)(o - wbase)` (v_video.c), `12 - (int)(...)`
+  (st_stuff.c). These are what a cast is for, so a warning here would mostly be noise: the audit lists them only to
+  have them reviewed.
+
 ## How to ship them
 
 - **One opt-in group, `-W +port32`,** for items 1, 2, 3 and 6. Code written for the 65816 means its 16-bit `int`s,

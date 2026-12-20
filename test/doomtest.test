@@ -1,8 +1,9 @@
 # DOOMTEST on the card (src/test/doomtest.c): the assembly against its C references.
 fail doomtest: FAIL
 fail Error:
-wait GAMES:/> 
+wait SYSTEM:/> 
+sleep 1000
+screen-shows GAMES:/>
 key capslock
 usb DOOMTEST\r
 wait doomtest: PASS
-wait GAMES:/> 

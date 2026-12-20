@@ -9,6 +9,10 @@ that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
   - a pointer converted to an int, which loses its bank, or an int to a pointer;
   - a comparison oocc finds always true or always false: under oocc an enum (id's boolean too, doomtype.h) is a byte
     where its values fit one, so a test such as animdefs' istexture != -1 can never end.
+It fails too on oocc's port32 warnings (-W +port32, from oocc 1.9: a 32-bit value narrowed to 16 bits, or arithmetic
+done in 16 bits and then widened) at a line that audit16's reviewed list (tools/audit16/reviewed.txt) doesn't
+account for: each conversion there was checked to fit (#41). A warning counts as reviewed when its line, or one of
+the three before it (a statement over several lines), is a reviewed line of the same file.
 It fails too on a source line that indexes the map's lines or segs directly (lines[i], segs + i, ld - lines): each is
 one block over 64 KB on some maps, reached only through LINE, SEG, LINENUM and SEGNUM (r_state.h).
 Other warnings are counted, not failed: oocc can't warn of every narrowing (an int32_t assigned to an int is silent),
@@ -27,6 +31,37 @@ FATAL = [
     ("int to pointer", re.compile(r"Converting integer to pointer")),
     ("always true or false", re.compile(r"Result of comparison is always (true|false)")),
 ]
+
+PORT32 = re.compile(r"may lose bits|then widened to|to 16-bit .* changes it to")
+REVIEWED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit16", "reviewed.txt")
+
+
+def reviewed():
+    """{file: the set of its reviewed lines' text}, from audit16's list"""
+    r = {}
+    for l in open(REVIEWED, encoding="utf-8"):
+        if l.startswith("#") or "\t" not in l:
+            continue
+        f, text = l.split("\t")[:2]
+        r.setdefault(f, set()).add(text.strip())
+    return r
+
+
+def unreviewed(f, lines, known):
+    """FILE's port32 warnings whose line is not on the reviewed list"""
+    src = open(f, encoding="latin-1").read().split("\n")
+    out = []
+    for l in lines:
+        m = re.match(r"(.*?):(\d+): Warning: (.*)", l)
+        if not m or not PORT32.search(m.group(3)):
+            continue
+        n = int(m.group(2))
+        # the line's code, a trailing comment left out, as the reviewed list keeps it
+        near = [re.sub(r"\s*(/\*.*?\*/|//.*)\s*$", "", src[k]).strip() for k in range(max(0, n - 4), min(n, len(src)))]
+        if not any(t in known.get(f, ()) for t in near):
+            out.append(l + "  (port32, not on audit16's reviewed list)")
+    return out
+
 
 # lines[ or segs[, lines + or segs +, &, - or + before either, or either assigned to a pointer (li = lines;): not a
 # struct's member (sec->lines[i]), not a longer name
@@ -55,15 +90,19 @@ def main(argv):
         return 1
     os.makedirs(out, exist_ok=True)
     bad, other = 0, Counter()
+    known = reviewed()
+    if not known:
+        print("oocheck: the reviewed list is empty", file=sys.stderr)
+        return 1
     for f in files:
         s = os.path.join(out, os.path.basename(f)[:-2] + ".s")
         p = subprocess.run([cc] + flags + ["-o", s, f], capture_output=True, text=True)
         lines = (p.stdout + p.stderr).splitlines()
         errors = [l for l in lines if ": Error:" in l]
-        fatal = [l for l in lines if ": Warning:" in l and any(r.search(l) for _, r in FATAL)] + stray(f)
+        fatal = [l for l in lines if ": Warning:" in l and any(r.search(l) for _, r in FATAL)] + stray(f) + unreviewed(f, lines, known)
         for l in lines:
             m = re.search(r": Warning: (.*)", l)
-            if m and l not in fatal:
+            if m and l not in fatal and not PORT32.search(m.group(1)):
                 other[re.sub(r"'[^']*'|\d+", "_", m.group(1))] += 1
         if p.returncode or errors or fatal:
             bad += 1
