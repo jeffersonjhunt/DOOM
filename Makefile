@@ -159,14 +159,19 @@ test-cards: $(B)/doom.img $(TESTS)
 # is drawn with a cold cache (-oopurge). DOOM ends -timedemo through I_Error ("Error: timed N gametics"), so the
 # test has no "fail Error:": demosum needs that line with N the tics printed, which another I_Error never gives.
 # tools/demosum.py compares the card's run:
-#   - with the reference's goldens: every tic to the demo's end, every field but rnd and fb (--logic);
+#   - with the reference's goldens: every tic to the demo's end, every field but rnd and fb (--logic), and the
+#     first window whole, frames and the wipe included (--first): no frame is skipped before it;
 #   - with the host build's run with the same windows: every field of every tic, and the frames in the windows
 #     (--draw). The fuzz effect's position carries from frame to frame (r_draw.c's fuzzpos), so a window after
 #     frames not drawn can't match the reference's frames; the host build is checked against the reference in
 #     full, every frame, by make hosttest.
 # And the ten full-screen pictures, each alone (-oopage), against pages.sum.
 SEED ?= $(shell date +%s)
+SEED := $(SEED)
 SMOKEWIN := 35
+# I_Error's messages, as fail lines: not "fail Error:", which -timedemo's end matches ("Error: timed N gametics")
+DOOMERRORS := "fail Error: Z_" "fail Error: W_" "fail Error: R_" "fail Error: P_" "fail Error: V_" "fail Error: I_" \
+	"fail Error: G_" "fail Error: M_" "fail Error: S_"
 # The WAD's full-screen pictures (also in tools/ref/goldens.sh and test/pages.test: a difference fails the diff)
 PAGES := TITLEPIC CREDIT HELP1 HELP2 VICTORY2 PFUB1 PFUB2 WIMAP0 WIMAP1 WIMAP2
 demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.sum
@@ -177,11 +182,12 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 		test $$d = 1 && a="$$a -oopurge"; \
 		echo "== demo$$d: windows from tic lines $$w"; \
 		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $$a > $(B)/host/smoke$$d.log 2>&1; \
-		printf '%s\n' "fail stack: overflow" "wait GAMES:/> " "key capslock" \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait GAMES:/> " "key capslock" \
 			"usb DOOM $$a\\r" "wait realtics" "wait stack: " "wait GAMES:/> " > $(B)/smoke$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/smoke$$d.log $(B)/doom.img $(B)/smoke$$d.test \
 			|| exit 1; \
 		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
+		python3 -I tools/demosum.py --first $$(($(SMOKEWIN) + 1)) $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
 		python3 -I tools/demosum.py --draw $(SMOKEWIN) $$w $(B)/host/smoke$$d.log $(B)/smoke$$d.log || exit 1; \
 	done
 	@echo "== the ten pages"; \
@@ -196,8 +202,8 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
 	@for d in 1 2 3; do \
 		echo "== demo$$d, drawn"; \
-		printf 'fail stack: overflow\nwait GAMES:/> \nkey capslock\nusb DOOM -timedemo demo%s -oosum\\r\nwait realtics\nwait stack: \nwait GAMES:/> \n' \
-			$$d > $(B)/full$$d.test; \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait GAMES:/> " "key capslock" \
+			"usb DOOM -timedemo demo$$d -oosum\\r" "wait realtics" "wait stack: " "wait GAMES:/> " > $(B)/full$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
 			|| exit 1; \
 		python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/full$$d.log || exit 1; \

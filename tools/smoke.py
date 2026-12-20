@@ -19,13 +19,14 @@ def main(argv):
     k = int(argv[4]) if len(argv) > 4 else 3
     with open(golden) as f:
         n = sum(1 for l in f if l.startswith("tic "))
-    if n < (k + 2) * w:
+    # k windows apart from each other and from the first: starts from w + 1 (one undrawn line after the first) to
+    # n - 1 - w (a window from S shows its frames on lines S + 1 to S + w, the last being n - 1), each at least
+    # w + 1 after the one before: k points in the room left over
+    room = (n - 1 - w) - (w + 1) - (k - 1) * (w + 1)
+    if room < 0:
         print("smoke: %s has %d tics, too few for %d windows of %d" % (golden, n, k + 1, w), file=sys.stderr)
         return 1
     rng = random.Random(seed)
-    # k windows apart from each other and from the first: sorted starts in [w + 1, n - w - 1), each w + 1 after
-    # the last, chosen as k points in the room left over
-    room = n - w - 1 - (w + 1) - k * (w + 1)
     gaps = sorted(rng.randint(0, room) for _ in range(k))
     starts = [0] + [w + 1 + g + i * (w + 1) for i, g in enumerate(gaps)]
     print(",".join(str(s) for s in starts))

@@ -15,6 +15,9 @@
  * Each checksum is Fletcher's over 16-bit words: A, the words' sum, and B, the sum of A after each word, both kept
  * to 16 bits, printed as B then A. A changed word changes A, and a moved one B. It has no multiply: on the OO-2,
  * FNV-1a's 32-bit multiply a byte cost about 107 M cycles a frame, four times the frame's drawing (D4).
+ * It is weaker than FNV-1a: the sums are mod 2^16, so a word's high byte (a pixel in an odd column) counts its
+ * position only mod 256 words, and some paired changes there cancel. A drawing fault nearly always touches even
+ * columns too, so it is caught (D4's review, D4-5).
  * With -timedemo, DOOM runs one tic a frame, so each line is a tic.
  *
  * -oosum is DOOMSUM for a machine with no environment (the OO-2). Outside a level, each frame prints
@@ -123,9 +126,18 @@ void I_StartFrame(void)
 #ifndef OO_REF
         purging = M_CheckParm("-oopurge") != 0;
         i = M_CheckParm("-oodraw");
-        if (i)
-            for (i++; i < myargc && myargv[i][0] != '-' && nwin < MAXWIN; i++)
-                winat[nwin++] = atol(myargv[i]);
+        if (i) {
+            for (i++; i < myargc && myargv[i][0] != '-'; i++) {
+                if (nwin == MAXWIN)
+                    I_Error("-oodraw: more than %d windows", MAXWIN);
+                winat[nwin] = atol(myargv[i]);
+                if (nwin && winat[nwin] <= winat[nwin - 1])
+                    I_Error("-oodraw: the windows' tic lines must rise");
+                nwin++;
+            }
+            if (!summing)
+                I_Error("-oodraw needs -oosum: windows count the tic lines it prints");
+        }
         i = M_CheckParm("-oowin");
         if (i && i < myargc - 1)
             winlen = atol(myargv[i + 1]);

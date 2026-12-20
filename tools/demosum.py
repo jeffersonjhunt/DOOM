@@ -13,7 +13,8 @@ stopped after them (-ooquit): it needs at least N, and not the demo's end.
 
 --draw W S1,S2,... is for a run drawn only in windows of W tics from tic lines S1, S2, ... (-oodraw, -oowin: host/
 i_video_host.c): every field of every tic but fb, and fb on the lines that show a window's frames, S+1 to S+W. It
-needs the demo's end, and fails if a window shows no frame.
+needs the demo's end. Each window must have drawn: no frame on S+1 to S+W may be 00000000 (nothing drawn yet), and
+they must not all be the frame on line S (the last one drawn before the window). It can't be given with --logic.
 """
 import re
 import sys
@@ -49,7 +50,7 @@ def main(argv):
         i = argv.index("--first")
         first = int(argv[i + 1])
         del argv[i:i + 2]
-    if len(argv) != 3 or (first is not None and first < 1):
+    if len(argv) != 3 or (first is not None and first < 1) or (logic and draw is not None):
         print("usage: demosum.py [--logic] [--first N] [--draw W S1,S2,...] GOLDEN RUN", file=sys.stderr)
         return 2
     try:
@@ -70,15 +71,21 @@ def main(argv):
     if draw is not None:
         w, starts = draw
         shown = set(t for s in starts for t in range(s + 1, s + w + 1))
-        for i in range(min(len(gold), len(run))):
-            if i in shown:
-                drawn += 1
-            else:
-                gold[i] = re.sub(r" fb [0-9a-f]+$", "", gold[i])
-                run[i] = re.sub(r" fb [0-9a-f]+$", "", run[i])
+        drawn = sum(1 for i in range(min(len(gold), len(run))) if i in shown)
         if not drawn:
             print("demosum: no window's frame is in the run", file=sys.stderr)
             return 1
+        fb = [re.search(r" fb ([0-9a-f]+)$", l) for l in run]
+        for s in starts:
+            seen = [fb[t].group(1) for t in range(s + 1, min(s + w + 1, len(run))) if fb[t]]
+            before = fb[s].group(1) if s < len(run) and fb[s] else None
+            if not seen or "00000000" in seen or all(f == before for f in seen):
+                print("demosum: the window from tic %d drew no frame" % s, file=sys.stderr)
+                return 1
+        for i in range(min(len(gold), len(run))):
+            if i not in shown:
+                gold[i] = re.sub(r" fb [0-9a-f]+$", "", gold[i])
+                run[i] = re.sub(r" fb [0-9a-f]+$", "", run[i])
     for i, (g, r) in enumerate(zip(gold, run)):
         if g != r:
             print("demosum: tic %d differs\n  golden: %s\n  run:    %s" % (i, g, r), file=sys.stderr)

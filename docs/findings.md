@@ -513,7 +513,11 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   | --- | --- |
   | DEMO1 headless | 1,059 |
   | DEMO2 headless | 1,257 |
-  | pages | 559 |
+  | DEMO3 headless | 745 |
+  | DEMO1 to DEMO3, first 105 tics drawn | 1,691 |
+  | DEMO1 smoke test, its last window with a cold cache (`-oopurge`) | 1,788 |
+  | DEMO2 and DEMO3 smoke tests | 1,691 |
+  | pages | 555 |
 
 - **Two transcript faults in the tests, not the game:**
   - The headless emulator starts with Caps Lock on, so text typed over USB arrives case-inverted. It never mattered
