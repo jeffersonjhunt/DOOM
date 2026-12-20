@@ -57,8 +57,9 @@ make clean
 - `DOOM.APP` also holds `FXTAB.BIN`, FixedMul's 512 KB quarter-square table (`tools/mkfxtab.py`, from code, not
   the WAD), and the card has `DOOMTEST.816` beside the bundle: the port's assembly against its C references
   (`src/test/doomtest.c`). Type `DOOMTEST` at the `GAMES:/>` prompt.
-- `make profile` runs DEMO1 without drawing on the card and samples where the time goes (`tools/ooprof.py`): the
-  share of samples in each function, and for oocc's helpers the functions that call them. It writes
+- `make profile` runs DEMO1 without drawing on the card and samples where the time goes (`tools/ooprof.py`), from
+  the level's first frame, so the load is left out (`-oolevel`, `ooprof --start`): the share of samples in each
+  function, and for oocc's helpers the functions that call them. It writes
   `build/profile.txt`, and `build/profile.txt.raw`, which `tools/ooprof.py` takes in place of the card to report
   the same run again.
 - `make test` runs `test/doomtest.test` (DOOMTEST passes), then the card's tests made from the reference build's
@@ -85,11 +86,11 @@ make clean
   checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
-  (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window.
+  (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
+  `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`.
 - C is built with `--warnings-as-errors`.
-- **What DOOM prints reaches COM1** through `src/oo2/oosay.c`: the card build sends every `printf` and `vprintf` there
-  (`-Dprintf=OO_printf -Dvprintf=OO_vprintf`), which prints the text and then the same text as an `ESC _` string,
-  which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, presses Caps Lock once (the
+- **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
+  library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, presses Caps Lock once (the
   headless emulator starts with it on), types DOOM on the USB keyboard, and ends on the stack report's last word.
 - **Done for a unit** means `make clean test` passes.
 

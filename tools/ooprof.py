@@ -1,9 +1,10 @@
 """ooprof: where an OO-2 program's time goes, by sampling its program counter in the SDK's emulator.
 
-    python3 -I tools/ooprof.py SDK CARD PROGRAM.816 PROGRAM.lbl PROGRAM.map 'COMMAND LINE' END [MS] [OUT]
+    python3 -I tools/ooprof.py [--start TEXT] SDK CARD PROGRAM.816 PROGRAM.lbl PROGRAM.map 'COMMAND LINE' END [MS] [OUT]
 
 Boots CARD headless, types COMMAND LINE at the shell's prompt, then runs MS milliseconds of machine time at a time
-(default 50) and reads the program counter at each stop, until COM1 prints END. A sample is the function it fell in.
+(default 50) and reads the program counter at each stop, until COM1 prints END. With --start, sampling begins once
+COM1 prints TEXT (DOOM's -oolevel line, so a level's load is left out). A sample is the function it fell in.
 
 OODOS puts each of a program's segments where it chooses, a whole bank or a page in one, so a sample's bank says
 nothing by itself. The first samples in each bank read the code around the program counter (the debugger's fetch)
@@ -27,6 +28,7 @@ MARGIN = 0.1    # how much better the best placement must match than the next: c
 MAXSAMPLES = 50000  # a run that never prints END stops here, and says so
 STACK = 48      # bytes of stack read at a sample, to find a library routine's caller
 PROBES = 6      # samples a bank's placement is checked against
+STARTWAIT = 600 # seconds to wait for --start's text: a level loads in under a minute at full speed
 
 
 def load_oo2test(sdk):
@@ -202,6 +204,9 @@ def caller(stack, where, linkseg, segbank, bankseg, relocs, labs, addrs, mods, m
 
 
 def main(argv):
+    first = None
+    if len(argv) > 1 and argv[0] == "--start":
+        first, argv = argv[1], argv[2:]
     if len(argv) < 7:
         sys.exit(__doc__)
     sdk, card, prog, lbl, mapfile, line, end = argv[:7]
@@ -237,6 +242,15 @@ def main(argv):
     m.command("wait 1000")
     m.command("key capslock")
     m.command("type " + line + "\\r")
+    if first:
+        m.timeout, wait = STARTWAIT, m.timeout
+        try:
+            m.command("until " + first)
+        except Exception:                       # the emulator's time ran out first, or it stopped: no samples
+            m.quit()
+            shutil.rmtree(tmp, ignore_errors=True)
+            sys.exit("ooprof: %r never printed" % first)
+        m.timeout = wait
     regs = re.compile(rb"PC=([0-9A-F]{2}):([0-9A-F]{4}).* S=([0-9A-F]{4})")
     raw = []                                    # (bank, offset, the stack's first STACK bytes)
     windows = collections.defaultdict(list)     # bank: [(offset, bytes)]

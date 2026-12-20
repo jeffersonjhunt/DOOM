@@ -320,8 +320,8 @@ P_CheckSight
     // First check for trivial rejection.
 
     // Determine subsector entries in REJECT table.
-    s1 = (t1->subsector->sector - sectors);
-    s2 = (t2->subsector->sector - sectors);
+    s1 = t1->subsector->sector->secnum;	/* OO-2: sector - sectors, kept at load (#40) */
+    s2 = t2->subsector->sector->secnum;
     pnum = (int32_t)s1*numsectors + s2;	/* OO-2: in 32 bits */
     bytenum = pnum>>3;
     bitnum = 1 << (pnum&7);

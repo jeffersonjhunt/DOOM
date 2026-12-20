@@ -1085,6 +1085,7 @@ void P_UpdateSpecials (void)
     anim_t*	anim;
     int		pic;
     int		i;
+    int		k;	/* OO-2: the frame's place in the animation (#40) */
     line_t*	line;
 
     
@@ -1099,9 +1100,14 @@ void P_UpdateSpecials (void)
     //	ANIMATE FLATS AND TEXTURES GLOBALLY
     for (anim = anims ; anim < lastanim ; anim++)
     {
+	/* OO-2: id's (leveltime/speed + i) % numpics, divided once an animation, then stepped with a wrap: the 32-bit
+	   divide and remainder were 3.7% of game logic's time on the OO-2 (#40) */
+	k = (int)((leveltime/anim->speed + anim->basepic) % anim->numpics);
 	for (i=anim->basepic ; i<anim->basepic+anim->numpics ; i++)
 	{
-	    pic = anim->basepic + ( (leveltime/anim->speed + i)%anim->numpics );
+	    pic = anim->basepic + k;
+	    if (++k == anim->numpics)
+		k = 0;
 	    if (anim->istexture)
 		texturetranslation[i] = pic;
 	    else
