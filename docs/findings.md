@@ -585,3 +585,24 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   less often, not faster. The routine was dropped (the owner, 2026-12-20).
 - **DEMO1's game logic: 7.01 tics a second** (2,439 samples), from 6.67. The sight walk is now 45%.
 
+
+## 20. Input and the main loop (D7, #12)
+
+- **Input** comes from OODOS's events (`in_open` with `INO_TAKE`, `in_read` each tic): `src/oo2/i_input.c`. Keys
+  come as USB HID usages with press, release and the keyboard's repeats (`IEF_REPEAT`, dropped: DOOM wants presses
+  and releases). Ctrl, Shift and Alt come in each event's modifiers. The mouse gives its movement and buttons per
+  event; the driver adds up a tic's movement into one `ev_mouse`, scaled as id's X driver (4 times). With the
+  default sensitivity, 512 counts across is a quarter turn exactly. Gamepads give a button mask; the D-pad and four
+  buttons map to DOOM's keys.
+- **One tic a frame by default** (id's `singletics`, as `-timedemo` runs). The card draws a frame in about 2.5 s of
+  machine time, and runs game logic alone at about 40 tics a second on E1M1 without monsters. With id's catch-up,
+  a frame would be followed by about 90 tics at once.
+- **id's renderer calls `NetUpdate` during a frame**, which reads the input and builds commands. With `singletics`
+  those commands were thrown away, and the mouse's movement with them (key state survives in `gamekeydown`). So
+  `NetUpdate` returns at once under `singletics` (`d_net.c`): it changes no game state.
+- **A key tapped within one tic** would be lost: DOOM reads the keys held when it builds a tic. On the card a drawn
+  frame is a tic of about a second, so any ordinary tap. The driver holds the release of a key pressed in the same
+  tic to the next tic.
+- **The walk test** (`make walktest`): every leg ends against a wall or a barrel, so the holds can be generous,
+  except a 300 ms step back past E1M1's first barrel. It runs in about a minute. Without Space, the player stays
+  at the door (x 1519) and the check fails.

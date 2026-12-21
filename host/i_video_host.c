@@ -257,7 +257,9 @@ void I_StartFrame(void)
 
 void I_InitGraphics(void) {}
 void I_ShutdownGraphics(void) {}
+#ifndef __OODOS__	/* the card's is src/oo2/i_input.c (D7) */
 void I_StartTic(void) {}
+#endif
 void I_UpdateNoBlit(void) {}
 void I_FinishUpdate(void)
 {

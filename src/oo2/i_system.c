@@ -16,6 +16,9 @@
 #include "g_game.h"
 #include "i_system.h"
 #include "fxtab.h"
+#include "i_input.h"
+#include "m_argv.h"
+#include "doomstat.h"
 
 int	mb_used = 6;	/* id's, kept for the defaults file (m_misc.c); the zone is z_zone.c's ZONES banks */
 
@@ -189,6 +192,13 @@ char* I_BundleDir (void)
 void I_Init (void)
 {
     I_InitSound ();
+    I_InputInit ();
+    /* One tic a frame, unless -oorealtime: while the machine is slower than 35 tics a second, DOOM's catch-up would
+     * run seconds of game between pictures, and a key press would carry the player far (the owner, 2026-12-20, #12) */
+    if (!M_CheckParm ("-oorealtime"))
+	singletics = true;
+    if (M_CheckParm ("-nodraw"))	/* id reads it only with -timedemo; make walktest runs a level without drawing */
+	nodrawers = true;
 }
 
 void I_Quit (void)
@@ -198,6 +208,7 @@ void I_Quit (void)
     I_ShutdownMusic ();
     M_SaveDefaults ();
     I_ShutdownGraphics ();
+    I_InputClose ();
     exit (0);
 }
 
@@ -230,5 +241,6 @@ void I_Error (char *error, ...)
 	G_CheckDemoStatus ();
     D_QuitNetGame ();
     I_ShutdownGraphics ();
+    I_InputClose ();
     exit (-1);
 }
