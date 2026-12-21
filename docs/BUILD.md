@@ -62,7 +62,8 @@ make clean
   function, and for oocc's helpers the functions that call them. It writes
   `build/profile.txt`, and `build/profile.txt.raw`, which `tools/ooprof.py` takes in place of the card to report
   the same run again.
-- `make test` runs `test/doomtest.test` (DOOMTEST passes), then the card's tests made from the reference build's
+- `make test` runs `test/doomtest.test` (DOOMTEST passes; it also checks the input driver with scripted events,
+  `src/test/inputtest.c`), then the card's tests made from the reference build's
   goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;
@@ -79,7 +80,13 @@ make clean
     the windows' frames with the host build's run with the same windows (`demosum --draw`);
   - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`.
 
-  It prints each run's stack use. `make test-cards` and `make demotest` run either half alone.
+  It prints each run's stack use.
+
+  Then `make walktest` (D7), about a minute: from E1M1's start, the player walks to the first door by the arrow
+  keys and `.` (strafe), turns a quarter right by the mouse, opens the door with Space and walks through
+  (`test/walk.test`, `-nomonsters -nodraw`). `tools/walkcheck.py` checks the positions DOOM printed (`-oopos`).
+
+  `make test-cards`, `make demotest` and `make walktest` run each part alone.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
   D11 and X7 are accepted.
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
@@ -88,6 +95,9 @@ make clean
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
   `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`.
+- **On the card only** (`src/oo2/`): DOOM runs one tic a frame (id's `singletics`), and `-oorealtime` gives id's
+  catch-up to real time instead (the owner, 2026-12-20, #12); `-nodraw` works without `-timedemo`; `-oopos`
+  prints the player's position every 35 tics (`src/oo2/i_input.c`).
 - C is built with `--warnings-as-errors`.
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
   library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, presses Caps Lock once (the

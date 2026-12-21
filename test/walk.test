@@ -1,0 +1,50 @@
+# D7 (#12): input on the card. From E1M1's start, the player walks to the first door, opens it and walks through,
+# by keys and the mouse; tools/walkcheck.py checks the positions DOOM prints (-oopos). No monsters, no drawing: the
+# game runs at 35 tics a second of machine time (the pace; unpaced it would be about 40), so each leg's 6 s is far longer than it needs. Each leg ends
+# against a wall or a barrel, so its length doesn't matter, except the short step back past the first barrel.
+#   1. up: north to the room's north wall (y -2897)
+#   2. down for 300 ms: back to about y -3040, between the two barrels' rows
+#   3. . (strafe right): east to the room's east wall (x 1327)
+#   4. up: north through the gap in the north wall and up the corridor, sliding along its diagonal wall to the door
+#      (x 1519, the door's line at 1536)
+#   5. the mouse, 512 across: a quarter turn right, to face the door (angle 0)
+#   6. up: against the door, which holds the player
+#   7. Space, tapped: the door opens (it stays open about 4 s of game time)
+#   8. up: through the door and on (past x 1552)
+# The headless emulator starts with Caps Lock on: each test presses it once (D4).
+fail stack: overflow
+fail Error:
+wait SYSTEM:/> 
+sleep 1000
+screen-shows GAMES:/>
+key capslock
+usb DOOM -warp 1 1 -nomonsters -nodraw -oopos\r
+wait y -3616 angle 90
+key down up
+sleep 6000
+key up up
+sleep 1000
+key down down
+sleep 300
+key up down
+sleep 1000
+key down .
+sleep 6000
+key up .
+sleep 1000
+key down up
+sleep 6000
+key up up
+sleep 1000
+mouse move 512 0
+sleep 1000
+key down up
+sleep 6000
+key up up
+sleep 1000
+key space
+sleep 1500
+key down up
+sleep 6000
+key up up
+sleep 2000

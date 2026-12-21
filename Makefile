@@ -61,7 +61,7 @@ all: $(B)/$(NAME).816
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
-	src/oo2/oosay.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+	src/oo2/oosay.c src/oo2/i_input.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
 # p_sight.c's
 OO2OWN   := src/oo2/fixed.s src/oo2/sight.s
@@ -112,14 +112,18 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 	python3 -I tools/mkfxtab.py $@
 
 # DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
-# 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN.
-$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/oosay.c \
-		src/oo2/fixed.s src/oo2/sight.s \
+# 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN. And the input driver (D7) fed
+# scripted events: in DOOMTEST's build alone, OODOS's in_open, in_read, in_close and in_status are renamed to
+# src/test/inputtest.c's stand-ins.
+INPUTSEAM := -Din_open=T_in_open -Din_read=T_in_read -Din_close=T_in_close -Din_status=T_in_status
+$(B)/DOOMTEST.816: src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
+		src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
 		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
 		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
-	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port \
-		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
-		src/oo2/oosay.c src/oo2/fixed.s src/oo2/sight.s $(OO2SDK)/lib/os.lib
+	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX $(INPUTSEAM) -Idoom -Isrc/compat -Isrc/port \
+		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c \
+		doom/p_sight.c src/oo2/fxtab.c src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
+		$(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img
 
@@ -147,7 +151,7 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-test: test-cards demotest
+test: test-cards demotest walktest
 
 # The card tests from D2 and D3: DOOMTEST, the title and two levels
 test-cards: $(B)/doom.img $(TESTS)
@@ -156,6 +160,12 @@ test-cards: $(B)/doom.img $(TESTS)
 		$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
 			|| exit 1; \
 	done
+
+# D7 (#12): input. The player walks from E1M1's start through its first door, by keys and the mouse (test/walk.test);
+# tools/walkcheck.py checks the positions DOOM printed.
+walktest: $(B)/doom.img test/walk.test tools/walkcheck.py
+	$(OO2SDK)/bin/oo2-test --timeout 600 --transcript $(B)/walk.log $(B)/doom.img test/walk.test
+	python3 -I tools/walkcheck.py $(B)/walk.log
 
 # D4: the demos on the card (the owner, 2026-12-19 and 2026-12-20, #9): a smoke test. Each demo runs on the card
 # headless (-nodraw), drawn only in windows of 35 tics (-oodraw): the first, from tic line 0 with the screen wipe,
@@ -277,4 +287,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test test-cards demotest demotest-full profile host goldens hosttest oocheck audit16 clean
+.PHONY: all wad card run test test-cards walktest demotest demotest-full profile host goldens hosttest oocheck audit16 clean

@@ -379,6 +379,10 @@ void NetUpdate (void)
     nowtime = I_GetTime ()/ticdup;
     newtics = nowtime - gametime;
     gametime = nowtime;
+
+    if (singletics)	/* OO-2: one tic a frame reads input in D_DoomLoop; the commands built here were thrown away, and
+			 * the mouse's movement with them (D7) */
+	return;
 	
     if (newtics <= 0) 	// nothing new to update
 	goto listen; 
