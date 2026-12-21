@@ -11,8 +11,9 @@ The card shows the frame doubled (WIDE) in the middle of the 640 x 480 screen: p
 checked at one of its four screen pixels, in turn, and so the doubling is checked too.
 
 A point is used only where its colour differs from each of its four neighbours' (so a picture a pixel off, either
-way, fails), and the points chosen differ among themselves as much as the frame allows: the most different colours
-first, then spread over the frame. A wrong palette entry, offset, pitch or surface fails. Two points of the black bars
+way, fails), and the points chosen differ among themselves as much as the frame allows: one of each colour first, the
+colours taken evenly, then more points taken evenly from the rest, which are in colour order (so they spread over the
+colours, not necessarily over the frame). A wrong palette entry, offset, pitch or surface fails. Two points of the black bars
 above and below are checked too (where the picture's first and last rows would be if it were 20 rows off). This
 refuses to write a script with fewer than MINPOINTS points or MINCOLOURS colours: a pixel test that compares nothing
 must fail.

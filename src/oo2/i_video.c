@@ -10,7 +10,8 @@
  * screens[0] is always the hidden surface. I_FinishUpdate:
  *   - shows it: VID_LAYER names it, from the next frame, and VID_VSYNC waits for that frame to start;
  *   - then has the card copy it into the other surface (COPY, 320 x 200), which is hidden now, and points
- *     screens[0] there.
+ *     screens[0] there, mapped again: a draw command that names a surface takes it back from the program, whose
+ *     address holds no longer (the Programmer's Guide, chapter 8, "The aperture"; D5's review, R1).
  * id draws the status bar and the view's border only when they change, expecting the screen to keep the last frame;
  * the copy keeps that true, on the card and with no time of the CPU's (the owner, 2026-12-21, #10).
  *
@@ -36,7 +37,6 @@
 #define SCROLL		220	/* layer 0's vertical scroll: rows 0-199 in the middle of the 240 shown */
 
 static unsigned surf[2];	/* the two surfaces */
-static byte *frame[2];	/* where each is mapped */
 static int hidden;	/* the one screens[0] is */
 static int open;	/* the display held */
 
@@ -44,7 +44,18 @@ static int open;	/* the display held */
 static void Check (unsigned e, const char *what)
 {
     if (e)
-	I_Error ("I_InitGraphics: %s: error %u", what, e);
+	I_Error ("%s: error %u", what, e);
+}
+
+/* Surface s mapped, at a bank's start with a pitch of 320 (VSF_BANK, OODOS 2.15): screens[0] */
+static void Map (unsigned s)
+{
+    void *a;
+
+    Check (vid_map (s, &a), "vid_map (DOOM's screen)");
+    if ((uint32_t)a & 0xFFFFUL)
+	I_Error ("vid_map: a surface at %06lx, not at a bank's start", (unsigned long)(uint32_t)a);
+    screens[0] = a;
 }
 
 /* The card's mode of 640 x 480 */
@@ -54,12 +65,12 @@ static unsigned Mode640 (void)
     unsigned i, n;
 
     m.len = sizeof m;
-    Check (vid_mode (0, &m), "vid_mode");
+    Check (vid_mode (0, &m), "I_InitGraphics: vid_mode");
     n = m.count;
     for (i = 0; i < n; i++)
     {
 	m.len = sizeof m;
-	Check (vid_mode (i, &m), "vid_mode");
+	Check (vid_mode (i, &m), "I_InitGraphics: vid_mode");
 	if (m.width == 640 && m.height == 480)
 	    return i;
     }
@@ -80,7 +91,7 @@ static void Show (unsigned which, unsigned s)
     l.config = VLT_BITMAP256 | VCF_WIDE;
     l.map = s;
     l.vscroll = SCROLL;
-    Check (vid_layer (&l), "vid_layer");
+    Check (vid_layer (&l), "vid_layer (DOOM's screen)");
 }
 
 void I_ShutdownGraphics (void)
@@ -102,15 +113,14 @@ void I_InitGraphics (void)
     struct vid_info vi;
     struct vid_surface b;
     struct vid_layer l;
-    void *a;
     int i;
 
     vi.len = sizeof vi;
-    Check (vid_info (&vi), "vid_info");
+    Check (vid_info (&vi), "I_InitGraphics: vid_info");
     if ((vi.vfeatures & (VFE_WIDE256 | VFE_BANK)) != (VFE_WIDE256 | VFE_BANK))
 	I_Error ("I_InitGraphics: the video card has no WIDE bitmap or BANK surfaces (firmware %u.%u; 1.1 has both)",
 		 vi.fw_major, vi.fw_minor);
-    Check (vid_openm (Mode640 ()), "vid_openm");
+    Check (vid_openm (Mode640 ()), "I_InitGraphics: vid_openm");
     open = 1;
     atexit (Close);
     for (i = 0; i < 2; i++)
@@ -120,22 +130,20 @@ void I_InitGraphics (void)
 	b.height = FRAMEROWS;
 	b.format = VFMT_I8;
 	b.flags = VSF_CLEAR | VSF_BANK;
-	Check (vid_alloc (&b, &surf[i]), "vid_alloc");
-	Check (vid_map (surf[i], &a), "vid_map");
-	frame[i] = a;
-	if (b.pitch != SCREENWIDTH || ((uint32_t)a & 0xFFFFUL))
-	    I_Error ("I_InitGraphics: a surface's pitch is %u at %06lx (320, at a bank's start, wanted)",
-		     b.pitch, (unsigned long)(uint32_t)a);
+	Check (vid_alloc (&b, &surf[i]), "I_InitGraphics: vid_alloc");
+	if (b.pitch != SCREENWIDTH)
+	    I_Error ("I_InitGraphics: a surface's pitch is %u, not 320", b.pitch);
     }
     /* layer 1 off: only DOOM's on the screen */
     memset (&l, 0, sizeof l);
     l.len = sizeof l;
     l.layer = 1;
     l.which = VLW_ON;
-    Check (vid_layer (&l), "vid_layer");
+    Check (vid_layer (&l), "I_InitGraphics: vid_layer");
     Show (VLW_ON | VLW_CONFIG | VLW_MAP | VLW_SCROLL, surf[1]);
     hidden = 0;
-    screens[0] = frame[0];
+    I_FreeBig (screens[0]);	/* V_Init's screen in RAM, unused from here (D5's review, R5) */
+    Map (surf[0]);
 }
 
 void I_UpdateNoBlit (void)
@@ -162,7 +170,7 @@ void I_FinishUpdate (void)
     if (e)
 	I_Error ("I_FinishUpdate: the card's COPY: error %u", e);
     hidden ^= 1;
-    screens[0] = frame[hidden];
+    Map (surf[hidden]);
 }
 
 void I_SetPalette (byte *palette)

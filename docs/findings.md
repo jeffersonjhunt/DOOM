@@ -625,7 +625,14 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   vertical blank, then has the card COPY it into the other surface, which is hidden now. id draws the status bar
   and the view's border only when they change, so it needs the screen to keep the last frame. In the emulator 60
   copies of 320 × 200 took 20 ms (about a third of a millisecond each), and the flip waits for the next vertical
-  blank: up to 16.7 ms, about 8 on average, small beside today's frames.
+  blank: up to 16.7 ms, about 8 on average, small beside today's frames. Waiting for it also rounds each frame's
+  time up to a whole blank, so `-timedemo`'s and the profile's figures from D5 on don't compare directly with
+  earlier ones (D5's review, R4, accepted as a record).
+- **The frame is mapped again after each copy:** a draw command that names a surface takes it back from the program,
+  whose address then holds no longer (the Programmer's Guide, chapter 8, "The aperture"). The emulator happens to
+  keep it, but a card may move it (D5's review, R1). V_Init's screen in RAM is freed once the card's replace it.
+- **An error while DOOM holds the screen** closes the video before printing, so the message shows on the screen as
+  well as on COM1 (R3).
 - **id keeps the screen's address in three places,** which a flipped screen leaves pointing at the wrong surface:
   the renderer's row table (`ylookup`, made once per view size), the automap's `fb` (once per automap) and the
   wipe's `wipe_scr` (once per wipe). On the first run the status bar's panel, its face and the weapon were missing.
@@ -638,6 +645,10 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   shown (`-oohold N FILE`). The card runs DOOM with the same options and holds the same frame on the screen. Every
   one of the frame's 64,000 pixels matched the host's on E1M1. `tools/mkpixels.py` checks 48 points a frame, each a
   different colour from its four neighbours, as many colours as the frame has, and the two bars.
+- **What `videotest` doesn't check: the double buffering.** Each held frame is the same as the one before it, and
+  the copy leaves both surfaces the same, so a flip that never switched or a copy the wrong way round would pass.
+  Either would show at once in play (tearing, or the frame before), so no guard was built for it (D5's review, R2;
+  the owner, 2026-12-21, by the skill's rule for new guards).
 - **Planted faults,** each caught: the picture a row off (vertical scroll 221) failed the title; no copy after the
   flip failed E1M1's status bar; the palette without the gamma table failed the title.
 - **Caps Lock:** kit 0.15's USB card (firmware 1.2) has no Caps Lock of its own, and the headless emulator starts with
