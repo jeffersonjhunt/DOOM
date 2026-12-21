@@ -596,7 +596,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   buttons map to DOOM's keys.
 - **One tic a frame by default** (id's `singletics`, as `-timedemo` runs). The card draws a frame in about 2.5 s of
   machine time, and runs game logic alone at about 40 tics a second on E1M1 without monsters. With id's catch-up,
-  a frame would be followed by about 90 tics at once.
+  a frame would be followed by about 90 tics at once. One tic a frame is paced to 35 tics a second at most
+  (outside `-timedemo`), so a quick frame never runs the game faster than real time (D7's review, D7-6).
 - **id's renderer calls `NetUpdate` during a frame**, which reads the input and builds commands. With `singletics`
   those commands were thrown away, and the mouse's movement with them (key state survives in `gamekeydown`). So
   `NetUpdate` returns at once under `singletics` (`d_net.c`): it changes no game state.

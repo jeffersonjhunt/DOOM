@@ -1,6 +1,6 @@
 # D7 (#12): input on the card. From E1M1's start, the player walks to the first door, opens it and walks through,
 # by keys and the mouse; tools/walkcheck.py checks the positions DOOM prints (-oopos). No monsters, no drawing: the
-# game runs at about 40 tics a second of machine time, so each leg's 6 s is far longer than it needs. Each leg ends
+# game runs at 35 tics a second of machine time (the pace; unpaced it would be about 40), so each leg's 6 s is far longer than it needs. Each leg ends
 # against a wall or a barrel, so its length doesn't matter, except the short step back past the first barrel.
 #   1. up: north to the room's north wall (y -2897)
 #   2. down for 300 ms: back to about y -3040, between the two barrels' rows
