@@ -23,7 +23,8 @@ The target is 30 frames a second ([docs/requirements.md](docs/requirements.md)).
 
 The work is tracked as issues in this repository, on the DOOM board.
 
-Builds with the **OO-2 SDK 0.3.0** (OODOS 2.13's card, oocc 1.10).
+Builds with the **OO-2 SDK 0.3.0** (oocc 1.10), with OODOS 2.15 and kit `oo2/0.15` in place of its card and
+emulator until an SDK release carries them ([docs/BUILD.md](docs/BUILD.md#the-oo-2-sdk)).
 
 ## The game data
 

@@ -1333,6 +1333,7 @@ void AM_Drawer (void)
 {
     if (!automapactive) return;
 
+    fb = screens[0];	/* OO-2: the screen changes each frame (two surfaces flipped, src/oo2/i_video.c) */
     AM_clearFB(BACKGROUND);
     if (grid)
 	AM_drawGrid(GRIDCOLORS);

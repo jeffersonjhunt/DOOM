@@ -284,6 +284,7 @@ wipe_ScreenWipe
 	wipe_scr = screens[0];
 	(*wipes[wipeno*3])(width, height, ticks);
     }
+    wipe_scr = screens[0];	/* OO-2: the screen changes each frame (two surfaces flipped, src/oo2/i_video.c) */
 
     // do a piece of wipe-in
     V_MarkRect(0, 0, width, height);

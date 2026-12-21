@@ -56,22 +56,22 @@ all: $(B)/$(NAME).816
 
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. -m writes the map, -Ln the labels (the debugger's --symbols).
-# DOOM for the OO-2: id's game code, i_main.c, the OO-2's system and network layers (src/oo2/), the headless video and
-# sound for now (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
+# DOOM for the OO-2: id's game code, i_main.c, the OO-2's system, network, input and video layers (src/oo2/), the
+# test options and the headless sound for now (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
-	src/oo2/oosay.c src/oo2/i_input.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
 # p_sight.c's
 OO2OWN   := src/oo2/fixed.s src/oo2/sight.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
 # printf and vprintf go to src/oo2/oosay.c, which copies what they print to COM1 (OODOS 2.13, #41)
-OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 \
+OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -Ihost \
 	-I$(GEN)
 vpath %.c src/oo2 src/port host doom
 
-$(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
+$(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h src/oo2/*.h host/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
 	@mkdir -p $(B)/oo2
 	$(OO2SDK)/bin/cc65 $(OO2FLAGS) -I $(OO2SDK)/include -o $@ $<
 
@@ -151,7 +151,7 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-test: test-cards demotest walktest
+test: test-cards demotest walktest videotest
 
 # The card tests from D2 and D3: DOOMTEST, the title and two levels
 test-cards: $(B)/doom.img $(TESTS)
@@ -163,6 +163,24 @@ test-cards: $(B)/doom.img $(TESTS)
 
 # D7 (#12): input. The player walks from E1M1's start through its first door, by keys and the mouse (test/walk.test);
 # tools/walkcheck.py checks the positions DOOM printed.
+# D5 (#10): the screen. The host build draws three frames and keeps each (-oohold N FILE): the title, the main menu
+# (Escape posted at frame 2, -ookey), and E1M1's first with its status bar; all one tic a frame (-oosingle), so the
+# card draws the same ones. tools/mkpixels.py makes a test of each that starts DOOM on the card with the same options
+# and checks its screen at points chosen to differ in colour from each other and from their neighbours.
+VIDEOSHOTS := title menu level
+VIDEOOPTS_title := -oosingle -oohold 3
+VIDEOOPTS_menu  := -oosingle -ookey 2 27 -oohold 6
+VIDEOOPTS_level := -warp 1 1 -oosingle -oohold 3
+$(B)/video/%.raw: $(B)/host/doom $(B)/host/title.log
+	@mkdir -p $(B)/video
+	HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $(VIDEOOPTS_$*) $@ > /dev/null
+$(B)/video/%.test: $(B)/video/%.raw tools/mkpixels.py
+	python3 -I tools/mkpixels.py $< "$(VIDEOOPTS_$*)" $(lastword $(VIDEOOPTS_$*)) $@ $(DOOMERRORS)
+videotest: $(B)/doom.img $(VIDEOSHOTS:%=$(B)/video/%.test)
+	@for t in $(VIDEOSHOTS); do echo "== the screen: $$t"; \
+		$(OO2SDK)/bin/oo2-test --timeout 300 --transcript $(B)/video/$$t.log $(B)/doom.img $(B)/video/$$t.test \
+		|| exit 1; done
+
 walktest: $(B)/doom.img test/walk.test tools/walkcheck.py
 	$(OO2SDK)/bin/oo2-test --timeout 600 --transcript $(B)/walk.log $(B)/doom.img test/walk.test
 	python3 -I tools/walkcheck.py $(B)/walk.log
@@ -202,7 +220,7 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 		test $$d = 1 && a="$$a -oopurge"; \
 		echo "== demo$$d: windows from tic lines $$w"; \
 		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $$a > $(B)/host/smoke$$d.log 2>&1; \
-		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" "key capslock" \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" \
 			"usb DOOM $$a\\r" "wait realtics" "wait above)" > $(B)/smoke$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/smoke$$d.log $(B)/doom.img $(B)/smoke$$d.test \
 			|| exit 1; \
@@ -222,7 +240,7 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
 	@for d in 1 2 3; do \
 		echo "== demo$$d, drawn"; \
-		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" "key capslock" \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" \
 			"usb DOOM -timedemo demo$$d -oosum\\r" "wait realtics" "wait above)" > $(B)/full$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
 			|| exit 1; \
@@ -231,7 +249,7 @@ demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
 
 host: $(B)/host/doom
 
-$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) src/port/oodata.h $(GEN)/actions.h Makefile | $(B)
+$(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) host/i_video_host.h src/port/oodata.h $(GEN)/actions.h Makefile | $(B)
 	mkdir -p $(B)/host
 	$(HOSTCC) $(HOSTCFLAGS) -Idoom -Isrc/port -I$(GEN) -o $@ $(DOOMSRC) $(HOSTSRC) -lm
 
@@ -249,7 +267,7 @@ $(OOWAD): tools/mkoowad.c doom/info.c doom/tables.c $(wildcard doom/*.h) src/por
 # The goldens: the reference build's checksums, made in Docker (tools/ref/goldens.sh). From the WAD: build/ only.
 goldens: $(B)/goldens/demo1.sum
 
-$(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) $(WAD) | $(B)
+$(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) host/i_video_host.h $(WAD) | $(B)
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
 # The three demos on the host build, each compared with the goldens on every tic.
@@ -287,4 +305,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test test-cards walktest demotest demotest-full profile host goldens hosttest oocheck audit16 clean
+.PHONY: all wad card run test test-cards walktest videotest demotest demotest-full profile host goldens hosttest oocheck audit16 clean

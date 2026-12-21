@@ -22,7 +22,7 @@ mkdir -p "$W/ref" "$OUT"
 git archive "$REF" doom | tar -x -C "$W/ref"
 patch -s -p1 -d "$W/ref/doom" < tools/ref/ref.patch
 rm "$W/ref/doom/i_video.c" "$W/ref/doom/i_sound.c"
-cp host/*.c "$W/ref/doom/"
+cp host/*.c host/*.h "$W/ref/doom/"
 ln -s "$(cd "$(dirname "$WAD")" && pwd -P)/$(basename "$WAD")" "$W/ref/doom.wad"   # tar -h below follows it: no copy
 cat > "$W/ref/run.sh" <<'RUN'
 set -e

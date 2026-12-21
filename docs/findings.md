@@ -610,3 +610,37 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **The walk test** (`make walktest`): every leg ends against a wall or a barrel, so the holds can be generous,
   except a 300 ms step back past E1M1's first barrel. It runs in about a minute. Without Space, the player stays
   at the door (x 1519) and the check fails.
+
+## 21. The screen (D5, #10)
+
+- **On OODOS 2.15 and kit `oo2/0.15`,** which no SDK release carries yet: a copy of SDK 0.3.0 with them in place
+  ([BUILD.md](BUILD.md#the-oo-2-sdk)). OODOS 2.13 passes any CONFIG byte through, so WIDE works on it with kit 0.15,
+  but it refuses `VSF_BANK`. Its surfaces then land wherever they fit (a probe's at `$F0C800` and `$F1C200`), and a
+  frame drawn by pointer stopped on the screen exactly where its surface crossed a bank. On 2.15 both frames map at a
+  bank's start (`$F10000` and `$F30000`), pitch 320.
+- **`src/oo2/i_video.c`:** the screen in the card's 640 × 480 mode; two 320 × 240 I8 `VSF_BANK` surfaces; layer 0
+  bitmap 256 with `VCF_WIDE`, its vertical scroll 220, so DOOM's 200 rows show in the middle with 20 black rows
+  (40 lines) above and below. `screens[0]` is the hidden surface: id draws straight into the card's memory.
+- **The flip, then the card's copy.** `I_FinishUpdate` names the frame just drawn in `VID_LAYER`, waits for the
+  vertical blank, then has the card COPY it into the other surface, which is hidden now. id draws the status bar
+  and the view's border only when they change, so it needs the screen to keep the last frame. In the emulator 60
+  copies of 320 × 200 took 20 ms (about a third of a millisecond each), and the flip waits for the next vertical
+  blank: up to 16.7 ms, about 8 on average, small beside today's frames.
+- **id keeps the screen's address in three places,** which a flipped screen leaves pointing at the wrong surface:
+  the renderer's row table (`ylookup`, made once per view size), the automap's `fb` (once per automap) and the
+  wipe's `wipe_scr` (once per wipe). On the first run the status bar's panel, its face and the weapon were missing.
+  Each now follows `screens[0]`: `R_SetupFrame` remakes the row table when the screen has moved, `AM_Drawer` and
+  `wipe_ScreenWipe` take it every call (each marked `OO-2`).
+- **The palette** goes through id's gamma table, as id's own drivers did; table 0 isn't identity (it adds 1 to each
+  value). The card's entries are 12-bit, each component's top 4 bits.
+- **Pixel checks** (`make videotest`). The host build draws the title, the main menu and E1M1's first frame (with
+  its status bar), one tic a frame (`-oosingle`, which the card runs by default), and keeps each with its palette as
+  shown (`-oohold N FILE`). The card runs DOOM with the same options and holds the same frame on the screen. Every
+  one of the frame's 64,000 pixels matched the host's on E1M1. `tools/mkpixels.py` checks 48 points a frame, each a
+  different colour from its four neighbours, as many colours as the frame has, and the two bars.
+- **Planted faults,** each caught: the picture a row off (vertical scroll 221) failed the title; no copy after the
+  flip failed E1M1's status bar; the palette without the gamma table failed the title.
+- **Caps Lock:** kit 0.15's USB card (firmware 1.2) has no Caps Lock of its own, and the headless emulator starts with
+  it off, so the tests no longer press it.
+- **The data bank** had 53 bytes too few for a 512-byte palette buffer, so it is on the heap.
+

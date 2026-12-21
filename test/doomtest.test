@@ -4,6 +4,5 @@ fail Error:
 wait SYSTEM:/> 
 sleep 1000
 screen-shows GAMES:/>
-key capslock
 usb DOOMTEST\r
 wait doomtest: PASS
