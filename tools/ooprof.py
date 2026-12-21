@@ -237,10 +237,9 @@ def main(argv):
             "--sd", copy, "--halt", "--timeout", "86400"]
     m = t.Machine(args, 3600)
     # COM1's own prompt (OODOS 2.13: the screen's never reaches COM1); then the program is typed on the screen's
-    # USB keyboard, with one press of Caps Lock first, as the headless emulator starts with it on
+    # USB keyboard
     m.command("until SYSTEM:/>")
     m.command("wait 1000")
-    m.command("key capslock")
     m.command("type " + line + "\\r")
     if first:
         m.timeout, wait = STARTWAIT, m.timeout

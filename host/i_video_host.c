@@ -46,6 +46,16 @@
  * -oolevel prints "oolevel: loaded" once, at the first frame with a level set up, so make profile can start
  * sampling there and leave the level's load out (tools/ooprof.py --start, #40).
  *
+ * -oohold N [FILE] stops DOOM at the start of its frame N + 1 (counted from 1), the frame N drawn last, and prints
+ *     oohold N
+ * The host writes that frame and its palette as shown, through the gamma table (64,000 bytes, then 768), to FILE
+ * and ends; the card keeps it on the screen until it is switched off, for a test's pixel steps (D5,
+ * tools/mkpixels.py). -ookey F K posts key K (a
+ * number, doomdef.h's: 27 is Escape) down at the start of frame F and up at frame F + 1, on both: the menu's test.
+ *
+ * On the card (D5) the video itself is src/oo2/i_video.c's; it calls I_SumFrame and I_NotePalette here
+ * (i_video_host.h), and this file's own I_InitGraphics, I_FinishUpdate and the rest are the host's.
+ *
  * The sums are 32 bits on every machine (uint32_t, not unsigned: an int is 16 bits under oocc). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +71,9 @@
 #include "m_argv.h"
 #include "w_wad.h"
 #include "z_zone.h"
+#include "d_event.h"
+#include "d_main.h"
+#include "i_video_host.h"
 
 extern int prndindex;
 extern boolean singletics;	/* d_main.c's: -timedemo's one tic a frame */
@@ -74,6 +87,11 @@ static long quitafter;	/* -ooquit's N, or 0 */
 static long frames;
 static int purging;	/* -oopurge */
 static int levelmark;	/* -oolevel: print one line at the first frame of a loaded level, for make profile (#40) */
+static long holdat;	/* -oohold's N, or 0 */
+static char *holdfile;	/* -oohold's FILE (the host's) */
+static long keyat;	/* -ookey's F, or 0 */
+static int keycode;	/* -ookey's K */
+static long framesin;	/* the frames started, for -oohold and -ookey */
 extern boolean nodrawers;	/* g_game.c's: -nodraw */
 #ifndef OO_REF
 #define MAXWIN 16
@@ -128,6 +146,17 @@ void I_StartFrame(void)
         if (M_CheckParm("-oosingle"))
             singletics = true;
         levelmark = M_CheckParm("-oolevel") != 0;
+        i = M_CheckParm("-oohold");
+        if (i && i < myargc - 1) {
+            holdat = atol(myargv[i + 1]);
+            if (i < myargc - 2 && myargv[i + 2][0] != '-')
+                holdfile = myargv[i + 2];
+        }
+        i = M_CheckParm("-ookey");
+        if (i && i < myargc - 2) {
+            keyat = atol(myargv[i + 1]);
+            keycode = atoi(myargv[i + 2]);
+        }
 #ifndef OO_REF
         purging = M_CheckParm("-oopurge") != 0;
         i = M_CheckParm("-oodraw");
@@ -188,6 +217,19 @@ void I_StartFrame(void)
 #else
     (void)nodrawers;
 #endif
+    framesin++;
+    if (holdat && framesin == holdat + 1) {
+        printf("oohold %ld\n", holdat);
+        I_HoldScreen(holdfile);
+    }
+    if (keyat && (framesin == keyat || framesin == keyat + 1)) {
+        event_t ev;
+
+        ev.type = framesin == keyat ? ev_keydown : ev_keyup;
+        ev.data1 = keycode;
+        ev.data2 = ev.data3 = 0;
+        D_PostEvent(&ev);
+    }
     if (levelmark && gamestate == GS_LEVEL && thinkercap.next) {
         printf("oolevel: loaded\n");
         levelmark = 0;
@@ -255,13 +297,8 @@ void I_StartFrame(void)
            (unsigned long)done(&h), (unsigned long)frame);
 }
 
-void I_InitGraphics(void) {}
-void I_ShutdownGraphics(void) {}
-#ifndef __OODOS__	/* the card's is src/oo2/i_input.c (D7) */
-void I_StartTic(void) {}
-#endif
-void I_UpdateNoBlit(void) {}
-void I_FinishUpdate(void)
+/* The frame just drawn, before it is shown: its checksum, with the palette, for the next tic line */
+void I_SumFrame(void)
 {
     fletcher_t f = { 1, 0 };
 
@@ -271,5 +308,35 @@ void I_FinishUpdate(void)
     words(&f, palette_shown, 768);
     frame = done(&f);
 }
+
+/* The palette id asked for, as id gave it (before any gamma): the checksum's */
+void I_NotePalette(byte *palette) { memcpy(palette_shown, palette, sizeof(palette_shown)); }
+
 void I_ReadScreen(byte *scr) { memcpy(scr, screens[0], (size_t)SCREENWIDTH * SCREENHEIGHT); }
-void I_SetPalette(byte *palette) { memcpy(palette_shown, palette, sizeof(palette_shown)); }
+
+#ifndef __OODOS__	/* the card's are src/oo2/i_video.c (D5) and src/oo2/i_input.c (D7) */
+void I_InitGraphics(void) {}
+void I_ShutdownGraphics(void) {}
+void I_StartTic(void) {}
+void I_UpdateNoBlit(void) {}
+void I_FinishUpdate(void) { I_SumFrame(); }
+void I_SetPalette(byte *palette) { I_NotePalette(palette); }
+
+/* -oohold: the last frame and its palette to FILE, and DOOM ends */
+void I_HoldScreen(char *file)
+{
+    FILE *f;
+    byte shown[768];
+    int i;
+
+    if (!file)
+        I_Error("-oohold N FILE: the host needs FILE");
+    for (i = 0; i < 768; i++)	/* the colours shown: through the gamma table, as id's drivers and the card's */
+        shown[i] = gammatable[usegamma][palette_shown[i]];
+    f = fopen(file, "wb");
+    if (!f || fwrite(screens[0], 1, (size_t)SCREENWIDTH * SCREENHEIGHT, f) != (size_t)SCREENWIDTH * SCREENHEIGHT
+        || fwrite(shown, 1, 768, f) != 768 || fclose(f))
+        I_Error("-oohold: can't write %s", file);
+    exit(0);
+}
+#endif

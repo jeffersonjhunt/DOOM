@@ -15,6 +15,18 @@
   ```
 - The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
+- **From D5 (#10), until an SDK release carries them:** the screen needs OODOS 2.15 (`VSF_BANK`, the pitch promised,
+  `VCF_WIDE`) and kit `oo2/0.15` (the video card's firmware 1.1). Use a copy of SDK 0.3.0 with:
+  - `bin/ooe-emulator`: ooe-6502's `emulator` target, built at d134edb (its main, with kit 0.15);
+  - `share/oo2/kit/oo2/0.15/`: that tree's `oo2/0.15/`, held to its MANIFEST's sums;
+  - `share/oo2/card/oodos2-2.15.img`: oodos's `make -C oodos2 card` at 704752a (OODOS 2.15);
+  - `include/os.h`, `asminc/os.inc`: that tree's `oodos2/include/`; `lib/os.lib`: its `oodos2/lib`, built with
+    `make oslib OOCC=$OO2SDK` (this SDK's own oocc);
+  - in `share/oo2/sdk.conf`: `KIT=oo2/0.15`, `MACHINE=share/oo2/kit/oo2/0.15/oo-2.machine`,
+    `CARD=share/oo2/card/oodos2-2.15.img`.
+
+  On kit 0.15 the headless emulator starts with Caps Lock off (the USB card's firmware 1.2), so the tests no longer
+  press it.
 
 ## The WAD
 
@@ -86,7 +98,13 @@ make clean
   keys and `.` (strafe), turns a quarter right by the mouse, opens the door with Space and walks through
   (`test/walk.test`, `-nomonsters -nodraw`). `tools/walkcheck.py` checks the positions DOOM printed (`-oopos`).
 
-  `make test-cards`, `make demotest` and `make walktest` run each part alone.
+  Then `make videotest` (D5), about a minute and a half: the screen. The host build draws three frames and keeps
+  each (`-oohold N FILE`): the title, the main menu (Escape posted by `-ookey`), and E1M1's first frame with its
+  status bar, all one tic a frame. `tools/mkpixels.py` makes a test of each (`build/video/`) that starts DOOM on the
+  card with the same options and checks its screen at 48 points. Each point differs in colour from its four
+  neighbours, and the points differ from each other as far as the frame allows. The two black bars are checked too.
+
+  `make test-cards`, `make demotest`, `make walktest` and `make videotest` run each part alone.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
   D11 and X7 are accepted.
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
@@ -94,14 +112,15 @@ make clean
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
-  `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`.
+  `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`; `-oohold N [FILE]`
+  stops at frame N + 1's start: the host writes frame N and its palette as shown to FILE, and the card keeps it on
+  the screen; `-ookey F K` posts key K down at frame F and up at F + 1.
 - **On the card only** (`src/oo2/`): DOOM runs one tic a frame (id's `singletics`), and `-oorealtime` gives id's
   catch-up to real time instead (the owner, 2026-12-20, #12); `-nodraw` works without `-timedemo`; `-oopos`
   prints the player's position every 35 tics (`src/oo2/i_input.c`).
 - C is built with `--warnings-as-errors`.
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
-  library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, presses Caps Lock once (the
-  headless emulator starts with it on), types DOOM on the USB keyboard, and ends on the stack report's last word.
+  library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, types DOOM on the USB keyboard, and ends on the stack report's last word.
 - **Done for a unit** means `make clean test` passes.
 
 ## The host build and the demos

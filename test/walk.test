@@ -11,13 +11,11 @@
 #   6. up: against the door, which holds the player
 #   7. Space, tapped: the door opens (it stays open about 4 s of game time)
 #   8. up: through the door and on (past x 1552)
-# The headless emulator starts with Caps Lock on: each test presses it once (D4).
 fail stack: overflow
 fail Error:
 wait SYSTEM:/> 
 sleep 1000
 screen-shows GAMES:/>
-key capslock
 usb DOOM -warp 1 1 -nomonsters -nodraw -oopos\r
 wait y -3616 angle 90
 key down up

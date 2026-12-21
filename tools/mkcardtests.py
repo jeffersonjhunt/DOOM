@@ -35,8 +35,7 @@ def main(argv):
     def test(name, args, waits):
         with open("%s/%s.test" % (out, name), "w") as f:
             f.write("# Made by tools/mkcardtests.py from the goldens and the host's start-up: never edit.\n")
-            # The headless emulator starts with Caps Lock on: one press, so DOOM gets the case typed
-            f.write("fail Error:\nfail stack: overflow\nwait %s\nsleep 1000\nscreen-shows GAMES:/>\nkey capslock\nusb DOOM %s\\r\n" % (PROMPT, args))
+            f.write("fail Error:\nfail stack: overflow\nwait %s\nsleep 1000\nscreen-shows GAMES:/>\nusb DOOM %s\\r\n" % (PROMPT, args))
             # The stack report's last word: a wait stops the run where its text appears, so wait for the line's end
             for w in waits + ["above)"]:
                 f.write("wait %s\n" % w)

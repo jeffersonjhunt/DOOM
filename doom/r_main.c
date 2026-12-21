@@ -40,6 +40,8 @@ static const char rcsid[] = "$Id: r_main.c,v 1.5 1997/02/03 22:45:12 b1 Exp $";
 
 #include "r_local.h"
 #include "r_sky.h"
+#include "v_video.h"	/* OO-2: screens, for R_SetupFrame */
+extern byte**	ylookup;	/* OO-2: r_draw.c's, for R_SetupFrame */
 
 
 
@@ -851,6 +853,10 @@ void R_SetupFrame (player_t* player)
 {		
     int		i;
     
+    /* OO-2: the screen changes each frame (two surfaces flipped, src/oo2/i_video.c), so the rows' pointers follow it */
+    if (ylookup[0] != screens[0] + viewwindowy*SCREENWIDTH)
+	R_InitBuffer (scaledviewwidth, viewheight);
+
     viewplayer = player;
     viewx = player->mo->x;
     viewy = player->mo->y;

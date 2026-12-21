@@ -191,15 +191,19 @@ In three pull requests (the owner, 2026-12-18, on #7):
 
 ## D5 — Video and the 2D screens
 
-- `i_video` over S2's tile frame buffer:
-  - `I_FinishUpdate` flips the buffers;
-  - `I_SetPalette` writes the 12-bit `PLAYPAL` that `tools/` made;
-  - `V_DrawPatch` and the rest draw into the tile layout.
+On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doubled), a pitch of exactly 320 and
+`VSF_BANK` surfaces (the owner, 2026-12-20 and 2026-12-21, #10; requirement V1). Two pull requests (the owner,
+2026-12-21): the driver and the pixel checks, then the pages and the wipe.
+
+- `i_video` on the card: two 320×240 surfaces in the WIDE layer, centred by its vertical scroll. DOOM draws straight
+  into the hidden one (`screens[0]` points at it), and none of id's drawing changes.
+  - `I_FinishUpdate` flips the surfaces at vertical blank, then the card copies the frame shown into the hidden one
+    (its COPY), as id expects the screen to keep the last frame (the owner, 2026-12-21);
+  - `I_SetPalette` writes id's palette, through the gamma table, as the card's 12-bit entries.
 - The title, menus, status bar, intermission, finale and automap.
-- **The ten full-screen pictures** (`TITLEPIC`, `CREDIT`, `HELP1`, the intermission maps and the rest; 68,168
-  bytes each, over 64 KB) go straight into the video card: a build tool cooks each into the card's layout, in a file
-  on the card's volume, and the game loads it into a surface with `vid_fload`, a DMA load from an open file. They
-  never pass through program RAM (the owner, 2026-12-18, on #7).
+- **The ten full-screen pictures** (`TITLEPIC`, `CREDIT`, `HELP1`, the intermission maps and the rest; 64,000 bytes
+  each once cooked) load straight into the frame's surface with `vid_fload`, a DMA load from their file on the
+  card's volume. They never pass through program RAM (the owner, 2026-12-18, on #7).
 - The melt wipe (`f_wipe`) is kept if it measures under a second; otherwise a palette fade, *ask*.
 - **Done:** pixel checks on the title, the main menu and the status bar pass against the host build's images.
 
