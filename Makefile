@@ -112,14 +112,18 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 	python3 -I tools/mkfxtab.py $@
 
 # DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
-# 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN.
-$(B)/DOOMTEST.816: src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c src/oo2/oosay.c \
-		src/oo2/fixed.s src/oo2/sight.s \
+# 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN. And the input driver (D7) fed
+# scripted events: in DOOMTEST's build alone, OODOS's in_open, in_read and in_close are renamed to
+# src/test/inputtest.c's stand-ins.
+INPUTSEAM := -Din_open=T_in_open -Din_read=T_in_read -Din_close=T_in_close
+$(B)/DOOMTEST.816: src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
+		src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
 		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
 		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
-	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port \
-		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
-		src/oo2/oosay.c src/oo2/fixed.s src/oo2/sight.s $(OO2SDK)/lib/os.lib
+	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX $(INPUTSEAM) -Idoom -Isrc/compat -Isrc/port \
+		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c \
+		doom/p_sight.c src/oo2/fxtab.c src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
+		$(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img
 

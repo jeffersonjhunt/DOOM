@@ -14,7 +14,9 @@
  * FixedMul's reference is m_fixed.c's C, FixedMulC; FixedDiv's is FixedDivC. FixedDiv is also checked at its clamp's
  * boundary, |a| >> 14 against |b| and one either side, with and without bit 30 of |b|'s range. The pairs where the C
  * calls I_Error are left out (divides): INT_MIN by any b from -65536 to 65535, where the assembly gives the quotient's
- * low 32 bits; DOOM never divides INT_MIN in play (spikes/s1/README.md). */
+ * low 32 bits; DOOM never divides INT_MIN in play (spikes/s1/README.md).
+ *
+ * And the card's input driver, src/oo2/i_input.c, fed scripted events (src/test/inputtest.c, D7). */
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -29,6 +31,7 @@ fixed_t FixedMulC (fixed_t a, fixed_t b);
 fixed_t FixedDivC (fixed_t a, fixed_t b);
 int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node);	/* src/oo2/sight.s */
 int P_DivlineSideC (fixed_t x, fixed_t y, divline_t* node);	/* p_sight.c's, id's */
+unsigned long InputTest (unsigned long* checks);	/* src/test/inputtest.c */
 
 /* p_sight.c, linked for P_DivlineSideC, names the level's data: never used here */
 seg_t*		segs;
@@ -285,6 +288,7 @@ int main (void)
     printf ("doomtest: FixedDiv, none clamped, %lu ms; its C, %lu ms\n", timeit (FixedDiv), timeit (FixedDivC));
     testlines ();
     printf ("doomtest: P_DivlineSide, %lu ms; its C, %lu ms\n", timeside (P_DivlineSide), timeside (P_DivlineSideC));
+    failed += InputTest (&checks);
     if (failed)
     {
         printf ("doomtest: FAIL %lu of %lu\n", failed, checks);

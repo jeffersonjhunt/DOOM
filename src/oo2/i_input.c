@@ -6,7 +6,8 @@
  *   can take a second, so this is any ordinary tap. Ctrl, Shift and Alt come from the event's modifiers: a change there
  *   posts DOOM's RCTRL, RSHIFT or RALT, whichever side is held.
  * - The mouse: its buttons and the movement of a tic, as one ev_mouse a tic, scaled as id's X driver did (4 times
- *   the movement, up the screen positive). With the default sensitivity, 512 counts across turn the player 90
+ *   the movement, up the screen positive). A button pressed and released within one tic is posted held, and
+ *   released at the next tic, as a key is. With the default sensitivity, 512 counts across turn the player 90
  *   degrees exactly.
  * - Gamepads, simply (the owner, 2026-12-20): the D-pad as the arrows; A fire, B use, X run, Y strafe.
  *
@@ -15,7 +16,9 @@
  *
  * -oopos prints the player's position each 35 tics while a level is on:
  *     oopos tic T x X y Y angle A
- * X and Y in whole map units, A in degrees. make walktest checks it (tools/walkcheck.py). */
+ * X and Y in whole map units, A in degrees. make walktest checks it (tools/walkcheck.py).
+ *
+ * DOOMTEST checks the driver tic by tic with scripted events (src/test/inputtest.c). */
 
 #include <stdio.h>
 #include <os.h>
@@ -30,6 +33,7 @@ static boolean	opened;
 static int	posmark;	/* -oopos */
 static uint8_t	mods;		/* the modifiers held, USB HID's order */
 static uint16_t	mbuttons;	/* id's mouse buttons held */
+static boolean	mrelease;	/* a click within a tic: its release posted at the next */
 static uint16_t	pbuttons;	/* gamepad 0's buttons held */
 
 #define TAPS	16
@@ -140,6 +144,7 @@ void I_StartTic (void)
     unsigned	done, i, b;
     int		dx = 0, dy = 0, moved = 0;
     uint16_t	nowm = mbuttons;
+    uint16_t	downm = 0;	/* the buttons down at any event this tic */
     struct in_event*	e;
 
     Position ();
@@ -147,6 +152,11 @@ void I_StartTic (void)
 	Post (ev_keyup, held[i], 0, 0);
     nheld = 0;
     npressed = 0;
+    if (mrelease)
+    {
+	Post (ev_mouse, mbuttons, 0, 0);
+	mrelease = false;
+    }
     if (!opened)
 	return;
     for (;;)
@@ -171,6 +181,7 @@ void I_StartTic (void)
 		dy += e->y;
 		/* HID: bit 0 left, 1 right, 2 middle; id: 1 left (fire), 2 middle, 4 right (as X's buttons 1-3) */
 		nowm = (e->code & 1) | ((e->code & 4) >> 1) | ((e->code & 2) << 1);
+		downm |= nowm;
 		moved = 1;
 		break;
 	      case IEK_PAD:
@@ -189,6 +200,8 @@ void I_StartTic (void)
     if (moved)
     {
 	mbuttons = nowm;
-	Post (ev_mouse, mbuttons, dx << 2, -dy << 2);
+	Post (ev_mouse, nowm | downm, dx << 2, -dy << 2);
+	if (downm & ~nowm)
+	    mrelease = true;	/* clicked within the tic: held until the next */
     }
 }

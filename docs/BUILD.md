@@ -62,7 +62,8 @@ make clean
   function, and for oocc's helpers the functions that call them. It writes
   `build/profile.txt`, and `build/profile.txt.raw`, which `tools/ooprof.py` takes in place of the card to report
   the same run again.
-- `make test` runs `test/doomtest.test` (DOOMTEST passes), then the card's tests made from the reference build's
+- `make test` runs `test/doomtest.test` (DOOMTEST passes; it also checks the input driver with scripted events,
+  `src/test/inputtest.c`), then the card's tests made from the reference build's
   goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;

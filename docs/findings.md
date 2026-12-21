@@ -601,8 +601,11 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   those commands were thrown away, and the mouse's movement with them (key state survives in `gamekeydown`). So
   `NetUpdate` returns at once under `singletics` (`d_net.c`): it changes no game state.
 - **A key tapped within one tic** would be lost: DOOM reads the keys held when it builds a tic. On the card a drawn
-  frame is a tic of about a second, so any ordinary tap. The driver holds the release of a key pressed in the same
-  tic to the next tic.
+  frame is a tic of about a second, so any ordinary tap. The driver holds the release of a key, or of a mouse button,
+  pressed in the same tic to the next tic. DOOMTEST checks it, tic by tic, with scripted events
+  (`src/test/inputtest.c`): a test on the emulator couldn't. Its own key and click reach DOOM a tic apart unless
+  the press lands mid-frame, and that depends on how long a frame takes, so such a test would stop testing anything
+  once frames get faster.
 - **The walk test** (`make walktest`): every leg ends against a wall or a barrel, so the holds can be generous,
   except a 300 ms step back past E1M1's first barrel. It runs in about a minute. Without Space, the player stays
   at the door (x 1519) and the check fails.
