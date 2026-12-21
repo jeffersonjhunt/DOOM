@@ -93,7 +93,14 @@ $(WAD):
 # GAMES.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD. On it, DOOM.APP: an
 # OODOS bundle (a folder flagged as one, run by its COMMAND.816) with everything DOOM needs in it (the owner,
 # 2026-12-19). The shell finds DOOM.APP in the current folder when DOOM is typed, so the card makes GAMES: current.
-$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/DOOMTEST.816 tools/wadcheck.py | $(B)
+# With the full-screen pictures DOOM draws straight onto the screen, each raw (tools/mkpages.py), for VID_FLOAD (D5):
+# those the WAD has go in DOOM.APP as NAME.PG. Made from the WAD, so as private as it.
+SCREENPAGES := TITLEPIC CREDIT HELP1 HELP2 VICTORY2 ENDPIC HELP BOSSBACK
+$(B)/pages/made: $(WAD) tools/mkpages.py | $(B)
+	python3 -I tools/mkpages.py $(WAD) $(B)/pages $(SCREENPAGES)
+	touch $@
+
+$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/DOOMTEST.816 $(B)/pages/made tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
 	$(OO2SDK)/bin/mkfs.oofs -s 16M -L GAMES -q $@
@@ -103,6 +110,7 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/DOOMTEST.81
 	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.APP/DOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :DOOM.APP/OODOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(B)/FXTAB.BIN :DOOM.APP/FXTAB.BIN
+	for f in $(B)/pages/*.PG; do $(OO2SDK)/bin/oofs $@ cp $$f :DOOM.APP/$$(basename $$f) || exit 1; done
 	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
 	$(OO2SDK)/bin/oofs $@ cp $(B)/DOOMTEST.816 :DOOMTEST.816
 	$(OO2SDK)/bin/oofs $@ settype :DOOMTEST.816 X816

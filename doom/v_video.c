@@ -435,12 +435,25 @@ byte* V_CachePage (char* name, int tag)
     return oopages[f].data;
 }
 
+#ifdef __OODOS__
+boolean I_LoadPage (char* name);	/* OO-2: src/oo2/i_video.c (D5) */
+#endif
+
 /* A page, where id drew V_DrawPatch (0, 0, scrn, W_CacheLumpName (name, tag)) */
 void V_DrawPage (int scrn, char* name, int tag)
 {
     int		lump;
 
     lump = W_GetNumForName (name);
+#ifdef __OODOS__
+    /* OO-2: onto the screen, the card loads the page from its file in DOOM.APP, if the picture is the IWAD's (lump 0
+       is the IWAD's: a PWAD's picture is decoded as below) */
+    if (!scrn && lumpinfo[lump].handle == lumpinfo[0].handle && I_LoadPage (name))
+    {
+	V_MarkRect (0, 0, SCREENWIDTH, SCREENHEIGHT);
+	return;
+    }
+#endif
     if (W_LumpLength (lump) <= Z_MaxBlock ())
     {
 	V_DrawPatch (0, 0, scrn, W_CacheLumpNum (lump, tag));

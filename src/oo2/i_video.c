@@ -188,6 +188,94 @@ void I_SetPalette (byte *palette)
 	vid_palset (0, 256, rgb);
 }
 
+/* A full-screen picture straight into the screen's surface (D5, #10): NAME.PG in DOOM.APP (tools/mkpages.py), 64,000
+ * bytes, loaded by the card from the file with VID_FLOAD, so the picture never passes through program RAM (the owner,
+ * 2026-12-18, #7). The surface is mapped again after: the load takes it back. False if the file isn't there, for
+ * V_DrawPage to decode the picture from the WAD instead. */
+boolean I_LoadPage (char *name)
+{
+    char path[300];
+    unsigned h, e;
+    unsigned long n;
+
+    if (!open)
+	return false;
+    sprintf (path, "%s/%.8s.PG", I_BundleDir (), name);
+    if (fs_open (path, FSO_READ, &h))
+	return false;
+    e = vid_fload (surf[hidden], h, 0, (unsigned long)SCREENWIDTH * SCREENHEIGHT, &n);
+    fs_close (h);
+    if (e || n != (unsigned long)SCREENWIDTH * SCREENHEIGHT)
+	I_Error ("I_LoadPage: %s: error %u, %lu bytes loaded", path, e, n);
+    Map (surf[hidden]);
+    return true;
+}
+
+/* The melt wipe (f_wipe.c) on the card (D5, #10): the screen before and the screen after, kept in two more surfaces,
+ * and each step of the melt drawn from them by the card's COPY, column by column. id's melt moves every pixel of the
+ * screen on the CPU at every step: 11.7 s from the title into E1M1 (the owner, 2026-12-21, #10). */
+static unsigned wipesurf[2];	/* the start screen and the end screen */
+
+/* COPY a w x h rectangle at x, y of surface from to x, y2 of surface to */
+static void Copy (unsigned from, int x, int y, unsigned to, int y2, int w, int h)
+{
+    uint16_t c[8];
+    unsigned e;
+
+    c[0] = from;
+    c[1] = x;
+    c[2] = y;
+    c[3] = to;
+    c[4] = x;
+    c[5] = y2;
+    c[6] = w;
+    c[7] = h;
+    e = vid_draw (VOP_COPY, c, sizeof c);
+    if (e)
+	I_Error ("the melt's COPY: error %u", e);
+}
+
+/* Keep the screen now shown as the melt's start (which 0) or its end (1). The end comes after the frame it melts to
+ * is drawn, and the start goes back on the screen: the melt starts from it (wipe_EndScreen's V_DrawBlock). */
+void I_WipeKeep (int which)
+{
+    struct vid_surface b;
+
+    if (!wipesurf[which])
+    {
+	b.len = sizeof b;
+	b.width = SCREENWIDTH;
+	b.height = SCREENHEIGHT;
+	b.format = VFMT_I8;
+	b.flags = 0;
+	Check (vid_alloc (&b, &wipesurf[which]), "I_WipeKeep: vid_alloc");
+    }
+    Copy (surf[hidden], 0, 0, wipesurf[which], 0, SCREENWIDTH, SCREENHEIGHT);
+    if (which)
+	Copy (wipesurf[0], 0, 0, surf[hidden], 0, SCREENWIDTH, SCREENHEIGHT);
+    Map (surf[hidden]);
+}
+
+/* One step of the melt drawn: column i, 2 pixels wide, shows the end screen's first y[i] rows, and below them the
+ * start screen moved down by y[i] (y[i] below 0 counts as 0). The same pixels id's wipe_doMelt leaves. Columns side by
+ * side with the same y are one COPY. */
+void I_WipeMelt (int *y, int cols)
+{
+    int i, j, n;
+
+    for (i = 0; i < cols; i = j)
+    {
+	n = y[i] < 0 ? 0 : y[i] > SCREENHEIGHT ? SCREENHEIGHT : y[i];
+	for (j = i + 1; j < cols && (y[j] < 0 ? 0 : y[j] > SCREENHEIGHT ? SCREENHEIGHT : y[j]) == n; j++)
+	    ;
+	if (n)
+	    Copy (wipesurf[1], 2 * i, 0, surf[hidden], 0, 2 * (j - i), n);
+	if (n < SCREENHEIGHT)
+	    Copy (wipesurf[0], 2 * i, 0, surf[hidden], n, 2 * (j - i), SCREENHEIGHT - n);
+    }
+    Map (surf[hidden]);
+}
+
 /* -oohold: the frame stays shown until the OO-2 is switched off */
 void I_HoldScreen (char *file)
 {

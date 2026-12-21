@@ -204,7 +204,9 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - **The ten full-screen pictures** (`TITLEPIC`, `CREDIT`, `HELP1`, the intermission maps and the rest; 64,000 bytes
   each once cooked) load straight into the frame's surface with `vid_fload`, a DMA load from their file on the
   card's volume. They never pass through program RAM (the owner, 2026-12-18, on #7).
-- The melt wipe (`f_wipe`) is kept if it measures under a second; otherwise a palette fade, *ask*.
+- **The melt wipe** (`f_wipe`) is drawn by the card: the screens before and after are kept in two more surfaces,
+  and each step is COPY commands, column by column. id's code still moves the columns and makes its `M_Random`
+  calls. It runs at id's pace, about 42 tics (1.2 s) on any machine (the owner, 2026-12-21, #10).
 - **Done:** pixel checks on the title, the main menu and the status bar pass against the host build's images.
 
 ## D6 — The renderer

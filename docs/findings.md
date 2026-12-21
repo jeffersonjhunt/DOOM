@@ -651,6 +651,25 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   the owner, 2026-12-21, by the skill's rule for new guards).
 - **Planted faults,** each caught: the picture a row off (vertical scroll 221) failed the title; no copy after the
   flip failed E1M1's status bar; the palette without the gamma table failed the title.
+- **The full-screen pictures** (pull request 2). `tools/mkpages.py` makes each of the WAD's screens as the screen's
+  64,000 bytes, in `DOOM.APP`, and `V_DrawPage` has the card load it into the frame's surface with `vid_fload`,
+  then maps the frame again. It falls back to decoding from the WAD when the file is missing, or when a PWAD
+  replaces the picture. A page loaded so took 123 ms, against 1.85 s decoded: about 15 times faster. The
+  intermission maps (`WIMAP`) and the finale's `PFUB` pictures are still decoded; their surface on the card is D6's.
+  Planted fault: one byte of `TITLEPIC.PG` changed, and the title's sum in `test/pages.test` changed.
+- **The melt wipe.** id's melt moves every pixel on the CPU at every step: from the title into E1M1 it took 11.7 s
+  in 3 steps, the columns jumping as each step covered several tics. Now the card draws it (`I_WipeKeep`,
+  `I_WipeMelt`): the start and end screens in two more surfaces, and each step as COPY commands, one for each run
+  of side-by-side columns at the same height, from the end screen above a column's edge and from the start screen,
+  moved down, below it. `f_wipe.c` keeps id's 160 `M_Random` calls (the demos' `rnd` counts them) and the columns'
+  arithmetic, and draws nothing itself on the card. The same wipe took 1,179 ms in 19 steps. id's melt runs on the
+  tic clock, up to 15 tics before a column starts and about 27 for it to fall, so about 1.2 s on any machine: what
+  PLAN.md's first rule of "under a second" couldn't meet (the owner, 2026-12-21, #10).
+- **The melt was checked once, by hand, not by a committed test** (the owner, 2026-12-21). A temporary build ran one
+  tic a step, drew the title as the start screen, and held steps 10 and 25 on the host and the card; at 48
+  points and at 4 rows across each column's edge (1,296 and 1,328 points) the card matched id's melt. Planted
+  faults, each caught: the start screen a row off, and the end screen a row short. The melt's last frame, the
+  level, is in `videotest`'s E1M1 frame: its status bar reaches the screen only through the melt's last step.
 - **Caps Lock:** kit 0.15's USB card (firmware 1.2) has no Caps Lock of its own, and the headless emulator starts with
   it off, so the tests no longer press it.
 - **The data bank** had 53 bytes too few for a 512-byte palette buffer, so it is on the heap.
