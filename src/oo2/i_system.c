@@ -208,7 +208,6 @@ void I_Quit (void)
     I_ShutdownMusic ();
     M_SaveDefaults ();
     I_ShutdownGraphics ();
-    I_InputClose ();
     exit (0);
 }
 
@@ -241,6 +240,5 @@ void I_Error (char *error, ...)
 	G_CheckDemoStatus ();
     D_QuitNetGame ();
     I_ShutdownGraphics ();
-    I_InputClose ();
     exit (-1);
 }

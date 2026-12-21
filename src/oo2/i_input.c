@@ -11,8 +11,17 @@
  *   degrees exactly.
  * - Gamepads, simply (the owner, 2026-12-20): the D-pad as the arrows; A fire, B use, X run, Y strafe.
  *
- * The input is opened with INO_TAKE, so the console doesn't get the keys while DOOM runs, and closed on the way
- * out (I_InputClose, from I_Quit and I_Error).
+ * - Events lost to OODOS's full queue (64 events; a moving mouse can fill it in a slow tic) may include a release:
+ *   then every key DOOM has down is released, and the modifiers are read again (Lost).
+ * - One device at a time: the keyboard and the gamepad share DOOM's codes (Ctrl, the arrows), so a release on one
+ *   ends a hold on the other.
+ * - The tap hold needs one I_StartTic for each tic built, which one tic a frame gives; with -oorealtime, DOOM's
+ *   catch-up can read input without building a tic, and a tap may be lost.
+ *
+ * One tic a frame is paced to 35 tics a second at most (but -timedemo).
+ *
+ * The input is opened with INO_TAKE, so the console doesn't get the keys while DOOM runs, and closed at exit
+ * (atexit).
  *
  * -oopos prints the player's position each 35 tics while a level is on:
  *     oopos tic T x X y Y angle A
@@ -21,13 +30,17 @@
  * DOOMTEST checks the driver tic by tic with scripted events (src/test/inputtest.c). */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <os.h>
 
 #include "doomdef.h"
 #include "doomstat.h"
 #include "d_main.h"
 #include "m_argv.h"
+#include "i_system.h"
 #include "i_input.h"
+
+extern boolean	timingdemo;	/* g_game.c's, -timedemo */
 
 static boolean	opened;
 static int	posmark;	/* -oopos */
@@ -35,6 +48,11 @@ static uint8_t	mods;		/* the modifiers held, USB HID's order */
 static uint16_t	mbuttons;	/* id's mouse buttons held */
 static boolean	mrelease;	/* a click within a tic: its release posted at the next */
 static uint16_t	pbuttons;	/* gamepad 0's buttons held */
+static unsigned char	downmap[32];	/* the DOOM codes posted down and not yet up, a bit each */
+static int32_t	lasttic = -1;	/* the pace: the last tic's I_GetTime */
+
+#define MOUSEMAX	2047	/* a tic's mouse movement, in counts: 4 times it stays within 16 bits, and G_Responder's
+				 * scale too (g_game.c) */
 
 #define TAPS	16
 static unsigned char	pressed[TAPS];	/* the keys pressed this tic */
@@ -68,6 +86,10 @@ static void Post (evtype_t type, int32_t data1, int data2, int data3)
     ev.data1 = data1;
     ev.data2 = data2;
     ev.data3 = data3;
+    if (type == ev_keydown)
+	downmap[(unsigned)data1 >> 3] |= (unsigned char)(1u << ((unsigned)data1 & 7));
+    else if (type == ev_keyup)
+	downmap[(unsigned)data1 >> 3] &= (unsigned char)~(1u << ((unsigned)data1 & 7));
     D_PostEvent (&ev);
 }
 
@@ -79,6 +101,12 @@ static void Key (int down, int code)
 	return;
     if (down)
     {
+	for (i = 0; i < nheld; i++)	/* pressed again after a release held from this tic: that release is gone */
+	    if (held[i] == code)
+	    {
+		held[i] = held[--nheld];
+		break;
+	    }
 	if (npressed < TAPS)
 	    pressed[npressed++] = code;
     }
@@ -92,7 +120,29 @@ static void Key (int down, int code)
     Post (down ? ev_keydown : ev_keyup, code, 0, 0);
 }
 
-/* Ctrl, Shift and Alt: either side held is DOOM's one key */
+static void Mods (uint8_t now);
+
+/* Events were lost to OODOS's full queue (IEF_LOST), maybe a release: every key DOOM has down is released, and the
+ * modifiers and the gamepad are read again from what's held now */
+static void Lost (void)
+{
+    struct in_status	st;
+    unsigned		c;
+
+    nheld = 0;
+    npressed = 0;
+    for (c = 0; c < 256; c++)
+	if (downmap[c >> 3] & (1u << (c & 7)))
+	    Post (ev_keyup, c, 0, 0);
+    mods = 0;
+    pbuttons = 0;
+    st.len = sizeof st;
+    if (in_status (&st) == 0)
+	Mods (st.mods);
+}
+
+/* Ctrl, Shift and Alt: either side held is DOOM's one key. OODOS gives the modifiers held after the event (the
+ * reference's IE_MODS), so a modifier's own press carries its bit, and its release doesn't. */
 static void Mods (uint8_t now)
 {
     static const unsigned char bits[3] = { 0x11, 0x22, 0x44 };	/* Ctrl, Shift, Alt: left | right */
@@ -113,7 +163,10 @@ static void Mods (uint8_t now)
 void I_InputInit (void)
 {
     if (in_open (INK_KEY | INK_MOUSE | INK_PAD, INO_TAKE) == 0)
+    {
 	opened = true;
+	atexit (I_InputClose);	/* every way out gives the console its keys back */
+    }
     else
 	printf ("I_InputInit: no input device\n");
     posmark = M_CheckParm ("-oopos") != 0;
@@ -142,11 +195,22 @@ void I_StartTic (void)
 {
     static struct in_event	evs[16];
     unsigned	done, i, b;
-    int		dx = 0, dy = 0, moved = 0;
+    long	dx = 0, dy = 0;
+    int		moved = 0;
     uint16_t	nowm = mbuttons;
     uint16_t	downm = 0;	/* the buttons down at any event this tic */
     struct in_event*	e;
 
+    /* One tic a frame (I_Init) is paced to 35 a second at most: a quick frame waits for the next tic's time.
+     * -timedemo runs unpaced, as id's does. */
+    if (singletics && !timingdemo)
+    {
+	int32_t	now;
+
+	while ((now = I_GetTime ()) <= lasttic)
+	    ;
+	lasttic = now;
+    }
     Position ();
     for (i = 0; i < nheld; i++)
 	Post (ev_keyup, held[i], 0, 0);
@@ -166,6 +230,8 @@ void I_StartTic (void)
 	for (i = 0; i < done; i++)
 	{
 	    e = &evs[i];
+	    if (e->flags & IEF_LOST)
+		Lost ();
 	    switch (e->kind)
 	    {
 	      case IEK_KEY:
@@ -200,7 +266,11 @@ void I_StartTic (void)
     if (moved)
     {
 	mbuttons = nowm;
-	Post (ev_mouse, nowm | downm, dx << 2, -dy << 2);
+	if (dx > MOUSEMAX) dx = MOUSEMAX;
+	if (dx < -MOUSEMAX) dx = -MOUSEMAX;
+	if (dy > MOUSEMAX) dy = MOUSEMAX;
+	if (dy < -MOUSEMAX) dy = -MOUSEMAX;
+	Post (ev_mouse, nowm | downm, (int)dx << 2, -(int)dy << 2);
 	if (downm & ~nowm)
 	    mrelease = true;	/* clicked within the tic: held until the next */
     }

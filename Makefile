@@ -113,9 +113,9 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 
 # DOOMTEST (D3): the assembly against its C reference on the card, beside DOOM.APP on GAMES: (the owner,
 # 2026-12-19: a test, not part of what DOOM ships). It reads DOOM.APP's FXTAB.BIN. And the input driver (D7) fed
-# scripted events: in DOOMTEST's build alone, OODOS's in_open, in_read and in_close are renamed to
+# scripted events: in DOOMTEST's build alone, OODOS's in_open, in_read, in_close and in_status are renamed to
 # src/test/inputtest.c's stand-ins.
-INPUTSEAM := -Din_open=T_in_open -Din_read=T_in_read -Din_close=T_in_close
+INPUTSEAM := -Din_open=T_in_open -Din_read=T_in_read -Din_close=T_in_close -Din_status=T_in_status
 $(B)/DOOMTEST.816: src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
 		src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
 		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
