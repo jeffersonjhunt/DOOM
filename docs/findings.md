@@ -698,7 +698,7 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   oocc makes an enum one byte, so `line_t`'s `validcount` is at 51, not 52.
 - **The check:** `-oosightcheck` runs id's C walk (with id's C side test) and then the assembly's on every sight
   check, each with its own `validcount`, and compares the result and both slopes. `test/sight.test` runs 5000 of
-  DEMO1's checks, about a minute. It caught a planted fault (the wrong line flag for two-sided) at once, as a
+  DEMO2's checks (E2M2: its 2,268 segs pass their first bank), about a minute. It caught a planted fault (the wrong line flag for two-sided) at once, as a
   different top slope; DOOMTEST caught a planted fault in the sign shortcut.
 - **DEMO1's game logic: 8.9 tics a second**, from 7.0 on main before it (1,927 samples, from 2,440). The walk, the
   side test included, fell from 1,074 samples to 600: it is now 31% of game logic, in one label

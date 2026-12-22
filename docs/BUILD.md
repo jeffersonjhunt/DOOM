@@ -116,7 +116,7 @@ make clean
     exact frame;
   - `e1m1.test`, `e2m7.test`: `-warp` loads the level to the reference's state (every thing, player and sector),
     and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
-  - `test/sight.test` (#40): DEMO1 with `-oosightcheck`, which runs id's C sight walk and then the assembly's
+  - `test/sight.test` (#40): DEMO2 (E2M2, whose segs pass their first bank) with `-oosightcheck`, which runs id's C sight walk and then the assembly's
     (`src/oo2/sight.s`) on every sight check, and stops with `Error: P_CheckSight` on any difference in the result
     or either slope. It passes at 5000 checks the same, about a minute.
 
