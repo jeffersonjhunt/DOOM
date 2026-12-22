@@ -25,6 +25,8 @@ static const char
 rcsid[] = "$Id: p_sight.c,v 1.3 1997/01/28 22:08:28 b1 Exp $";
 
 
+#include <stddef.h>	/* OO-2: offsetof, for the assembly's offsets */
+
 #include "doomdef.h"
 
 #include "i_system.h"
@@ -32,6 +34,11 @@ rcsid[] = "$Id: p_sight.c,v 1.3 1997/01/28 22:08:28 b1 Exp $";
 
 // State.
 #include "r_state.h"
+
+#ifdef __OOCC__
+#include <stdio.h>	/* OO-2: -oosightcheck */
+#include "m_argv.h"
+#endif
 
 //
 // P_CheckSight
@@ -101,10 +108,6 @@ P_DivlineSide
 	return 2;
     return 1;		// back side
 }
-#ifdef __OOCC__
-#undef P_DivlineSide
-int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node);	/* OO-2: src/oo2/sight.s, from here on */
-#endif
 
 
 //
@@ -134,6 +137,14 @@ P_InterceptVector2
 
     return frac;
 }
+
+#ifdef __OOCC__
+/* OO-2: on the OO-2 the sight walk is assembly too (src/oo2/sight.s, #40). id's C walk is its reference, by these
+ * names, with id's C side test: -oosightcheck compares the two on every sight check */
+#define P_CrossSubsector	P_CrossSubsectorC
+#define P_CrossBSPNode		P_CrossBSPNodeC
+boolean P_CrossBSPNodeC (int bspnum);
+#endif
 
 //
 // P_CrossSubsector
@@ -299,6 +310,111 @@ boolean P_CrossBSPNode (int bspnum)
     return P_CrossBSPNode (bsp->children[side^1]);
 }
 
+#ifdef __OOCC__
+#undef P_DivlineSide
+#undef P_CrossSubsector
+#undef P_CrossBSPNode
+int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node);	/* OO-2: src/oo2/sight.s, from here on */
+boolean P_CrossBSPNode (int bspnum);	/* OO-2: src/oo2/sight.s, with P_CrossSubsector's loop */
+
+/* OO-2: what src/oo2/sight.s reads of these, by offset: a typedef here fails to compile if one moves. oocc's
+ * layout only: audit16's clang, which also defines __OOCC__, has 2-byte pointers */
+#ifndef __clang__
+#define OO_AT(t, f, n)	typedef char oo_at_##t##_##f[offsetof (t, f) == (n) ? 1 : -1]
+OO_AT (vertex_t, y, 4);
+OO_AT (divline_t, dx, 8);
+OO_AT (divline_t, dy, 12);
+OO_AT (sector_t, ceilingheight, 4);
+OO_AT (line_t, v2, 4);
+OO_AT (line_t, flags, 16);
+OO_AT (line_t, validcount, 51);	/* slopetype_t, an enum, is 1 byte in oocc */
+OO_AT (subsector_t, numlines, 4);
+OO_AT (subsector_t, firstline, 6);
+OO_AT (seg_t, linedef, 20);
+OO_AT (seg_t, frontsector, 24);
+OO_AT (seg_t, backsector, 28);
+OO_AT (node_t, children, 48);
+typedef char oo_at_subsector[sizeof (subsector_t) == 8 ? 1 : -1];
+typedef char oo_at_node[sizeof (node_t) == 52 ? 1 : -1];
+typedef char oo_at_seg[SEGLOG == 5 ? 1 : -1];
+#endif
+
+/* OO-2: P_CrossSubsector's part after it crosses a two-sided line between floors or ceilings of different heights:
+ * id's code, moved here unchanged but for divl, now a pointer. The assembly's loop calls it (src/oo2/sight.s); false
+ * stops the walk, as id's return false does. */
+boolean P_SightOpening (sector_t* front, sector_t* back, divline_t* divl)
+{
+    fixed_t		opentop;
+    fixed_t		openbottom;
+    fixed_t		frac;
+    fixed_t		slope;
+
+	// possible occluder
+	// because of ceiling height differences
+	if (front->ceilingheight < back->ceilingheight)
+	    opentop = front->ceilingheight;
+	else
+	    opentop = back->ceilingheight;
+
+	// because of ceiling height differences
+	if (front->floorheight > back->floorheight)
+	    openbottom = front->floorheight;
+	else
+	    openbottom = back->floorheight;
+		
+	// quick test for totally closed doors
+	if (openbottom >= opentop)	
+	    return false;		// stop
+	
+	frac = P_InterceptVector2 (&strace, divl);
+		
+	if (front->floorheight != back->floorheight)
+	{
+	    slope = FixedDiv (openbottom - sightzstart , frac);
+	    if (slope > bottomslope)
+		bottomslope = slope;
+	}
+		
+	if (front->ceilingheight != back->ceilingheight)
+	{
+	    slope = FixedDiv (opentop - sightzstart , frac);
+	    if (slope < topslope)
+		topslope = slope;
+	}
+		
+	if (topslope <= bottomslope)
+	    return false;		// stop				
+    return true;
+}
+
+/* OO-2: -oosightcheck (#40): id's C walk, then the assembly's, on the same sight check, each with a validcount of its
+ * own. A difference in the result or either slope stops DOOM; every 1000 checks the same print a line. */
+static boolean P_SightCheck (void)
+{
+    static int32_t	same;
+    fixed_t		top = topslope;
+    fixed_t		bottom = bottomslope;
+    fixed_t		ctop;
+    fixed_t		cbottom;
+    boolean		c;
+    boolean		a;
+
+    c = P_CrossBSPNodeC (numnodes-1);
+    ctop = topslope;
+    cbottom = bottomslope;
+    topslope = top;
+    bottomslope = bottom;
+    validcount++;
+    a = P_CrossBSPNode (numnodes-1);
+    if (a != c || topslope != ctop || bottomslope != cbottom)
+	I_Error ("P_CheckSight: %d %lx %lx, C %d %lx %lx", a, (long)topslope, (long)bottomslope,
+		 c, (long)ctop, (long)cbottom);
+    if (++same % 1000 == 0)
+	printf ("oosight %ld the same\n", (long)same);
+    return a;
+}
+#endif
+
 
 //
 // P_CheckSight
@@ -353,6 +469,16 @@ P_CheckSight
     strace.dy = t2->y - t1->y;
 
     // the head node is the last node output
+#ifdef __OOCC__
+    {
+	static int	check = -1;	/* OO-2: -oosightcheck */
+
+	if (check < 0)
+	    check = M_CheckParm ("-oosightcheck") != 0;
+	if (check)
+	    return P_SightCheck ();
+    }
+#endif
     return P_CrossBSPNode (numnodes-1);	
 }
 

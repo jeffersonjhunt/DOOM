@@ -685,3 +685,23 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   After pull request 2 the bank (`RODATA`, `DATA` and `BSS`, bank 3) ends at `$03FF16`: 233 bytes are left
   (D5's review, F7).
 
+
+## 22. Game logic speed, PR 2: the sight walk in assembly (#40)
+
+- **The walk is assembly** (`src/oo2/sight.s`): `P_CrossBSPNode` and `P_CrossSubsector`'s loop, calling the side test
+  directly. A node is found by shifts and adds (52 bytes a node), not oocc's 16-bit multiply. The part after a
+  two-sided line between different floors or ceilings is crossed stays id's C (`P_SightOpening`): it runs for few
+  lines, and divides.
+- **The side test skips its multiplies where the signs settle it:** left and right are each a product of two 16-bit
+  factors, and when their signs differ, or a factor is 0, which is larger needs no product. That is exact.
+- **The offsets the assembly reads** are checked when `p_sight.c` compiles (`OO_AT`). The first build caught one:
+  oocc makes an enum one byte, so `line_t`'s `validcount` is at 51, not 52.
+- **The check:** `-oosightcheck` runs id's C walk (with id's C side test) and then the assembly's on every sight
+  check, each with its own `validcount`, and compares the result and both slopes. `test/sight.test` runs 5000 of
+  DEMO2's checks (E2M2: its 2,268 segs pass their first bank), about a minute. It caught a planted fault (the wrong line flag for two-sided) at once, as a
+  different top slope; DOOMTEST caught a planted fault in the sign shortcut.
+- **DEMO1's game logic: 8.9 tics a second**, from 7.0 on main before it (1,927 samples, from 2,440). The walk, the
+  side test included, fell from 1,074 samples to 600: it is now 31% of game logic, in one label
+  (`_P_CrossBSPNode`, as `ooprof` names the routines inside it). Next: `P_MobjThinker` 8.5%, `P_RunThinkers` 5.7%,
+  oocc's 16-bit multiply 4.4%.
+- **The data bank** ends at `$03FF67`, 81 bytes more for `-oosightcheck`'s strings and counts: 152 bytes are left.
