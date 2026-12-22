@@ -716,11 +716,18 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   audit16's clang, which defines `__OOCC__` but has 2-byte pointers, so every offset after a pointer differed.
   Removing it was the owner's call: "why are we not just using OOCC for everything at this point?" (2026-12-22).
 - **What moved to oocheck:**
-  - The reviewed list, as `tools/oocheck/reviewed.txt`: the 73 entries a port32 warning matches (96 warnings), with
-    their reasons. An entry no warning matches now fails oocheck, as it failed audit16.
-  - printf and `I_Error` formats: oocc warns of them by default; oocheck now fails on one. The game code has none.
-- **What is no longer checked:** a 16-bit `int` stored into a one-byte enum or `boolean` (seven lines when audit16
-  was retired, each fixed or reviewed), and a narrowing cast not widened again (four), which loses nothing on its
-  own. port32 leaves both alone by design. The first is the port's own risk, as the host's enum is an `int`:
-  requirement C5 asks oocc for it.
+  - The reviewed list, as `tools/oocheck/reviewed.txt`: 71 entries, each a line one of the 96 port32 warnings
+    falls on, with its reason. Of audit16's 86 entries, two were the same lines listed twice, eleven are of the kinds
+    below, and two were artefacts of clang's 2-byte pointers (a `ptrdiff_t` and a `uintptr_t`, 32 bits on oocc). An
+    entry no warning matches now fails oocheck, as it failed audit16.
+  - A warning is reviewed only by its own line, or by an earlier line of the same statement (the review of #50: a
+    new warning on the line after a reviewed one passed under #41's three-line window), in the file it names.
+  - printf and `I_Error` formats: oocc warns of a format that doesn't fit its argument and of too few arguments, by
+    default; oocheck now fails on either, and `I_Error`'s format attribute applies under oocc. The game code has
+    none. oocc doesn't warn of too many arguments or an unknown conversion.
+- **What is no longer checked:** a value stored into a `boolean` (an `int`, a `long` or a constant out of range) or
+  into a one-byte enum (an `int` or a constant out of range): seven such lines when audit16 was retired, each fixed
+  or reviewed. And a narrowing cast not widened again (four): the cast says the narrowing is meant, but it still
+  drops the high bits. port32 leaves both alone by design. The first is the port's own risk, as the host's enum is an
+  `int`: requirement C5 asks oocc for it.
 - **Docker** is still needed by `make goldens`, which builds the reference in an i386 image.

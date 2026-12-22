@@ -169,9 +169,9 @@ make oocheck    # every game file compiled with oocc (-W +port32): no error, no 
 - Each tic's line hashes the game state and the last frame drawn with its palette, so the renderer is compared too.
 - `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
   to or from an `int`, a comparison oocc finds always true or false, and a printf or `I_Error` format that doesn't
-  fit its argument. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
-  fits; an entry no warning matches fails too. One kind of narrowing has no check: a 16-bit `int` stored into a
-  one-byte enum or `boolean` (requirement C5). The game code was checked by clang too, `make audit16`, until #50.
+  fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
+  fits; an entry no warning matches fails too. One kind of narrowing has no check: a value stored into a `boolean`
+  or a one-byte enum (requirement C5). The game code was checked by clang too, `make audit16`, until #50.
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with

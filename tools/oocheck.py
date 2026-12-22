@@ -9,12 +9,13 @@ that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
   - a pointer converted to an int, which loses its bank, or an int to a pointer;
   - a comparison oocc finds always true or always false: under oocc an enum (id's boolean too, doomtype.h) is a byte
     where its values fit one, so a test such as animdefs' istexture != -1 can never end;
-  - a printf or I_Error format that doesn't fit its argument: %i given a long prints the wrong number (#50).
+  - a printf or I_Error format that doesn't fit its argument, or lacks one: %i given a long prints the wrong number (#50).
 It fails too on oocc's port32 warnings (-W +port32, from oocc 1.9: a 32-bit value narrowed to 16 bits, or arithmetic
 done in 16 bits and then widened) at a line the reviewed list (tools/oocheck/reviewed.txt) doesn't account for: each
-conversion there was checked to fit (#41). A warning counts as reviewed when its line, or one of the three before it
-(a statement over several lines), is a reviewed line of the same file. An entry for a file checked that no warning
-matches fails too (stale): the list says only what is true now.
+conversion there was checked to fit (#41). A warning counts as reviewed when its line is a reviewed line of the file
+the warning names (a header's, for a warning in a header), or, for a statement over several lines, one of up to three
+lines before it in the same statement: none ending in ;, { or }. An entry for a file checked, or for a header, that no
+warning matches fails too (stale): the list says only what is true now.
 It fails too on a source line that indexes the map's lines or segs directly (lines[i], segs + i, ld - lines): each is
 one block over 64 KB on some maps, reached only through LINE, SEG, LINENUM and SEGNUM (r_state.h).
 Other warnings are counted, not failed: oocc can't warn of every narrowing (an int32_t assigned to an int is silent),
@@ -32,7 +33,7 @@ FATAL = [
     ("pointer to int", re.compile(r"loses its bank|Converting pointer to integer")),
     ("int to pointer", re.compile(r"Converting integer to pointer")),
     ("always true or false", re.compile(r"Result of comparison is always (true|false)")),
-    ("format", re.compile(r"Format '[^']*' expects")),
+    ("format", re.compile(r"Format '[^']*' expects|arguments for format")),
 ]
 
 PORT32 = re.compile(r"may lose bits|then widened to|to 16-bit .* changes it to")
@@ -50,19 +51,31 @@ def reviewed():
     return r
 
 
-def unreviewed(f, lines, known, matched):
-    """FILE's port32 warnings whose line is not on the reviewed list; the entries matched go into matched"""
-    src = open(f, encoding="latin-1").read().split("\n")
+def code(line):
+    """A line's code, a trailing comment left out, as the reviewed list keeps it"""
+    return re.sub(r"\s*(/\*.*?\*/|//.*)\s*$", "", line).strip()
+
+
+def unreviewed(lines, known, matched, sources):
+    """The port32 warnings whose line is not on the reviewed list; the entries matched go into matched"""
     out = []
     for l in lines:
         m = re.match(r"(.*?):(\d+): Warning: (.*)", l)
         if not m or not PORT32.search(m.group(3)):
             continue
-        n = int(m.group(2))
-        # the line's code, a trailing comment left out, as the reviewed list keeps it
-        near = [re.sub(r"\s*(/\*.*?\*/|//.*)\s*$", "", src[k]).strip() for k in range(max(0, n - 4), min(n, len(src)))]
-        hit = [t for t in near if t in known.get(f, ())]
-        matched.update((f, t) for t in hit)
+        w, n = m.group(1), int(m.group(2))
+        if w not in sources:
+            sources[w] = open(w, encoding="latin-1").read().split("\n")
+        src = sources[w]
+        # the warning's line, then up to three before it while they continue its statement
+        near = [code(src[n - 1])] if n <= len(src) else []
+        for k in range(n - 2, max(-1, n - 5), -1):
+            t = code(src[k])
+            if not t or t.endswith((";", "{", "}")):
+                break
+            near.append(t)
+        hit = [t for t in near if t in known.get(w, ())][:1]
+        matched.update((w, t) for t in hit)
         if not hit:
             out.append(l + "  (port32, not on the reviewed list)")
     return out
@@ -97,6 +110,7 @@ def main(argv):
     bad, other = 0, Counter()
     known = reviewed()
     matched = set()
+    sources = {}
     if not known:
         print("oocheck: the reviewed list is empty", file=sys.stderr)
         return 1
@@ -105,7 +119,7 @@ def main(argv):
         p = subprocess.run([cc] + flags + ["-o", s, f], capture_output=True, text=True)
         lines = (p.stdout + p.stderr).splitlines()
         errors = [l for l in lines if ": Error:" in l]
-        fatal = [l for l in lines if ": Warning:" in l and any(r.search(l) for _, r in FATAL)] + stray(f) + unreviewed(f, lines, known, matched)
+        fatal = [l for l in lines if ": Warning:" in l and any(r.search(l) for _, r in FATAL)] + stray(f) + unreviewed(lines, known, matched, sources)
         for l in lines:
             m = re.search(r": Warning: (.*)", l)
             if m and l not in fatal and not PORT32.search(m.group(1)):
@@ -115,7 +129,8 @@ def main(argv):
             print("oocheck: %s: %d errors, %d failing warnings" % (f, len(errors) or (p.returncode != 0), len(fatal)))
             for l in errors + fatal:
                 print("   " + l)
-    stale = sorted((f, t) for f in files for t in known.get(f, ()) if (f, t) not in matched)
+    stale = sorted((f, t) for f in known for t in known[f]
+                   if (f in files or not f.endswith(".c")) and (f, t) not in matched)
     for f, t in stale:
         print("oocheck: reviewed.txt: %s: matches no warning now (delete it): %s" % (f, t))
     print("oocheck: %d files, %d failing; %d stale reviewed entries; other warnings: %d"

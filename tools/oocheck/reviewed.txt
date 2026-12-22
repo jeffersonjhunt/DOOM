@@ -1,6 +1,7 @@
 # oocheck's reviewed port32 warnings (tools/oocheck.py, #50): FILE, the line's code (a trailing comment left out),
-# then "#" and why the value always fits, tab-separated. A port32 warning passes when its line, or one of the three
-# before it, is a reviewed line of the same file. An entry no warning matches fails oocheck: delete it.
+# then "#" and why the value always fits, tab-separated. A port32 warning passes when its line, or an earlier line of
+# the same statement (up to three), is a reviewed line of the file it names. An entry no warning matches fails
+# oocheck: delete it.
 # From audit16's list (tools/audit16/reviewed.txt, retired in #50), the entries port32 matches.
 doom/am_map.c	static event_t st_notify = { 0, ev_keyup, AM_MSGEXITED };	# fits: id's initializer puts AM_MSGEXITED in data2, which ST_Responder never reads
 doom/d_main.c	file = malloc (size);	# fits: a response file, a few hundred bytes
@@ -72,6 +73,4 @@ doom/r_data.c	numtextures1 = LONG(*maptex);	# fits: TEXTURE1's count, 125 in DOO
 doom/r_data.c	numtextures2 = LONG(*maptex2);	# fits: TEXTURE2's count, 161 in DOOM.WAD
 doom/r_main.c	memset (p, 0, size);	# fits: Z_Malloc has refused a size over a bank's room
 doom/g_game.c	mousex = (int)((int32_t)ev->data2*(mouseSensitivity+5)/10);	# fits: mouseSensitivity is 0 to 9 (the menu's slider), so the sum is 5 to 14
-doom/g_game.c	mousex = (int)((int32_t)ev->data2*(mouseSensitivity+5)/10);	# fits: i_input.c holds a tic's movement to 2,047 counts, so data2 and data3 are within +-8,188, and times at most 14, over 10, within +-11,463
 doom/g_game.c	mousey = (int)((int32_t)ev->data3*(mouseSensitivity+5)/10);	# fits: mouseSensitivity is 0 to 9 (the menu's slider), so the sum is 5 to 14
-doom/g_game.c	mousey = (int)((int32_t)ev->data3*(mouseSensitivity+5)/10);	# fits: i_input.c holds a tic's movement to 2,047 counts, so data2 and data3 are within +-8,188, and times at most 14, over 10, within +-11,463
