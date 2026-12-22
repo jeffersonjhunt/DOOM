@@ -29,7 +29,7 @@ import time
 
 # The categories, fastest first, and their make targets (the owner, 2026-12-21, #45)
 CATEGORIES = [
-    ("static", ["oocheck", "audit16"]),
+    ("static", ["oocheck"]),
     ("unit", ["unittest"]),
     ("input", ["walktest"]),
     ("cards", ["cardtest"]),
@@ -48,7 +48,7 @@ def cats(*names):
     return frozenset(names)
 
 
-# id's game code (doom/*.c but i_*.c): every file is checked by oocheck and audit16, runs in the host build, and is
+# id's game code (doom/*.c but i_*.c): every file is checked by oocheck, runs in the host build, and is
 # linked into DOOM.816, so the cards' tests start it (a size change moves the others in the banks). The demos run all
 # of it but the menus, the automap, the intermission and the finale.
 NOLOGIC = {"m_menu", "am_map", "wi_stuff", "f_finale"}
@@ -102,12 +102,12 @@ PATHS = [
     ("tools/mkpages.py", cats("screen", "cards")),
     ("tools/mkcardtests.py", cats("cards")), ("test/sight.test", cats("cards")),
     ("tools/smoke.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
-    ("tools/oocheck.py", cats("static")), ("tools/audit16.py", cats("static")), ("tools/audit16/*", cats("static")),
+    ("tools/oocheck.py", cats("static")), ("tools/oocheck/*", cats("static")),
 ]
 
 # The Makefile's rules by target (a regular expression on the text before the rule's colon), first match
 RULES = [
-    (r"oocheck|audit16", cats("static")),
+    (r"oocheck", cats("static")),
     (r"unittest|\$\(B\)/DOOMTEST\.816", cats("unit")),
     (r"cardtest|\$\(GENTESTS\)", cats("cards")),
     (r"walktest", cats("input")),

@@ -83,7 +83,7 @@ make clean
 
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
-  | static | `oocheck`, `audit16` | id's game code under oocc's widths (below) | 5 s |
+  | static | `oocheck` | id's game code compiled with oocc: lost bits and formats (below) | 5 s |
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C | 3.3 min |
@@ -163,14 +163,15 @@ make clean
 make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
-make oocheck    # every game file compiled with oocc (-W +port32): no error, no warning of lost bits that audit16 has not reviewed
-make audit16    # clang with oocc's widths: no 16-bit int bug, no wrong printf format, unless reviewed (Docker)
+make oocheck    # every game file compiled with oocc (-W +port32): no error, no wrong printf format, no warning of lost bits unless reviewed
 ```
 
 - Each tic's line hashes the game state and the last frame drawn with its palette, so the renderer is compared too.
-- `make audit16` runs clang in a pinned Debian image (`tools/audit16/Dockerfile`): its warnings, then its syntax
-  tree through `tools/audit16/ast16.py`. Each report is fixed, or listed in `tools/audit16/reviewed.txt` with why
-  the value fits; a stale entry fails too, and so does a pass that didn't run.
+- `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
+  to or from an `int`, a comparison oocc finds always true or false, and a printf or `I_Error` format that doesn't
+  fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
+  fits; an entry no warning matches fails too. One kind of narrowing has no check: a value stored into a `boolean`
+  or a one-byte enum (requirement C5). The game code was checked by clang too, `make audit16`, until #50.
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with

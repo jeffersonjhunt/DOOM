@@ -317,9 +317,7 @@ boolean P_CrossBSPNode (int bspnum)
 int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node);	/* OO-2: src/oo2/sight.s, from here on */
 boolean P_CrossBSPNode (int bspnum);	/* OO-2: src/oo2/sight.s, with P_CrossSubsector's loop */
 
-/* OO-2: what src/oo2/sight.s reads of these, by offset: a typedef here fails to compile if one moves. oocc's
- * layout only: audit16's clang, which also defines __OOCC__, has 2-byte pointers */
-#ifndef __clang__
+/* OO-2: what src/oo2/sight.s reads of these, by offset: a typedef here fails to compile if one moves */
 #define OO_AT(t, f, n)	typedef char oo_at_##t##_##f[offsetof (t, f) == (n) ? 1 : -1]
 OO_AT (vertex_t, y, 4);
 OO_AT (divline_t, dx, 8);
@@ -337,7 +335,6 @@ OO_AT (node_t, children, 48);
 typedef char oo_at_subsector[sizeof (subsector_t) == 8 ? 1 : -1];
 typedef char oo_at_node[sizeof (node_t) == 52 ? 1 : -1];
 typedef char oo_at_seg[SEGLOG == 5 ? 1 : -1];
-#endif
 
 /* OO-2: P_CrossSubsector's part after it crosses a two-sided line between floors or ceilings of different heights:
  * id's code, moved here unchanged but for divl, now a pointer. The assembly's loop calls it (src/oo2/sight.s); false

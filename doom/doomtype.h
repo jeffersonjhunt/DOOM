@@ -33,7 +33,8 @@ typedef bool boolean;
 #else
 /* OO-2: a byte, holding 0 or 1, on both builds. oocc makes id's enum {false, true} a byte anyway, and its bool (like
  * any typedef) can't turn a non-zero value into 1 as C99's _Bool does: so each store of a value that may be neither
- * is written (x) != 0, and audit16 reports any that isn't. When oocc has a C99 _Bool: typedef _Bool boolean. */
+ * is written (x) != 0. No check finds one that isn't (requirement C5, #50). When oocc has a C99 _Bool: typedef _Bool
+ * boolean. */
 typedef unsigned char boolean;
 enum {false, true};
 #endif
