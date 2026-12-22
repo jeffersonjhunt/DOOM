@@ -83,13 +83,13 @@ make clean
 
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
-  | static | `oocheck`, `audit16` | id's game code under oocc's widths (below) | @static@ |
-  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | @unit@ |
-  | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | @input@ |
-  | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them | @cards@ |
-  | screen | `videotest`, `pagetest` | three frames' pixels against the host's; the ten full-screen pictures | @screen@ |
-  | host | `hosttest` | the host build against the reference: demos, title, 27 levels, pages | @host@ |
-  | logic | `demotest` | the smoke test: the three demos on the card, tic for tic, drawn in windows | @logic@ |
+  | static | `oocheck`, `audit16` | id's game code under oocc's widths (below) | 5 s |
+  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
+  | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
+  | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them | 3.3 min |
+  | screen | `videotest`, `pagetest` | three frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
+  | host | `hosttest` | the host build against the reference: demos, title, 27 levels, pages | 36 s |
+  | logic | `demotest` | the smoke test: the three demos on the card, tic for tic, drawn in windows | 26 min |
   | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | hours |
 
   - **`make check`** runs the categories the branch's diff (from `origin/main`, committed or not) selects, fastest
@@ -101,7 +101,8 @@ make clean
     category names a target the Makefile lacks. A new file goes in `PATHS` in `tools/testmap.py`, a new rule in
     `RULES`.
   - **`make gate`** runs every category but slow, from clean: once a branch, at its end. Each category's time is
-    printed, a record (the table's figures are from #45's gate).
+    printed, a record (the table's figures are from #45's gate, 34 min in all, run in the order shown; each
+    includes what it built first: unit the card, cards the host build and the goldens).
   - After a review's fix, `make check` with the fix alone in the diff, or the one category it touches.
   - `make check` and `make gate` wait on one lock (`DOOM_GATE_LOCK`, in the temporary folder by default), so two
     never run on one machine at once; the lock file names its holder.
