@@ -69,6 +69,9 @@ make clean
 - `DOOM.APP` also holds `FXTAB.BIN`, FixedMul's 512 KB quarter-square table (`tools/mkfxtab.py`, from code, not
   the WAD), and the card has `DOOMTEST.816` beside the bundle: the port's assembly against its C references
   (`src/test/doomtest.c`). Type `DOOMTEST` at the `GAMES:/>` prompt.
+- `DOOM.APP` holds the WAD's full-screen pictures too, each as the screen's 64,000 bytes (`NAME.PG`, made by
+  `tools/mkpages.py` from the WAD, into `build/pages/`): the card loads each straight into the screen with
+  `vid_fload` (D5). The registered WAD has five: `TITLEPIC`, `CREDIT`, `HELP1`, `HELP2` and `VICTORY2`.
 - `make profile` runs DEMO1 without drawing on the card and samples where the time goes (`tools/ooprof.py`), from
   the level's first frame, so the load is left out (`-oolevel`, `ooprof --start`): the share of samples in each
   function, and for oocc's helpers the functions that call them. It writes
@@ -90,7 +93,8 @@ make clean
   - DEMO1's last window is drawn with a cold cache (`-oopurge`);
   - every tic is compared with the reference's goldens but `rnd` and `fb` (`demosum --logic`), and every field and
     the windows' frames with the host build's run with the same windows (`demosum --draw`);
-  - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`.
+  - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`. The five in
+    `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
 
   It prints each run's stack use.
 

@@ -46,6 +46,11 @@ static byte*	wipe_scr_start;
 static byte*	wipe_scr_end;
 static byte*	wipe_scr;
 
+#ifdef __OODOS__	/* OO-2: the melt's pixels are the card's (src/oo2/i_video.c, D5) */
+void I_WipeKeep (int which);
+void I_WipeMelt (int *y, int cols);
+#endif
+
 
 void
 wipe_shittyColMajorXform
@@ -145,6 +150,7 @@ wipe_initMelt
 {
     int i, r;
     
+#ifndef __OODOS__	/* OO-2: the card keeps the screens; the start is on the screen already (I_WipeKeep) */
     // copy start screen to main screen
     memcpy(wipe_scr, wipe_scr_start, width*height);
     
@@ -152,6 +158,7 @@ wipe_initMelt
     // to have stuff in column-major format
     wipe_shittyColMajorXform((short*)wipe_scr_start, width/2, height);
     wipe_shittyColMajorXform((short*)wipe_scr_end, width/2, height);
+#endif
     
     // setup initial column positions
     // (y<0 => not ready to scroll yet)
@@ -197,6 +204,11 @@ wipe_doMelt
 	    {
 		dy = (y[i] < 16) ? y[i]+1 : 8;
 		if (y[i]+dy >= height) dy = height - y[i];
+#ifdef __OODOS__	/* OO-2: only the columns move here; the card draws the step after (I_WipeMelt) */
+		y[i] += dy;
+		done = false;
+		continue;
+#endif
 		s = &((short *)wipe_scr_end)[i*height+y[i]];
 		d = &((short *)wipe_scr)[y[i]*width+i];
 		idx = 0;
@@ -218,6 +230,9 @@ wipe_doMelt
 	    }
 	}
     }
+#ifdef __OODOS__
+    I_WipeMelt (y, width);
+#endif
 
     return done;
 
@@ -240,8 +255,12 @@ wipe_StartScreen
   int	width,
   int	height )
 {
+#ifdef __OODOS__
+    I_WipeKeep (0);	/* OO-2: into the card's surface */
+#else
     wipe_scr_start = screens[2];
     I_ReadScreen(wipe_scr_start);
+#endif
     return 0;
 }
 
@@ -252,9 +271,13 @@ wipe_EndScreen
   int	width,
   int	height )
 {
+#ifdef __OODOS__
+    I_WipeKeep (1);	/* OO-2: into the card's surface, and the start back on the screen */
+#else
     wipe_scr_end = screens[3];
     I_ReadScreen(wipe_scr_end);
     V_DrawBlock(x, y, 0, width, height, wipe_scr_start); // restore start scr.
+#endif
     return 0;
 }
 
