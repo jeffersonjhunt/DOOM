@@ -100,7 +100,7 @@ PATHS = [
     ("test/walk.test", cats("input")), ("tools/walkcheck.py", cats("input")),
     ("test/pages.test", cats("screen")), ("tools/mkpixels.py", cats("screen")),
     ("tools/mkpages.py", cats("screen", "cards")),
-    ("tools/mkcardtests.py", cats("cards")),
+    ("tools/mkcardtests.py", cats("cards")), ("test/sight.test", cats("cards")),
     ("tools/smoke.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
     ("tools/oocheck.py", cats("static")), ("tools/audit16.py", cats("static")), ("tools/audit16/*", cats("static")),
 ]

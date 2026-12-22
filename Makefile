@@ -177,9 +177,10 @@ test: unittest cardtest walktest videotest pagetest demotest
 unittest: $(B)/doom.img test/doomtest.test
 	$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/doomtest.log $(B)/doom.img test/doomtest.test
 
-# cards (D2): DOOM starts, and draws the title and two levels' first frames as the goldens have them
-cardtest: $(B)/doom.img $(GENTESTS)
-	@for t in $(GENTESTS); do \
+# cards (D2): DOOM starts, and draws the title and two levels' first frames as the goldens have them; and (#40) the
+# sight walk's assembly against id's C on 5000 of DEMO1's sight checks (test/sight.test)
+cardtest: $(B)/doom.img $(GENTESTS) test/sight.test
+	@for t in $(GENTESTS) test/sight.test; do \
 		echo "== $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
 			|| exit 1; \

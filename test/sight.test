@@ -1,0 +1,12 @@
+# #40: the sight walk in assembly (src/oo2/sight.s) against id's C walk (doom/p_sight.c), on the card. DEMO1 runs
+# with -oosightcheck: every sight check that reaches the walk runs id's C, then the assembly, and a difference in the
+# result or either slope stops DOOM with "Error: P_CheckSight". DOOM prints a line at each 1000 checks the same; the
+# test passes at 5000 (about a minute). DEMO1's end ("Error: timed") before then fails it too: too few checks.
+fail stack: overflow
+fail Error:
+wait SYSTEM:/> 
+sleep 1000
+screen-shows GAMES:/>
+usb DOOM -timedemo demo1 -nodraw -oosightcheck\r
+wait oosight 1000 the same
+wait oosight 5000 the same
