@@ -12,8 +12,10 @@ or a blank line, nothing; anything this can't place, every category. A path no e
 too, and fails the self-test, so the map is kept up to date.
 
 --check and --gate run the categories fastest first and stop at the first failure. Both take a lock (DOOM_GATE_LOCK,
-in the temporary folder by default) and wait on it, so two never run on one machine at once: the emulator runs flat out,
-and two at once slow each other into timeouts. The lock file names its holder. The figures printed are records.
+by default oodoom-gate.lock in the repo's shared git folder, seen by every worktree) and wait on it, so two never run at
+once: the emulator runs flat out, and two at once slow each other into timeouts. The lock file names its holder. It is
+an flock, so it holds across containers only where their shared mount supports flock. Running a test target directly
+(make videotest) takes no lock. The figures printed are records.
 
 The slow category (make demotest-full) is never chosen: it runs before D11 and X7 are accepted (the owner, 2026-12-20).
 """
@@ -23,7 +25,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 
 # The categories, fastest first, and their make targets (the owner, 2026-12-21, #45)
@@ -47,23 +48,20 @@ def cats(*names):
     return frozenset(names)
 
 
-# id's game code (doom/*.c but i_*.c): every file is checked by oocheck and audit16 and runs in the host build.
-# The demos run all of it but the menus, the automap, the intermission and the finale; the cards' start-up all of it
-# but those, the saves and the cheats.
+# id's game code (doom/*.c but i_*.c): every file is checked by oocheck and audit16, runs in the host build, and is
+# linked into DOOM.816, so the cards' tests start it (a size change moves the others in the banks). The demos run all
+# of it but the menus, the automap, the intermission and the finale.
 NOLOGIC = {"m_menu", "am_map", "wi_stuff", "f_finale"}
-NOCARDS = NOLOGIC | {"p_saveg", "m_cheat"}
 SCREEN = {"v_video", "f_wipe", "st_lib", "st_stuff", "hu_lib", "hu_stuff", "m_menu", "d_main", "w_wad"}
-INPUT = {"g_game", "d_main", "d_net", "p_user", "m_menu"}
+INPUT = {"g_game", "d_main", "d_net", "p_user", "m_menu", "m_misc", "m_cheat"}  # m_misc: the keys; m_cheat: every key
 UNIT = {"m_fixed", "p_sight"}
 
 
 def gamefile(path):
     base = os.path.basename(path)[:-2]
-    c = {"static", "host"}
+    c = {"static", "host", "cards"}
     if base not in NOLOGIC:
         c.add("logic")
-    if base not in NOCARDS:
-        c.add("cards")
     if base in SCREEN or base.startswith("r_"):
         c.add("screen")
     if base in INPUT:
@@ -86,8 +84,9 @@ PATHS = [
     ("doom/i_main.c", ALL), ("src/oo2/i_system.c", ALL), ("src/oo2/posix.c", ALL), ("src/oo2/oosay.c", ALL),
     ("src/oo2/i_net.c", ALL), ("tools/oo2link.py", ALL), ("tools/wadcheck.py", ALL), ("tools/mkoowad.c", ALL),
     ("tools/ref/*", ALL),  # the goldens, which the card's tests compare with
-    # id's platform files: the host build's (i_system, i_net) or nobody's (i_video, i_sound: X11 and OSS)
-    ("doom/i_system.c", cats("host")), ("doom/i_net.c", cats("host")),
+    # id's platform files: the host build's (i_system, i_net), which makes the expected results for cards, screen and
+    # logic, or nobody's (i_video, i_sound: X11 and OSS)
+    ("doom/i_system.c", cats("host", "cards", "screen", "logic")), ("doom/i_net.c", cats("host", "cards", "screen", "logic")),
     ("doom/i_video.c", NONE), ("doom/i_sound.c", NONE),
     ("doom/*.c", gamefile),
     ("doom/*", NONE),  # id's notes and Makefile, kept as id left them (THIRD-PARTY.md)
@@ -95,8 +94,8 @@ PATHS = [
     ("src/oo2/fixed.s", cats("unit", "cards", "logic")), ("src/oo2/sight.s", cats("unit", "cards", "logic")),
     ("src/oo2/fxtab.c", cats("unit", "cards", "logic")), ("tools/mkfxtab.py", cats("unit", "cards", "logic")),
     ("src/test/*", cats("unit")), ("test/doomtest.test", cats("unit")),
-    ("src/oo2/i_input.c", cats("unit", "input")),
-    ("src/oo2/i_video.c", cats("screen", "cards")),
+    ("src/oo2/i_input.c", cats("unit", "input", "cards", "logic")),  # every start and every tic
+    ("src/oo2/i_video.c", cats("screen", "cards", "logic")),  # the wipe and the flip demotest compares
     # the tests' own files
     ("test/walk.test", cats("input")), ("tools/walkcheck.py", cats("input")),
     ("test/pages.test", cats("screen")), ("tools/mkpixels.py", cats("screen")),
@@ -119,7 +118,7 @@ RULES = [
     (r"demotest", cats("logic")),
     (r"hosttest", cats("host")),
     (r"\$\(B\)/FXTAB\.BIN", cats("unit", "cards", "logic")),
-    (r"\$\(B\)/host/title\.log", cats("cards", "screen", "logic")),
+    (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
     # run by the gate itself, or by hand: no test of theirs to choose
     (r"demotest-full|profile|run|wad|clean|check|gate|test|\.PHONY", NONE),
     # what every test builds on
@@ -226,8 +225,12 @@ def makefile_diff(base):
     new = open("Makefile").read().split("\n")
     oldmap, newmap = makefile_cats(old), makefile_cats(new)
     sel, why = set(), []
-    for h in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", git("diff", "-U0", base, "--", "Makefile"),
-                         re.M):
+    hunks = list(re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@",
+                             git("diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", base, "--", "Makefile"),
+                             re.M))
+    if not hunks:  # changed, but no hunk read: a git setting this didn't expect, so everything
+        return ALL, ["Makefile: changed, but no hunk could be read: every category"]
+    for h in hunks:
         for start, count, (owner, stmts, out) in ((h.group(1), h.group(2), oldmap), (h.group(3), h.group(4), newmap)):
             start, count = int(start), int(count if count is not None else 1)
             for i in range(start - 1, start - 1 + count):
@@ -247,9 +250,9 @@ def name(c):
 
 
 def changed(base):
-    files = set(git("diff", "--name-only", base).split())
-    files |= set(git("ls-files", "--others", "--exclude-standard").split())
-    return sorted(files)
+    files = set(git("diff", "--name-only", "--no-renames", "-z", base).split("\0"))
+    files |= set(git("ls-files", "-z", "--others", "--exclude-standard").split("\0"))
+    return sorted(files - {""})
 
 
 def select(base):
@@ -271,7 +274,7 @@ def select(base):
 
 def selftest():
     errors = []
-    files = set(git("ls-files").split()) | set(git("ls-files", "--others", "--exclude-standard").split())
+    files = (set(git("ls-files", "-z").split("\0")) | set(git("ls-files", "-z", "--others", "--exclude-standard").split("\0"))) - {""}
     if not files:
         errors.append("no files: is this a git checkout?")
     for f in sorted(files):
@@ -302,7 +305,9 @@ def selftest():
 
 
 def lock():
-    path = os.environ.get("DOOM_GATE_LOCK") or os.path.join(tempfile.gettempdir(), "oodoom-gate.lock")
+    # in the repo's shared git folder, which every worktree sees, and every container that mounts the workspace
+    path = os.environ.get("DOOM_GATE_LOCK") or os.path.join(
+        os.path.abspath(git("rev-parse", "--git-common-dir").strip()), "oodoom-gate.lock")
     f = open(path, "a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -324,7 +329,9 @@ def run(make, chosen):
             continue
         print(f"testmap: == {c}: make {' '.join(ts)}", flush=True)
         t0 = time.monotonic()
-        rc = subprocess.run([make, *ts]).returncode
+        rc = 0
+        for t in ts:  # one at a time, whatever MAKEFLAGS says: two emulators at once slow each other into timeouts
+            rc = rc or subprocess.run([make, t]).returncode
         times.append((c, time.monotonic() - t0))
         if rc:
             summary(times)

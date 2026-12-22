@@ -96,7 +96,7 @@ make clean
     first, and stops at the first failure. `tools/testmap.py` maps each path to its categories; `python3 -I
     tools/testmap.py --show` prints what selects what. The Makefile is mapped by statement: a changed rule selects
     its category, a changed variable the categories of the rules using it, a comment nothing. Shared files (id's
-    headers, `src/port/`, `host/`, the OO-2's system layer, the linker) select every category; docs nothing.
+    headers, `src/port/`, `host/`, the OO-2's system layer, the linker) select every category; docs nothing. Every file linked into DOOM.816 selects at least cards.
   - Its **self-test** runs first, every time: it fails if a tracked file or a Makefile rule is in no category, or a
     category names a target the Makefile lacks. A new file goes in `PATHS` in `tools/testmap.py`, a new rule in
     `RULES`.
@@ -104,8 +104,10 @@ make clean
     printed, a record (the table's figures are from #45's gate, 34 min in all, run in the order shown; each
     includes what it built first: unit the card, cards the host build and the goldens).
   - After a review's fix, `make check` with the fix alone in the diff, or the one category it touches.
-  - `make check` and `make gate` wait on one lock (`DOOM_GATE_LOCK`, in the temporary folder by default), so two
-    never run on one machine at once; the lock file names its holder.
+  - `make check` and `make gate` wait on one lock (`DOOM_GATE_LOCK`, by default in the repo's shared git folder,
+    which every worktree sees), so two never run at once; the lock file names its holder. It is an `flock`, so it
+    holds across containers only where their shared mount supports `flock`. They run one `make` per target, whatever
+    `-j` says. Running a test target directly (`make videotest`) takes no lock.
   - `make test` runs the card's categories (unit, cards, input, screen, logic), without the map.
 - **unit:** `test/doomtest.test`, DOOMTEST (it also checks the input driver with scripted events,
   `src/test/inputtest.c`).
