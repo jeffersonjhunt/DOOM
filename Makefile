@@ -96,7 +96,7 @@ $(WAD):
 # With the full-screen pictures DOOM draws straight onto the screen, each raw (tools/mkpages.py), for VID_FLOAD (D5):
 # those the WAD has go in DOOM.APP as NAME.PG. Made from the WAD, so as private as it.
 SCREENPAGES := TITLEPIC CREDIT HELP1 HELP2 VICTORY2 ENDPIC HELP BOSSBACK
-$(B)/pages/made: $(WAD) tools/mkpages.py | $(B)
+$(B)/pages/made: $(WAD) tools/mkpages.py Makefile | $(B)
 	python3 -I tools/mkpages.py $(WAD) $(B)/pages $(SCREENPAGES)
 	touch $@
 

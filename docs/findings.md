@@ -665,6 +665,15 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   arithmetic, and draws nothing itself on the card. The same wipe took 1,179 ms in 19 steps. id's melt runs on the
   tic clock, up to 15 tics before a column starts and about 27 for it to fall, so about 1.2 s on any machine: what
   PLAN.md's first rule of "under a second" couldn't meet (the owner, 2026-12-21, #10).
+- **A page screen** (the title, the help screens, the finale's text) has id draw its picture every frame, so the
+  last picture loaded stays in a third surface of the card's and is only copied onto the screen again (D5's review,
+  F1). The title: 123 ms for its first frame's picture, 27 ms for each after (it was 123 ms every frame). The `.PG`
+  files are the bundled `DOOM.WAD`'s pictures: another IWAD in `DOOM.APP` would need its own (F4).
+- **The card's memory:** the two screens (320 × 240) and the three kept (320 × 200: the melt's start and end, and the
+  last page), 345,600 bytes, allocated at start-up, so a card short of memory stops DOOM there (F2).
+- **The melt with the menu open** differs from id's in one way: id leaves what the menu drew in a column not yet
+  started or already done, and the card redraws every column at every step, so it shows no trace of the menu's
+  earlier frames (F3).
 - **The melt was checked once, by hand, not by a committed test** (the owner, 2026-12-21). A temporary build ran one
   tic a step, drew the title as the start screen, and held steps 10 and 25 on the host and the card; at 48
   points and at 4 rows across each column's edge (1,296 and 1,328 points) the card matched id's melt. Planted
@@ -673,4 +682,6 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **Caps Lock:** kit 0.15's USB card (firmware 1.2) has no Caps Lock of its own, and the headless emulator starts with
   it off, so the tests no longer press it.
 - **The data bank** had 53 bytes too few for a 512-byte palette buffer, so it is on the heap.
+  After pull request 2 the bank (`RODATA`, `DATA` and `BSS`, bank 3) ends at `$03FF16`: 233 bytes are left
+  (D5's review, F7).
 
