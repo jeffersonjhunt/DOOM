@@ -86,7 +86,7 @@ make clean
   | static | `oocheck`, `audit16` | id's game code under oocc's widths (below) | 5 s |
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
-  | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them | 3.3 min |
+  | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C | 3.3 min |
   | screen | `videotest`, `pagetest` | three frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
   | host | `hosttest` | the host build against the reference: demos, title, 27 levels, pages | 36 s |
   | logic | `demotest` | the smoke test: the three demos on the card, tic for tic, drawn in windows | 26 min |
@@ -116,6 +116,9 @@ make clean
     exact frame;
   - `e1m1.test`, `e2m7.test`: `-warp` loads the level to the reference's state (every thing, player and sector),
     and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
+  - `test/sight.test` (#40): DEMO1 with `-oosightcheck`, which runs id's C sight walk and then the assembly's
+    (`src/oo2/sight.s`) on every sight check, and stops with `Error: P_CheckSight` on any difference in the result
+    or either slope. It passes at 5000 checks the same, about a minute.
 
   Each ends with DOOM's stack report: its deepest use at exit.
 - **logic:** `make demotest` (D4), the smoke test:
