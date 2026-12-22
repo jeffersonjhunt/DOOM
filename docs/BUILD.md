@@ -54,6 +54,8 @@ skips (CLAUDE.md).
 make            # build/DOOM.816
 make card       # build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot, holding DOOM.APP
 make run        # boot that card in the emulator; type DOOM at the GAMES:/> prompt
+make check      # the tests the branch's diff selects, by category (below)
+make gate       # every category but slow, from clean: once a branch, at its end
 make test       # the card's tests, headless
 make clean
 ```
@@ -77,38 +79,60 @@ make clean
   function, and for oocc's helpers the functions that call them. It writes
   `build/profile.txt`, and `build/profile.txt.raw`, which `tools/ooprof.py` takes in place of the card to report
   the same run again.
-- `make test` runs `test/doomtest.test` (DOOMTEST passes; it also checks the input driver with scripted events,
-  `src/test/inputtest.c`), then the card's tests made from the reference build's
-  goldens (`tools/mkcardtests.py`):
+- **The tests are in categories** (#45, the owner, 2026-12-20 and 2026-12-21), each run when a change can reach it:
+
+  | Category | `make` | What | Time (#45's gate) |
+  |---|---|---|---|
+  | static | `oocheck`, `audit16` | id's game code under oocc's widths (below) | @static@ |
+  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | @unit@ |
+  | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | @input@ |
+  | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them | @cards@ |
+  | screen | `videotest`, `pagetest` | three frames' pixels against the host's; the ten full-screen pictures | @screen@ |
+  | host | `hosttest` | the host build against the reference: demos, title, 27 levels, pages | @host@ |
+  | logic | `demotest` | the smoke test: the three demos on the card, tic for tic, drawn in windows | @logic@ |
+  | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | hours |
+
+  - **`make check`** runs the categories the branch's diff (from `origin/main`, committed or not) selects, fastest
+    first, and stops at the first failure. `tools/testmap.py` maps each path to its categories; `python3 -I
+    tools/testmap.py --show` prints what selects what. The Makefile is mapped by statement: a changed rule selects
+    its category, a changed variable the categories of the rules using it, a comment nothing. Shared files (id's
+    headers, `src/port/`, `host/`, the OO-2's system layer, the linker) select every category; docs nothing.
+  - Its **self-test** runs first, every time: it fails if a tracked file or a Makefile rule is in no category, or a
+    category names a target the Makefile lacks. A new file goes in `PATHS` in `tools/testmap.py`, a new rule in
+    `RULES`.
+  - **`make gate`** runs every category but slow, from clean: once a branch, at its end. Each category's time is
+    printed, a record (the table's figures are from #45's gate).
+  - After a review's fix, `make check` with the fix alone in the diff, or the one category it touches.
+  - `make check` and `make gate` wait on one lock (`DOOM_GATE_LOCK`, in the temporary folder by default), so two
+    never run on one machine at once; the lock file names its holder.
+  - `make test` runs the card's categories (unit, cards, input, screen, logic), without the map.
+- **unit:** `test/doomtest.test`, DOOMTEST (it also checks the input driver with scripted events,
+  `src/test/inputtest.c`).
+- **cards:** the card's tests made from the reference build's goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;
   - `e1m1.test`, `e2m7.test`: `-warp` loads the level to the reference's state (every thing, player and sector),
     and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
 
   Each ends with DOOM's stack report: its deepest use at exit.
-
-  Then `make demotest` (D4), the smoke test, about 34 minutes:
+- **logic:** `make demotest` (D4), the smoke test:
   - each demo runs headless on the card to its end, drawn only in 4 windows of 35 tics (`-oodraw`): from tic line 0,
     and at 3 random tic lines from a seed it prints. `make demotest SEED=N` runs the same windows again;
   - DEMO1's last window is drawn with a cold cache (`-oopurge`);
   - every tic is compared with the reference's goldens but `rnd` and `fb` (`demosum --logic`), and every field and
-    the windows' frames with the host build's run with the same windows (`demosum --draw`);
-  - `test/pages.test`: the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`. The five in
-    `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
+    the windows' frames with the host build's run with the same windows (`demosum --draw`).
 
   It prints each run's stack use.
-
-  Then `make walktest` (D7), about a minute: from E1M1's start, the player walks to the first door by the arrow
-  keys and `.` (strafe), turns a quarter right by the mouse, opens the door with Space and walks through
-  (`test/walk.test`, `-nomonsters -nodraw`). `tools/walkcheck.py` checks the positions DOOM printed (`-oopos`).
-
-  Then `make videotest` (D5), about a minute and a half: the screen. The host build draws three frames and keeps
-  each (`-oohold N FILE`): the title, the main menu (Escape posted by `-ookey`), and E1M1's first frame with its
-  status bar, all one tic a frame. `tools/mkpixels.py` makes a test of each (`build/video/`) that starts DOOM on the
-  card with the same options and checks its screen at 48 points. Each point differs in colour from its four
-  neighbours, and the points differ from each other as far as the frame allows. The two black bars are checked too.
-
-  `make test-cards`, `make demotest`, `make walktest` and `make videotest` run each part alone.
+- **input:** `make walktest` (D7): from E1M1's start, the player walks to the first door by the arrow keys and `.`
+  (strafe), turns a quarter right by the mouse, opens the door with Space and walks through (`test/walk.test`,
+  `-nomonsters -nodraw`). `tools/walkcheck.py` checks the positions DOOM printed (`-oopos`).
+- **screen:** `make videotest` (D5): the host build draws three frames and keeps each (`-oohold N FILE`): the title,
+  the main menu (Escape posted by `-ookey`), and E1M1's first frame with its status bar, all one tic a frame.
+  `tools/mkpixels.py` makes a test of each (`build/video/`) that starts DOOM on the card with the same options and
+  checks its screen at 48 points. Each point differs in colour from its four neighbours, and the points differ from
+  each other as far as the frame allows. The two black bars are checked too. And `make pagetest`:
+  `test/pages.test`, the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`. The five in
+  `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
   D11 and X7 are accepted.
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
@@ -125,7 +149,7 @@ make clean
 - C is built with `--warnings-as-errors`.
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
   library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, types DOOM on the USB keyboard, and ends on the stack report's last word.
-- **Done for a unit** means `make clean test` passes.
+- **Done for a unit** means `make gate` passes, from clean, at the branch's end.
 
 ## The host build and the demos
 

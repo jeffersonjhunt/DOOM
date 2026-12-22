@@ -1,0 +1,380 @@
+"""testmap: the tests by category, chosen from the branch's diff (#45).
+
+    python3 -I tools/testmap.py --self-test          every tracked file is placed, and every category's target exists
+    python3 -I tools/testmap.py --show [BASE]        what the diff from BASE (origin/main's merge base) selects
+    python3 -I tools/testmap.py --check MAKE [BASE]  the self-test, then the selected categories, each timed
+    python3 -I tools/testmap.py --gate MAKE          make clean, then every category but slow, each timed
+
+Each path maps to the categories that test it (PATHS, first match). A file placed in no category says so with an
+empty set: docs, the spikes, the profiler. The Makefile is mapped by statement: a changed line in a rule selects the
+rule's categories (RULES, by its target); in a variable's assignment, the categories of every rule using it; a comment
+or a blank line, nothing; anything this can't place, every category. A path no entry matches selects every category
+too, and fails the self-test, so the map is kept up to date.
+
+--check and --gate run the categories fastest first and stop at the first failure. Both take a lock (DOOM_GATE_LOCK,
+in the temporary folder by default) and wait on it, so two never run on one machine at once: the emulator runs flat out,
+and two at once slow each other into timeouts. The lock file names its holder. The figures printed are records.
+
+The slow category (make demotest-full) is never chosen: it runs before D11 and X7 are accepted (the owner, 2026-12-20).
+"""
+import fcntl
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+# The categories, fastest first, and their make targets (the owner, 2026-12-21, #45)
+CATEGORIES = [
+    ("static", ["oocheck", "audit16"]),
+    ("unit", ["unittest"]),
+    ("input", ["walktest"]),
+    ("cards", ["cardtest"]),
+    ("screen", ["videotest", "pagetest"]),
+    ("host", ["hosttest"]),
+    ("logic", ["demotest"]),
+]
+ALL = frozenset(c for c, _ in CATEGORIES)
+NONE = frozenset()
+
+
+def cats(*names):
+    for n in names:
+        if n not in ALL:
+            raise SystemExit(f"testmap: no category {n}")
+    return frozenset(names)
+
+
+# id's game code (doom/*.c but i_*.c): every file is checked by oocheck and audit16 and runs in the host build.
+# The demos run all of it but the menus, the automap, the intermission and the finale; the cards' start-up all of it
+# but those, the saves and the cheats.
+NOLOGIC = {"m_menu", "am_map", "wi_stuff", "f_finale"}
+NOCARDS = NOLOGIC | {"p_saveg", "m_cheat"}
+SCREEN = {"v_video", "f_wipe", "st_lib", "st_stuff", "hu_lib", "hu_stuff", "m_menu", "d_main", "w_wad"}
+INPUT = {"g_game", "d_main", "d_net", "p_user", "m_menu"}
+UNIT = {"m_fixed", "p_sight"}
+
+
+def gamefile(path):
+    base = os.path.basename(path)[:-2]
+    c = {"static", "host"}
+    if base not in NOLOGIC:
+        c.add("logic")
+    if base not in NOCARDS:
+        c.add("cards")
+    if base in SCREEN or base.startswith("r_"):
+        c.add("screen")
+    if base in INPUT:
+        c.add("input")
+    if base in UNIT:
+        c.add("unit")
+    return frozenset(c)
+
+
+# Each path's categories: the first pattern that matches (fnmatch: * crosses /). A function takes the path.
+PATHS = [
+    # nothing to test: words, the plan, the spikes (built by hand), records
+    ("docs/*", NONE), ("reference/*", NONE), ("spikes/*", NONE), (".gitea/*", NONE), (".sdlc/*", NONE),
+    ("*.md", NONE), ("LICENSE", NONE), (".gitignore", NONE), (".gitattributes", NONE),
+    ("tools/ooprof.py", NONE), ("tools/bspdepth.py", NONE),
+    ("tools/testmap.py", NONE),  # its self-test runs on every check
+    ("Makefile", "makefile"),
+    # shared by everything on the card, or by every test: every category
+    ("doom/*.h", ALL), ("src/port/*", ALL), ("src/compat/*", ALL), ("src/oo2/*.h", ALL), ("host/*", ALL),
+    ("doom/i_main.c", ALL), ("src/oo2/i_system.c", ALL), ("src/oo2/posix.c", ALL), ("src/oo2/oosay.c", ALL),
+    ("src/oo2/i_net.c", ALL), ("tools/oo2link.py", ALL), ("tools/wadcheck.py", ALL), ("tools/mkoowad.c", ALL),
+    ("tools/ref/*", ALL),  # the goldens, which the card's tests compare with
+    # id's platform files: the host build's (i_system, i_net) or nobody's (i_video, i_sound: X11 and OSS)
+    ("doom/i_system.c", cats("host")), ("doom/i_net.c", cats("host")),
+    ("doom/i_video.c", NONE), ("doom/i_sound.c", NONE),
+    ("doom/*.c", gamefile),
+    ("doom/*", NONE),  # id's notes and Makefile, kept as id left them (THIRD-PARTY.md)
+    # the port's assembly and its references (DOOMTEST), and what uses them
+    ("src/oo2/fixed.s", cats("unit", "cards", "logic")), ("src/oo2/sight.s", cats("unit", "cards", "logic")),
+    ("src/oo2/fxtab.c", cats("unit", "cards", "logic")), ("tools/mkfxtab.py", cats("unit", "cards", "logic")),
+    ("src/test/*", cats("unit")), ("test/doomtest.test", cats("unit")),
+    ("src/oo2/i_input.c", cats("unit", "input")),
+    ("src/oo2/i_video.c", cats("screen", "cards")),
+    # the tests' own files
+    ("test/walk.test", cats("input")), ("tools/walkcheck.py", cats("input")),
+    ("test/pages.test", cats("screen")), ("tools/mkpixels.py", cats("screen")),
+    ("tools/mkpages.py", cats("screen", "cards")),
+    ("tools/mkcardtests.py", cats("cards")),
+    ("tools/smoke.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
+    ("tools/oocheck.py", cats("static")), ("tools/audit16.py", cats("static")), ("tools/audit16/*", cats("static")),
+]
+
+# The Makefile's rules by target (a regular expression on the text before the rule's colon), first match
+RULES = [
+    (r"oocheck|audit16", cats("static")),
+    (r"unittest|\$\(B\)/DOOMTEST\.816", cats("unit")),
+    (r"cardtest|\$\(GENTESTS\)", cats("cards")),
+    (r"walktest", cats("input")),
+    (r"videotest|\$\(B\)/video/.*", cats("screen")),
+    (r"pagetest", cats("screen")),
+    (r"\$\(B\)/pages/made", cats("screen", "cards")),
+    (r"test-cards", cats("unit", "cards")),  # before #45: DOOMTEST and the cards' tests, in one rule
+    (r"demotest", cats("logic")),
+    (r"hosttest", cats("host")),
+    (r"\$\(B\)/FXTAB\.BIN", cats("unit", "cards", "logic")),
+    (r"\$\(B\)/host/title\.log", cats("cards", "screen", "logic")),
+    # run by the gate itself, or by hand: no test of theirs to choose
+    (r"demotest-full|profile|run|wad|clean|check|gate|test|\.PHONY", NONE),
+    # what every test builds on
+    (r"all|card|host|goldens|\$\(WAD\)|\$\(B\)(/.*)?|\$\(OOWAD\)|\$\(GEN\)/actions\.h|\.DELETE_ON_ERROR", ALL),
+]
+
+
+def git(*args):
+    p = subprocess.run(["git", *args], capture_output=True, text=True)
+    if p.returncode:
+        raise SystemExit(f"testmap: git {' '.join(args)} failed: {p.stderr.strip()}")
+    return p.stdout
+
+
+def pathcats(path):
+    """A path's categories, or None if no entry places it"""
+    for pattern, c in PATHS:
+        if fnmatch.fnmatchcase(path, pattern):
+            return c(path) if callable(c) else c
+    return None
+
+
+# The Makefile's statements: a rule (its header, continuation lines and recipe) or a variable's assignment
+ASSIGN = re.compile(r"^([A-Za-z0-9_]+)\s*(:=|\?=|\+=|=)")
+RULEHEAD = re.compile(r"^([^\s#=][^:=]*?)\s*::?(?!=)")
+
+
+def statements(lines):
+    """Each line's statement index (None for comments, blanks and lines outside any), and the statements:
+    (kind, name or target, first line, last line)"""
+    owner = [None] * len(lines)
+    stmts = []
+    cont = False
+    for i, line in enumerate(lines):
+        bare = line.strip()
+        if cont or (line.startswith("\t") and stmts):
+            if not bare.startswith("#") and bare:
+                owner[i] = len(stmts) - 1
+                stmts[-1][3] = i
+            cont = line.rstrip().endswith("\\")
+            continue
+        if not bare or bare.startswith("#"):
+            cont = False
+            continue
+        m = ASSIGN.match(line)
+        if line.startswith("vpath "):
+            stmts.append(["directive", "vpath", i, i])
+        elif m:
+            stmts.append(["var", m.group(1), i, i])
+        else:
+            m = RULEHEAD.match(line)
+            stmts.append(["rule", m.group(1).strip(), i, i] if m else ["other", bare, i, i])
+        owner[i] = len(stmts) - 1
+        cont = line.rstrip().endswith("\\")
+    return owner, stmts
+
+
+def rulecats(target):
+    for pattern, c in RULES:
+        if re.fullmatch(pattern, target):
+            return c
+    return None
+
+
+def makefile_cats(lines):
+    """Each statement's categories, for one version of the Makefile"""
+    owner, stmts = statements(lines)
+    text = ["\n".join(lines[s[2]:s[3] + 1]) for s in stmts]
+    out = {}
+    for k, s in enumerate(stmts):
+        if s[0] == "rule":
+            c = rulecats(s[1])
+            out[k] = ALL if c is None else c
+        elif s[0] in ("other", "directive"):
+            out[k] = ALL
+    # a variable: the union of what uses it, through other variables; used by nothing, or in a loop, every category
+    def var(k, seen):
+        name = stmts[k][1]
+        if k in out:
+            return out[k]
+        if k in seen:
+            return ALL
+        use = re.compile(r"\$[({]" + re.escape(name) + r"[:)}]")
+        prefixes = re.compile(r"\$[({]([A-Za-z0-9_]*)\$")
+        c, used = set(), False
+        for j, t in enumerate(text):
+            if j == k:
+                continue
+            hit = use.search(t) or any(name.startswith(p) for p in prefixes.findall(t) if p)
+            if hit:
+                used = True
+                c |= var(j, seen | {k}) if stmts[j][0] == "var" else out[j]
+        out[k] = frozenset(c) if used else ALL
+        return out[k]
+    for k, s in enumerate(stmts):
+        if s[0] == "var":
+            var(k, frozenset())
+    return owner, stmts, out
+
+
+def makefile_diff(base):
+    """The categories the Makefile's changed lines select, and why"""
+    old = git("show", f"{base}:Makefile").split("\n") if base else []
+    new = open("Makefile").read().split("\n")
+    oldmap, newmap = makefile_cats(old), makefile_cats(new)
+    sel, why = set(), []
+    for h in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", git("diff", "-U0", base, "--", "Makefile"),
+                         re.M):
+        for start, count, (owner, stmts, out) in ((h.group(1), h.group(2), oldmap), (h.group(3), h.group(4), newmap)):
+            start, count = int(start), int(count if count is not None else 1)
+            for i in range(start - 1, start - 1 + count):
+                k = owner[i] if i < len(owner) else None
+                if k is None:
+                    continue
+                c = out[k]
+                sel |= c
+                why.append((i + 1, f"Makefile:{i + 1} ({stmts[k][0]} {stmts[k][1]}): {name(c)}"))
+    return frozenset(sel), [w for _, w in sorted(set(why))]
+
+
+def name(c):
+    if c == ALL:
+        return "every category"
+    return " ".join(n for n, _ in CATEGORIES if n in c) or "nothing"
+
+
+def changed(base):
+    files = set(git("diff", "--name-only", base).split())
+    files |= set(git("ls-files", "--others", "--exclude-standard").split())
+    return sorted(files)
+
+
+def select(base):
+    sel, report = set(), []
+    for f in changed(base):
+        if f == "Makefile":
+            c, why = makefile_diff(base)
+            report += why
+        else:
+            c = pathcats(f)
+            if c is None:
+                c = ALL
+                report.append(f"{f}: placed nowhere, so every category (and the self-test fails: add it to PATHS)")
+            else:
+                report.append(f"{f}: {name(c)}")
+        sel |= c
+    return frozenset(sel), report
+
+
+def selftest():
+    errors = []
+    files = set(git("ls-files").split()) | set(git("ls-files", "--others", "--exclude-standard").split())
+    if not files:
+        errors.append("no files: is this a git checkout?")
+    for f in sorted(files):
+        if pathcats(f) is None:
+            errors.append(f"{f}: placed in no category (add it to PATHS in tools/testmap.py)")
+    lines = open("Makefile").read().split("\n")
+    _, stmts = statements(lines)
+    targets = set()
+    for s in stmts:
+        if s[0] == "rule":
+            targets |= set(s[1].split())
+            if rulecats(s[1]) is None:
+                errors.append(f"Makefile:{s[2] + 1}: the rule for {s[1]} is in no category (add it to RULES)")
+        if s[0] == "other":
+            errors.append(f"Makefile:{s[2] + 1}: a statement this can't read: {s[1]}")
+    for c, ts in CATEGORIES:
+        for t in ts:
+            if t not in targets:
+                errors.append(f"category {c}: the Makefile has no rule for {t}")
+    for e in errors:
+        print("testmap: " + e)
+    if errors:
+        print(f"testmap: self-test FAILED, {len(errors)} problems")
+        return 1
+    print(f"testmap: self-test passed: {len(files)} files placed, {len(stmts)} Makefile statements read, "
+          f"{len(CATEGORIES)} categories")
+    return 0
+
+
+def lock():
+    path = os.environ.get("DOOM_GATE_LOCK") or os.path.join(tempfile.gettempdir(), "oodoom-gate.lock")
+    f = open(path, "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.seek(0)
+        print(f"testmap: waiting for the lock {path}, held by: {f.read().strip() or 'unknown'}", flush=True)
+        fcntl.flock(f, fcntl.LOCK_EX)
+    f.seek(0)
+    f.truncate()
+    f.write(f"pid {os.getpid()}, {os.path.basename(os.getcwd())}, since {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+    f.flush()
+    return f  # held until this process ends
+
+
+def run(make, chosen):
+    times = []
+    for c, ts in CATEGORIES:
+        if c not in chosen:
+            continue
+        print(f"testmap: == {c}: make {' '.join(ts)}", flush=True)
+        t0 = time.monotonic()
+        rc = subprocess.run([make, *ts]).returncode
+        times.append((c, time.monotonic() - t0))
+        if rc:
+            summary(times)
+            print(f"testmap: {c} FAILED")
+            return 1
+    summary(times)
+    return 0
+
+
+def summary(times):
+    for c, t in times:
+        print(f"testmap: {c:<7} {t:7.0f} s")
+    print(f"testmap: total   {sum(t for _, t in times):7.0f} s")
+
+
+def mergebase(argv):
+    return argv[0] if argv else git("merge-base", "origin/main", "HEAD").strip()
+
+
+def main(argv):
+    if not argv:
+        sys.exit(__doc__)
+    mode, rest = argv[0], argv[1:]
+    if mode == "--self-test":
+        return selftest()
+    if mode == "--show":
+        sel, report = select(mergebase(rest))
+        print("\n".join(report) or "testmap: no changes")
+        print(f"testmap: selects {name(sel)}")
+        return 0
+    if mode == "--check" and rest:
+        if selftest():
+            return 1
+        sel, report = select(mergebase(rest[1:]))
+        print("\n".join("testmap: " + r for r in report) or "testmap: no changes from the base")
+        if not sel:
+            print("testmap: the diff selects no category: nothing to run")
+            return 0
+        print(f"testmap: selects {name(sel)}")
+        held = lock()
+        return run(rest[0], sel)
+    if mode == "--gate" and rest:
+        if selftest():
+            return 1
+        held = lock()
+        print("testmap: == make clean", flush=True)
+        if subprocess.run([rest[0], "clean"]).returncode:
+            return 1
+        return run(rest[0], ALL)
+    sys.exit(__doc__)
+
+
+sys.exit(main(sys.argv[1:]))

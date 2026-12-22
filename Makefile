@@ -6,7 +6,8 @@
 #   make card       build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot and made the
 #                   current folder; on it DOOM.APP, DOOM's bundle (COMMAND.816 and the WADs)
 #   make run        boot that card in the emulator: type DOOM at the prompt (Ctrl-] then q to quit)
-#   make test       the tests, headless
+#   make check      the tests the branch's diff selects, headless; make gate: all of them, from clean
+#   make test       the card's tests, headless
 #   make host       build/host/doom: id's code with the port's changes, on this machine, headless
 #   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
 #   make hosttest   the host build's demos against the goldens, tic for tic
@@ -32,7 +33,6 @@ STACK  := 3072
 B      := build
 WAD    := private/DOOM.WAD
 GENTESTS := $(B)/title.test $(B)/e1m1.test $(B)/e2m7.test
-TESTS  := test/doomtest.test $(GENTESTS)
 
 # The host build: id's code with the port's changes, built here with a headless I_ layer (host/). Its demos are
 # compared tic for tic with the reference build's (make goldens). char is unsigned, as under oocc, so anything in
@@ -159,11 +159,27 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-test: test-cards demotest walktest videotest
+# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck, audit16), unit, input, cards,
+# screen (videotest, pagetest), host (hosttest) and logic (demotest); slow (demotest-full) only before D11 and X7.
+#   make check   the categories the branch's diff selects, after the map's self-test
+#   make gate    every category but slow, from clean: once a branch, at its end
+# Both wait on one lock, so two never run on one machine at once.
+check:
+	python3 -I tools/testmap.py --check $(MAKE)
 
-# The card tests from D2 and D3: DOOMTEST, the title and two levels
-test-cards: $(B)/doom.img $(TESTS)
-	@for t in $(TESTS); do \
+gate:
+	python3 -I tools/testmap.py --gate $(MAKE)
+
+# The card's categories
+test: unittest cardtest walktest videotest pagetest demotest
+
+# unit (D3, D7): DOOMTEST, the port's assembly against its C references and the input driver fed scripted events
+unittest: $(B)/doom.img test/doomtest.test
+	$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/doomtest.log $(B)/doom.img test/doomtest.test
+
+# cards (D2): DOOM starts, and draws the title and two levels' first frames as the goldens have them
+cardtest: $(B)/doom.img $(GENTESTS)
+	@for t in $(GENTESTS); do \
 		echo "== $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/$$(basename $$t .test).log $(B)/doom.img $$t \
 			|| exit 1; \
@@ -205,7 +221,6 @@ walktest: $(B)/doom.img test/walk.test tools/walkcheck.py
 #     (--draw). The fuzz effect's position carries from frame to frame (r_draw.c's fuzzpos), so a window after
 #     frames not drawn can't match the reference's frames; the host build is checked against the reference in
 #     full, every frame, by make hosttest.
-# And the ten full-screen pictures, each alone (-oopage), against pages.sum.
 SEED ?= $(shell date +%s)
 SEED := $(SEED)
 SMOKEWIN := 35
@@ -236,12 +251,17 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 		python3 -I tools/demosum.py --first $$(($(SMOKEWIN) + 1)) $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
 		python3 -I tools/demosum.py --draw $(SMOKEWIN) $$w $(B)/host/smoke$$d.log $(B)/smoke$$d.log || exit 1; \
 	done
+	@for t in smoke1 smoke2 smoke3; do \
+		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
+
+# screen (D5): the ten full-screen pictures, each alone (-oopage), against pages.sum; the five in DOOM.APP as .PG
+# files are the card's loads (vid_fload)
+pagetest: $(B)/doom.img $(B)/goldens/demo1.sum test/pages.test
 	@echo "== the ten pages"; \
 	$(OO2SDK)/bin/oo2-test --timeout 900 --transcript $(B)/pages.log $(B)/doom.img test/pages.test || exit 1; \
 	e=$$(printf '\033'); tr -d '\r' < $(B)/pages.log | sed "s/$$e[_\\]//g" | grep '^oopage ' > $(B)/pages.sum; \
 	diff $(B)/goldens/pages.sum $(B)/pages.sum && echo "$$(wc -l < $(B)/pages.sum) pages match"
-	@for t in smoke1 smoke2 smoke3 pages; do \
-		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
+	@echo "pages: $$(tr -d '\r' < $(B)/pages.log | grep -a 'bytes below main')"
 
 # The whole demos drawn on the card, every tic and frame, against the reference: before D11 and X7 are accepted
 # (the owner, 2026-12-20). About 1.2 s a drawn tic, so roughly 1.5 hours for DEMO3; the limit is 2 hours a demo.
@@ -313,4 +333,5 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run test test-cards walktest videotest demotest demotest-full profile host goldens hosttest oocheck audit16 clean
+.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile \
+	host goldens hosttest oocheck audit16 clean
