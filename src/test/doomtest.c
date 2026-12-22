@@ -16,7 +16,8 @@
  * calls I_Error are left out (divides): INT_MIN by any b from -65536 to 65535, where the assembly gives the quotient's
  * low 32 bits; DOOM never divides INT_MIN in play (spikes/s1/README.md).
  *
- * And the card's input driver, src/oo2/i_input.c, fed scripted events (src/test/inputtest.c, D7). */
+ * And the card's input driver, src/oo2/i_input.c, fed scripted events (src/test/inputtest.c, D7), and the renderer's
+ * column drawers, src/oo2/draw.s, against id's C (src/test/drawtest.c, D6). */
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -32,6 +33,7 @@ fixed_t FixedDivC (fixed_t a, fixed_t b);
 int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node);	/* src/oo2/sight.s */
 int P_DivlineSideC (fixed_t x, fixed_t y, divline_t* node);	/* p_sight.c's, id's */
 unsigned long InputTest (unsigned long* checks);	/* src/test/inputtest.c */
+unsigned long DrawTest (unsigned long* checks);	/* src/test/drawtest.c */
 
 /* p_sight.c, linked for P_DivlineSideC, names the level's data: never used here */
 seg_t*		segs;
@@ -289,6 +291,7 @@ int main (void)
     testlines ();
     printf ("doomtest: P_DivlineSide, %lu ms; its C, %lu ms\n", timeside (P_DivlineSide), timeside (P_DivlineSideC));
     failed += InputTest (&checks);
+    failed += DrawTest (&checks);
     if (failed)
     {
         printf ("doomtest: FAIL %lu of %lu\n", failed, checks);
