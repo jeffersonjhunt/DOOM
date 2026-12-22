@@ -61,7 +61,8 @@ Programmer's Guide.
   catch it, then take the fault out. Must-fail cases and pinned sizes, counts or times are not committed. Speed is
   reported on the issue and in the pull request, never pinned.
 - **A pixel test that compares nothing fails.** Check that the sampled points differ in colour.
-- **Build from clean** (`make clean test`) before claiming a unit.
+- **Test by category** (#45): `make check` as you go, the categories the diff selects; `make gate`, every category
+  from clean, once at the branch's end, before claiming a unit ([docs/BUILD.md](docs/BUILD.md)).
 - **A missing WAD fails the test.** It never skips. A worktree has no `private/`, so link it with one directory
   symlink.
 - **On any test failure: stop,** write down what failed and the fix you propose, and ask before changing code or
