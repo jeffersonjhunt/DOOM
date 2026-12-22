@@ -705,3 +705,22 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   (`_P_CrossBSPNode`, as `ooprof` names the routines inside it). Next: `P_MobjThinker` 8.5%, `P_RunThinkers` 5.7%,
   oocc's 16-bit multiply 4.4%.
 - **The data bank** ends at `$03FF67`, 81 bytes more for `-oosightcheck`'s strings and counts: 152 bytes are left.
+
+## 23. The game code checked by oocc alone (#50)
+
+- **audit16 is retired.** It ran clang for the MSP430, which has oocc's integer widths, in a Docker image, from D2 to
+  #50. It found the bugs behind nine of the D2 review's findings and 40 more places fixed in the integer pass
+  (requirement C2). oocc 1.9's `-W +port32` does the same work in the compiler that builds the code, and has been in
+  `make oocheck` since #41.
+- **A second compiler disagrees on more than widths.** #40's checks on the sight walk's struct offsets failed under
+  audit16's clang, which defines `__OOCC__` but has 2-byte pointers, so every offset after a pointer differed.
+  Removing it was the owner's call: "why are we not just using OOCC for everything at this point?" (2026-12-22).
+- **What moved to oocheck:**
+  - The reviewed list, as `tools/oocheck/reviewed.txt`: the 73 entries a port32 warning matches (96 warnings), with
+    their reasons. An entry no warning matches now fails oocheck, as it failed audit16.
+  - printf and `I_Error` formats: oocc warns of them by default; oocheck now fails on one. The game code has none.
+- **What is no longer checked:** a 16-bit `int` stored into a one-byte enum or `boolean` (seven lines when audit16
+  was retired, each fixed or reviewed), and a narrowing cast not widened again (four), which loses nothing on its
+  own. port32 leaves both alone by design. The first is the port's own risk, as the host's enum is an `int`:
+  requirement C5 asks oocc for it.
+- **Docker** is still needed by `make goldens`, which builds the reference in an i386 image.

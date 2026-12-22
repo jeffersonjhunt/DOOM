@@ -3,6 +3,9 @@
 **From:** One Off Doom (the `DOOM` repo), unit D2, issue #7. **For:** the oocc maintainers. **Date:** 2026-12-19.
 **Requirement:** C2 in [docs/requirements.md](../docs/requirements.md).
 
+**Status:** delivered in oocc 1.9 as `-W +port32` (SDK 0.3.0). The port retired `make audit16` for it in #50; the
+`tools/audit16` files named below are in the repo's history before #50. What port32 leaves out is requirement C5.
+
 ## The ask
 
 id's DOOM assumes a 32-bit `int`. Under oocc an `int` is 16 bits, so code that is correct C silently means

@@ -1,0 +1,77 @@
+# oocheck's reviewed port32 warnings (tools/oocheck.py, #50): FILE, the line's code (a trailing comment left out),
+# then "#" and why the value always fits, tab-separated. A port32 warning passes when its line, or one of the three
+# before it, is a reviewed line of the same file. An entry no warning matches fails oocheck: delete it.
+# From audit16's list (tools/audit16/reviewed.txt, retired in #50), the entries port32 matches.
+doom/am_map.c	static event_t st_notify = { 0, ev_keyup, AM_MSGEXITED };	# fits: id's initializer puts AM_MSGEXITED in data2, which ST_Responder never reads
+doom/d_main.c	file = malloc (size);	# fits: a response file, a few hundred bytes
+doom/d_main.c	fread (file,size,1,handle);	# fits: a response file, a few hundred bytes
+doom/f_finale.c	casttics = caststate->tics;	# fits: a state's tics, -1 to 181 in info.c
+doom/g_game.c	forward = -MAXPLMOVE;	# fits: MAXPLMOVE is forwardmove[1], 50
+doom/g_game.c	forward = MAXPLMOVE;	# fits: MAXPLMOVE is forwardmove[1], 50
+doom/g_game.c	side = -MAXPLMOVE;	# fits: MAXPLMOVE is forwardmove[1], 50
+doom/g_game.c	side = MAXPLMOVE;	# fits: MAXPLMOVE is forwardmove[1], 50
+doom/m_menu.c	ch = ev->data1;	# fits: a key event's data1 is a key code, under 256
+doom/p_map.c	P_DamageMobj (thing, bombspot, bombsource, bombdamage - dist);	# fits: 0 < bombdamage - dist <= bombdamage, at most 128
+doom/p_maputl.c	if (!P_BlockLinesIterator (mapx, mapy,PIT_AddLineIntercepts))	# fits: block coordinates, (x - bmaporgx) >> MAPBLOCKSHIFT, under 32,768
+doom/p_maputl.c	if (!P_BlockThingsIterator (mapx, mapy,PIT_AddThingIntercepts))	# fits: block coordinates, (x - bmaporgx) >> MAPBLOCKSHIFT, under 32,768
+doom/p_mobj.c	mobj->tics = st->tics;	# fits: a state's tics, -1 to 181 in info.c
+doom/p_pspr.c	psp->tics = state->tics;	# fits: a state's tics, -1 to 181 in info.c
+doom/p_setup.c	count = W_LumpLength (lump)/2;	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numlines = W_LumpLength (lump) / sizeof(maplinedef_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numnodes = W_LumpLength (lump) / sizeof(mapnode_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numsectors = W_LumpLength (lump) / sizeof(mapsector_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numsegs = W_LumpLength (lump) / sizeof(mapseg_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numsides = W_LumpLength (lump) / sizeof(mapsidedef_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numsubsectors = W_LumpLength (lump) / sizeof(mapsubsector_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numthings = W_LumpLength (lump) / sizeof(mapthing_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/p_setup.c	numvertexes = W_LumpLength (lump) / sizeof(mapvertex_t);	# fits: a map lump's records; the largest is SIDEDEFS, 67,560 bytes / 30, and BLOCKMAP, 21,418 / 2
+doom/r_bsp.c	R_StoreWallRange (first, start->first - 1);	# fits: screen columns; the 0x7fffffff sentinels are never passed (solidsegs[0].last is -1, solidsegs[1].first is viewwidth)
+doom/r_bsp.c	R_StoreWallRange (next->last + 1, (next+1)->first - 1);	# fits: screen columns; the 0x7fffffff sentinels are never passed (solidsegs[0].last is -1, solidsegs[1].first is viewwidth)
+doom/r_bsp.c	R_StoreWallRange (next->last + 1, last);	# fits: screen columns; the 0x7fffffff sentinels are never passed (solidsegs[0].last is -1, solidsegs[1].first is viewwidth)
+doom/r_bsp.c	R_StoreWallRange (start->last + 1, (start+1)->first - 1);	# fits: screen columns; the 0x7fffffff sentinels are never passed (solidsegs[0].last is -1, solidsegs[1].first is viewwidth)
+doom/r_bsp.c	R_StoreWallRange (start->last + 1, last);	# fits: screen columns; the 0x7fffffff sentinels are never passed (solidsegs[0].last is -1, solidsegs[1].first is viewwidth)
+doom/r_data.c	length = W_LumpLength (lump) + 255;	# fits: COLORMAP, 8,704 bytes
+doom/r_main.c	viewangletox[i] = t;	# fits: t is clamped to -1 .. viewwidth+1 just above
+doom/tables.c	return ans <= SLOPERANGE ? ans : SLOPERANGE;	# fits: at most SLOPERANGE, 2048
+doom/w_wad.c	lumpcount = LONG(header.numlumps);	# fits: a WAD's lump count, 2,194 in DOOM.WAD
+doom/wi_stuff.c	cnt_time = plrs[me].stime / TICRATE;	# fits: a level's time in seconds, under 32,768 unless it lasts 9 hours
+doom/d_main.c	, 0, 0, SCREENWIDTH, SCREENHEIGHT, tics) != 0;	# fits: tics since the last frame of a wipe, a few
+doom/d_net.c	c += ((unsigned *)&netbuffer->retransmitfrom)[i] * (i+1);	# fits: the net checksum. Both ends compute it alike, and the OO-2 plays no netgames
+doom/d_net.c	skiptics -= newtics;	# fits: newtics is the tics since the last frame, a handful
+doom/g_game.c	cmd->angleturn += angleturn[tspeed];	# fits: angleturn[] is a fixed_t table of 320, 640 and 1,280
+doom/g_game.c	cmd->angleturn -= angleturn[tspeed];	# fits: angleturn[] is a fixed_t table of 320, 640 and 1,280
+doom/g_game.c	forward += forwardmove[speed];	# fits: forwardmove[] is a fixed_t table of 0x19 and 0x32
+doom/g_game.c	forward -= forwardmove[speed];	# fits: forwardmove[] is a fixed_t table of 0x19 and 0x32
+doom/g_game.c	side += sidemove[speed];	# fits: sidemove[] is a fixed_t table of 0x18 and 0x28
+doom/g_game.c	side -= sidemove[speed];	# fits: sidemove[] is a fixed_t table of 0x18 and 0x28
+doom/p_enemy.c	z = 128 + P_Random()*2*FRACUNIT;	# fits: P_Random()*2 is at most 510
+doom/p_pspr.c	bulletslope + ((P_Random()-P_Random())<<5), damage);	# fits: (P_Random()-P_Random())<<5 is within 8,160 either way
+doom/r_bsp.c	while (start->last < first-1)	# fits: first is a screen column, -1 to 320
+doom/r_data.c	+ sizeof(texpatch_t)*(SHORT(mtexture->patchcount)-1),	# fits: a texture has a few dozen patches at most, of 10 bytes each
+doom/r_draw.c	dc_yh = viewheight - 2;	# fits: viewheight is at most 200
+doom/r_draw.c	if (dc_yh == viewheight-1)	# fits: viewheight is at most 200
+doom/r_main.c	else if (t>viewwidth+1)	# fits: viewwidth is at most 320
+doom/r_main.c	t = viewwidth+1;	# fits: viewwidth is at most 320
+doom/r_segs.c	(ds_p->scale2 - rw_scale) / (stop-start);	# fits: stop and start are screen columns
+doom/r_segs.c	bottom = floorclip[rw_x]-1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	if (yl < ceilingclip[rw_x]+1)	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	mid = ceilingclip[rw_x]+1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	mid = floorclip[rw_x]-1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	spryscale = ds->scale1 + (x1 - ds->x1)*rw_scalestep;	# fits: x1 and ds->x1 are screen columns
+doom/r_segs.c	top = ceilingclip[rw_x]+1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	yh = floorclip[rw_x]-1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_segs.c	yl = ceilingclip[rw_x]+1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_things.c	dc_yh = mfloorclip[dc_x]-1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_things.c	dc_yl = mceilingclip[dc_x]+1;	# fits: the clip arrays hold screen rows, -1 to 200
+doom/r_things.c	vis->startfrac += vis->xiscale*(vis->x1-x1);	# fits: x1 and vis->x1 are screen columns
+doom/s_sound.c	*vol = 15+ ((snd_SfxVolume-15)	# fits: snd_SfxVolume is 0 to 15
+doom/v_video.c	M_AddToBox (dirtybox, x+width-1, y+height-1);	# fits: a patch lies within the screen
+doom/w_wad.c	numlumps += header.numlumps;	# fits: a WAD has a few thousand lumps
+doom/r_data.c	nummappatches = LONG ( *((int32_t *)names) );	# fits: PNAMES' count, 350 in DOOM.WAD
+doom/r_data.c	numtextures1 = LONG(*maptex);	# fits: TEXTURE1's count, 125 in DOOM.WAD
+doom/r_data.c	numtextures2 = LONG(*maptex2);	# fits: TEXTURE2's count, 161 in DOOM.WAD
+doom/r_main.c	memset (p, 0, size);	# fits: Z_Malloc has refused a size over a bank's room
+doom/g_game.c	mousex = (int)((int32_t)ev->data2*(mouseSensitivity+5)/10);	# fits: mouseSensitivity is 0 to 9 (the menu's slider), so the sum is 5 to 14
+doom/g_game.c	mousex = (int)((int32_t)ev->data2*(mouseSensitivity+5)/10);	# fits: i_input.c holds a tic's movement to 2,047 counts, so data2 and data3 are within +-8,188, and times at most 14, over 10, within +-11,463
+doom/g_game.c	mousey = (int)((int32_t)ev->data3*(mouseSensitivity+5)/10);	# fits: mouseSensitivity is 0 to 9 (the menu's slider), so the sum is 5 to 14
+doom/g_game.c	mousey = (int)((int32_t)ev->data3*(mouseSensitivity+5)/10);	# fits: i_input.c holds a tic's movement to 2,047 counts, so data2 and data3 are within +-8,188, and times at most 14, over 10, within +-11,463

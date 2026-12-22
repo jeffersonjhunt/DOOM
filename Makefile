@@ -11,8 +11,7 @@
 #   make host       build/host/doom: id's code with the port's changes, on this machine, headless
 #   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
 #   make hosttest   the host build's demos against the goldens, tic for tic
-#   make oocheck    id's game code compiled with oocc: no errors, and no warning that means lost bits
-#   make audit16    id's game code checked with oocc's widths for values that lose bits (Docker)
+#   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits or a wrong format
 #   make clean
 #
 # The card carries the WAD: it is for testing only, never published or released (CLAUDE.md).
@@ -159,7 +158,7 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck, audit16), unit, input, cards,
+# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck), unit, input, cards,
 # screen (videotest, pagetest), host (hosttest) and logic (demotest); slow (demotest-full) only before D11 and X7.
 #   make check   the categories the branch's diff selects, after the map's self-test
 #   make gate    every category but slow, from clean: once a branch, at its end
@@ -320,13 +319,10 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 		-oopage $(PAGES) 2>&1 | grep '^oopage ' > $(B)/host/pages.sum; \
 		diff $(B)/goldens/pages.sum $(B)/host/pages.sum && echo "$$(wc -l < $(B)/host/pages.sum) pages match"
 
-# Every game file compiled with oocc; fails on errors and on warnings that mean lost bits (tools/oocheck.py).
+# Every game file compiled with oocc; fails on errors, on warnings that mean lost bits or a wrong printf format, and on
+# a port32 warning or a reviewed entry not accounted for (tools/oocheck.py, tools/oocheck/reviewed.txt).
 oocheck: | $(B)
 	python3 -I tools/oocheck.py $(OO2SDK)/bin/cc65 $(B)/oo $(OOFLAGS) -I $(OO2SDK)/include -- $(GAMESRC)
-
-# id's game code checked by clang with oocc's widths: no conversion that loses bits, unless reviewed (tools/audit16.py).
-audit16:
-	python3 -I tools/audit16.py $(OO2SDK)/include $(GAMESRC)
 
 $(B):
 	mkdir -p $(B)
@@ -335,4 +331,4 @@ clean:
 	rm -rf $(B)
 
 .PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile \
-	host goldens hosttest oocheck audit16 clean
+	host goldens hosttest oocheck clean

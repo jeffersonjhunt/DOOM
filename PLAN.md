@@ -100,7 +100,7 @@ In three pull requests (the owner, 2026-12-18, on #7):
    - oocc has no floating point: the few float constants become the integers gcc folds them to.
    - **Checks:** `make oocheck` (every game file compiles with oocc, with no error and no warning of lost bits) and
      `make audit16` (clang, with oocc's widths, finds each 32-bit value stored in a 16-bit `int`; each is widened or
-     listed with why it fits). Neither sees an `int` that only counts past 32,767 at run time: D4's demos on the
+     listed with why it fits; retired in #50, when oocc's own `-W +port32` took its place). Neither sees an `int` that only counts past 32,767 at run time: D4's demos on the
      card are the proof.
    - The demo tests compare every frame drawn as well as the game state. Every zone block has 128 zeroed bytes
      after it, in the port and the reference, because id's column drawers read past a texture's data (the owner,
