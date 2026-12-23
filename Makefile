@@ -63,7 +63,7 @@ OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/
 	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
 # p_sight.c's
-OO2OWN   := src/oo2/fixed.s src/oo2/sight.s
+OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
 # printf and vprintf go to src/oo2/oosay.c, which copies what they print to COM1 (OODOS 2.13, #41)
 OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -Ihost \
@@ -123,13 +123,14 @@ $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
 # scripted events: in DOOMTEST's build alone, OODOS's in_open, in_read, in_close and in_status are renamed to
 # src/test/inputtest.c's stand-ins.
 INPUTSEAM := -Din_open=T_in_open -Din_read=T_in_read -Din_close=T_in_close -Din_status=T_in_status
-$(B)/DOOMTEST.816: src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c doom/p_sight.c src/oo2/fxtab.c \
-		src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
+$(B)/DOOMTEST.816: src/test/doomtest.c src/test/inputtest.c src/test/drawtest.c doom/m_fixed.c doom/p_sight.c \
+		doom/r_draw.c src/oo2/fxtab.c src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s \
 		$(wildcard doom/*.h src/compat/*.h src/port/*.h) \
 		src/oo2/fxtab.h Makefile $(SDKDEP) | $(B)
 	$(OO2SDK)/bin/cl65 -t oodos -O --stack-size 2048 -DNORMALUNIX $(INPUTSEAM) -Idoom -Isrc/compat -Isrc/port \
-		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c src/test/inputtest.c doom/m_fixed.c \
-		doom/p_sight.c src/oo2/fxtab.c src/oo2/oosay.c src/oo2/i_input.c src/oo2/fixed.s src/oo2/sight.s \
+		-Isrc/oo2 -I $(OO2SDK)/include -o $@ src/test/doomtest.c src/test/inputtest.c src/test/drawtest.c \
+		doom/m_fixed.c doom/p_sight.c doom/r_draw.c src/oo2/fxtab.c src/oo2/oosay.c src/oo2/i_input.c \
+		src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s \
 		$(OO2SDK)/lib/os.lib
 
 card: $(B)/doom.img
@@ -140,6 +141,14 @@ card: $(B)/doom.img
 profile: $(B)/doom.img
 	python3 -I tools/ooprof.py --start 'oolevel:' $(OO2SDK) $(B)/doom.img $(B)/$(NAME).816 $(B)/$(NAME).lbl \
 		$(B)/$(NAME).map 'DOOM -timedemo demo1 -nodraw -oolevel' realtics 100 $(B)/profile.txt
+
+# And where a drawn frame's time goes (D6, #11): DEMO1 drawn in full, in low detail at view size BLOCKS
+# (screenblocks, 3-11). Writes build/profile-drawBLOCKS.txt and .raw. A record, not a test.
+BLOCKS ?= 10
+profile-draw: $(B)/doom.img
+	python3 -I tools/ooprof.py --start 'oolevel:' $(OO2SDK) $(B)/doom.img $(B)/$(NAME).816 $(B)/$(NAME).lbl \
+		$(B)/$(NAME).map 'DOOM -timedemo demo1 -oodetail 1 -ooblocks $(BLOCKS) -oolevel' realtics 100 \
+		$(B)/profile-draw$(BLOCKS).txt
 
 $(B)/doom.img: $(B)/GAMES.OOF Makefile $(SDKDEP)
 	$(OO2SDK)/bin/oo2-mkcard --file GAMES.OOF=$(B)/GAMES.OOF \
@@ -191,15 +200,19 @@ cardtest: $(B)/doom.img $(GENTESTS) test/sight.test
 # (Escape posted at frame 2, -ookey), and E1M1's first with its status bar; all one tic a frame (-oosingle), so the
 # card draws the same ones. tools/mkpixels.py makes a test of each that starts DOOM on the card with the same options
 # and checks its screen at points chosen to differ in colour from each other and from their neighbours.
-VIDEOSHOTS := title menu level
+# D6 (#11): the OO-2 draws in low detail by default, so the level is drawn at full detail (-oodetail 0), as the
+# reference is, and once more in low detail (low), against the host's low detail.
+VIDEOSHOTS := title menu level low
 VIDEOOPTS_title := -oosingle -oohold 3
 VIDEOOPTS_menu  := -oosingle -ookey 2 27 -oohold 6
-VIDEOOPTS_level := -warp 1 1 -oosingle -oohold 3
+VIDEOOPTS_level := -warp 1 1 -oosingle -oodetail 0 -oohold 3
+VIDEOOPTS_low   := -warp 1 1 -oosingle -oodetail 1 -oohold 3
+PIXOPTS_low     := --pairs
 $(B)/video/%.raw: $(B)/host/doom $(B)/host/title.log
 	@mkdir -p $(B)/video
 	HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $(VIDEOOPTS_$*) $@ > /dev/null
 $(B)/video/%.test: $(B)/video/%.raw tools/mkpixels.py
-	python3 -I tools/mkpixels.py $< "$(VIDEOOPTS_$*)" $(lastword $(VIDEOOPTS_$*)) $@ $(DOOMERRORS)
+	python3 -I tools/mkpixels.py $(PIXOPTS_$*) $< "$(VIDEOOPTS_$*)" $(lastword $(VIDEOOPTS_$*)) $@ $(DOOMERRORS)
 videotest: $(B)/doom.img $(VIDEOSHOTS:%=$(B)/video/%.test)
 	@for t in $(VIDEOSHOTS); do echo "== the screen: $$t"; \
 		$(OO2SDK)/bin/oo2-test --timeout 300 --transcript $(B)/video/$$t.log $(B)/doom.img $(B)/video/$$t.test \
@@ -239,7 +252,7 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 	@echo "== the smoke test's seed: $(SEED) (make demotest SEED=$(SEED) runs it again)"
 	@for d in 1 2 3; do \
 		w=$$(python3 -I tools/smoke.py $(SEED) $(B)/goldens/demo$$d.sum $(SMOKEWIN)) || exit 1; \
-		a="-timedemo demo$$d -nodraw -oosum -oodraw $$(echo $$w | tr , ' ') -oowin $(SMOKEWIN)"; \
+		a="-timedemo demo$$d -nodraw -oodetail 0 -oosum -oodraw $$(echo $$w | tr , ' ') -oowin $(SMOKEWIN)"; \
 		test $$d = 1 && a="$$a -oopurge"; \
 		echo "== demo$$d: windows from tic lines $$w"; \
 		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $$a > $(B)/host/smoke$$d.log 2>&1; \
@@ -269,7 +282,7 @@ demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
 	@for d in 1 2 3; do \
 		echo "== demo$$d, drawn"; \
 		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" \
-			"usb DOOM -timedemo demo$$d -oosum\\r" "wait realtics" "wait above)" > $(B)/full$$d.test; \
+			"usb DOOM -timedemo demo$$d -oodetail 0 -oosum\\r" "wait realtics" "wait above)" > $(B)/full$$d.test; \
 		$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
 			|| exit 1; \
 		python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/full$$d.log || exit 1; \
@@ -330,5 +343,5 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile \
+.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-draw \
 	host goldens hosttest oocheck clean

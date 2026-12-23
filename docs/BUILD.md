@@ -79,6 +79,8 @@ make clean
   function, and for oocc's helpers the functions that call them. It writes
   `build/profile.txt`, and `build/profile.txt.raw`, which `tools/ooprof.py` takes in place of the card to report
   the same run again.
+- `make profile-draw BLOCKS=N` (D6) does the same with DEMO1 drawn in full, in low detail at view size N
+  (`screenblocks`, 3-11; 10 if not given), into `build/profile-drawN.txt`. Each run takes a while: run it alone.
 - **The tests are in categories** (#45, the owner, 2026-12-20 and 2026-12-21), each run when a change can reach it:
 
   | Category | `make` | What | Time (#45's gate) |
@@ -87,7 +89,7 @@ make clean
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C | 3.3 min |
-  | screen | `videotest`, `pagetest` | three frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
+  | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
   | host | `hosttest` | the host build against the reference: demos, title, 27 levels, pages | 36 s |
   | logic | `demotest` | the smoke test: the three demos on the card, tic for tic, drawn in windows | 26 min |
   | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | hours |
@@ -110,7 +112,8 @@ make clean
     `-j` says. Running a test target directly (`make videotest`) takes no lock.
   - `make test` runs the card's categories (unit, cards, input, screen, logic), without the map.
 - **unit:** `test/doomtest.test`, DOOMTEST (it also checks the input driver with scripted events,
-  `src/test/inputtest.c`).
+  `src/test/inputtest.c`, and the renderer's column drawers, `src/oo2/draw.s`, against id's C on 1,500 random
+  columns each, and low detail's fuzz and translated columns against full detail's, `src/test/drawtest.c`).
 - **cards:** the card's tests made from the reference build's goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;
@@ -132,11 +135,13 @@ make clean
 - **input:** `make walktest` (D7): from E1M1's start, the player walks to the first door by the arrow keys and `.`
   (strafe), turns a quarter right by the mouse, opens the door with Space and walks through (`test/walk.test`,
   `-nomonsters -nodraw`). `tools/walkcheck.py` checks the positions DOOM printed (`-oopos`).
-- **screen:** `make videotest` (D5): the host build draws three frames and keeps each (`-oohold N FILE`): the title,
-  the main menu (Escape posted by `-ookey`), and E1M1's first frame with its status bar, all one tic a frame.
+- **screen:** `make videotest` (D5): the host build draws four frames and keeps each (`-oohold N FILE`): the title,
+  the main menu (Escape posted by `-ookey`), and E1M1's first frame with its status bar, all one tic a frame, at
+  full detail (`-oodetail 0`) and again in low detail (D6).
   `tools/mkpixels.py` makes a test of each (`build/video/`) that starts DOOM on the card with the same options and
   checks its screen at 48 points. Each point differs in colour from its four neighbours, and the points differ from
-  each other as far as the frame allows. The two black bars are checked too. And `make pagetest`:
+  each other as far as the frame allows. In low detail, where each pixel of the view is drawn twice side by side, a
+  point is such a pair (`--pairs`), checked at its left pixel and its right in turn. The two black bars are checked too. And `make pagetest`:
   `test/pages.test`, the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`. The five in
   `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
@@ -148,7 +153,9 @@ make clean
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
   `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`; `-oohold N [FILE]`
   stops at frame N + 1's start: the host writes frame N and its palette as shown to FILE, and the card keeps it on
-  the screen; `-ookey F K` posts key K down at frame F and up at F + 1.
+  the screen; `-ookey F K` posts key K down at frame F and up at F + 1. `-oodetail D` and `-ooblocks N` (the port only,
+  `doom/d_main.c`) set the detail (0 full, 1 low) and the view size over the defaults (D6). The OO-2 draws in low detail by default, so the
+  tests that compare with the reference draw at full detail (`-oodetail 0`).
 - **On the card only** (`src/oo2/`): DOOM runs one tic a frame (id's `singletics`), and `-oorealtime` gives id's
   catch-up to real time instead (the owner, 2026-12-20, #12); `-nodraw` works without `-timedemo`; `-oopos`
   prints the player's position every 35 tics (`src/oo2/i_input.c`).

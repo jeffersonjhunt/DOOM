@@ -42,6 +42,16 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 // State.
 #include "doomstat.h"
 
+#ifdef __OOCC__
+/* OO-2: R_DrawColumn and R_DrawColumnLow are in assembly (src/oo2/draw.s, D6). id's below are their reference,
+   compared in DOOMTEST, and draw what the assembly hands back: a column out of the screen, or a low-detail one whose
+   screen columns aren't side by side. */
+#define R_DrawColumn	R_DrawColumnC
+#define R_DrawColumnLow	R_DrawColumnLowC
+void	R_DrawColumnC (void);
+void	R_DrawColumnLowC (void);
+#endif
+
 
 // ?
 #define MAXWIDTH			1120
@@ -221,6 +231,7 @@ void R_DrawColumnLow (void)
     byte*		dest2;
     fixed_t		frac;
     fixed_t		fracstep;	 
+    int			x;	/* OO-2: dc_x doubled, below */
  
     count = dc_yh - dc_yl; 
 
@@ -239,10 +250,12 @@ void R_DrawColumnLow (void)
     //	dccount++; 
 #endif 
     // Blocky mode, need to multiply by 2.
-    dc_x <<= 1;
+    /* OO-2: doubled in a local, not in dc_x: R_DrawVisSprite loops on dc_x and calls this once per post, so id's
+       dc_x <<= 1 doubled it again for each post, until the range check stopped DOOM (D6, #11) */
+    x = dc_x << 1;
     
-    dest = ylookup[dc_yl] + columnofs[dc_x];
-    dest2 = ylookup[dc_yl] + columnofs[dc_x+1];
+    dest = ylookup[dc_yl] + columnofs[x];
+    dest2 = ylookup[dc_yl] + columnofs[x+1];
     
     fracstep = dc_iscale; 
     frac = dc_texturemid + (dc_yl-centery)*fracstep;
@@ -376,6 +389,47 @@ void R_DrawFuzzColumn (void)
   
  
 
+/* OO-2: low detail's fuzz column (D6, #11). id's low detail kept R_DrawFuzzColumn, which puts a column of the
+   half-width view at columnofs[dc_x], so spectres were one pixel wide in the view's left half. This is it at
+   2 * dc_x and the column after, each fuzzed from its own neighbours, as id's would draw the two. dc_x is left
+   alone (R_DrawColumnLow). */
+void R_DrawFuzzColumnLow (void) 
+{ 
+    int32_t		count;
+    byte*		dest; 
+    byte*		dest2; 
+    int			x;
+
+    if (!dc_yl) 
+	dc_yl = 1;
+    if (dc_yh == viewheight-1) 
+	dc_yh = viewheight - 2; 
+    count = dc_yh - dc_yl; 
+    if (count < 0) 
+	return; 
+#ifdef RANGECHECK 
+    if ((unsigned)dc_x >= SCREENWIDTH
+	|| dc_yl < 0 || dc_yh >= SCREENHEIGHT)
+    {
+	I_Error ("R_DrawFuzzColumn: %li to %li at %i",
+		 (long)dc_yl, (long)dc_yh, dc_x);
+    }
+#endif
+    x = dc_x << 1;
+    dest = ylookup[dc_yl] + columnofs[x];
+    dest2 = ylookup[dc_yl] + columnofs[x+1];
+    do 
+    {
+	*dest = colormaps[6*256+dest[fuzzoffset[fuzzpos]]]; 
+	*dest2 = colormaps[6*256+dest2[fuzzoffset[fuzzpos]]]; 
+	if (++fuzzpos == FUZZTABLE) 
+	    fuzzpos = 0;
+	dest += SCREENWIDTH;
+	dest2 += SCREENWIDTH;
+    } while (count--); 
+} 
+
+
 //
 // R_DrawTranslatedColumn
 // Used to draw player sprites
@@ -486,6 +540,43 @@ void R_InitTranslationTables (void)
 		= translationtables[i+512] = i;
 	}
     }
+}
+
+/* OO-2: low detail's translated column (D6, #11), for the same reason as R_DrawFuzzColumnLow: id's put it at
+   columnofs[dc_x], one pixel wide. Each pixel goes to 2 * dc_x and the column after; dc_x is left alone. */
+void R_DrawTranslatedColumnLow (void) 
+{ 
+    int32_t		count;
+    byte*		dest; 
+    byte*		dest2; 
+    fixed_t		frac;
+    fixed_t		fracstep;	 
+    int			x;
+ 
+    count = dc_yh - dc_yl; 
+    if (count < 0) 
+	return; 
+#ifdef RANGECHECK 
+    if ((unsigned)dc_x >= SCREENWIDTH
+	|| dc_yl < 0
+	|| dc_yh >= SCREENHEIGHT)
+    {
+	I_Error ( "R_DrawColumn: %li to %li at %i",
+		  (long)dc_yl, (long)dc_yh, dc_x);
+    }
+#endif 
+    x = dc_x << 1;
+    dest = ylookup[dc_yl] + columnofs[x]; 
+    dest2 = ylookup[dc_yl] + columnofs[x+1]; 
+    fracstep = dc_iscale; 
+    frac = dc_texturemid + (dc_yl-centery)*fracstep; 
+    do 
+    {
+	*dest2 = *dest = dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]];
+	dest += SCREENWIDTH;
+	dest2 += SCREENWIDTH;
+	frac += fracstep; 
+    } while (count--); 
 }
 
 

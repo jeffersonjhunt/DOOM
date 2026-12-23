@@ -326,7 +326,11 @@ default_t	defaults[] =
     {"joyb_speed",&joybspeed,2},
 
     {"screenblocks",&screenblocks, 9},
+#ifdef __OOCC__
+    {"detaillevel",&detailLevel, 1},	/* OO-2: low detail on the OO-2 (D6, #11); the tests draw at full (-oodetail) */
+#else
     {"detaillevel",&detailLevel, 0},
+#endif
 
     {"snd_channels",&numChannels, 3},
 

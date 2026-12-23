@@ -1,6 +1,6 @@
 """mkpixels: an oo2-test script that checks the card's screen against a frame the host build drew (D5, #10).
 
-    python3 -I tools/mkpixels.py HOLD.raw OPTIONS N OUT.test [ERROR-LINE...]
+    python3 -I tools/mkpixels.py [--pairs] HOLD.raw OPTIONS N OUT.test [ERROR-LINE...]
 
 HOLD.raw is the host's -oohold file: the frame (320 x 200 palette indexes, 64,000 bytes) and its palette as shown,
 through the gamma table (768 bytes). The script starts DOOM on the card with OPTIONS (which must hold -oohold N, so the
@@ -18,6 +18,11 @@ above and below are checked too (where the picture's first and last rows would b
 refuses to write a script with fewer than MINPOINTS points or MINCOLOURS colours: a pixel test that compares nothing
 must fail.
 
+--pairs, for a frame in low detail (D6, #11), where each of the view's pixels is drawn twice, side by side, so none
+differs from both its left and right neighbours: a point is then a pair, two pixels of one colour whose outer
+neighbours, and the four above and below them, differ from it. The points alternate between the pair's left pixel and
+its right, so a pair drawn once, or a picture a pixel off either way, fails.
+
 ERROR-LINE: lines put first, such as "fail Error: I_". The prompts are as the card's other tests wait for them.
 """
 import sys
@@ -27,6 +32,9 @@ W, H, TOP = 320, 200, 20
 
 
 def main(argv):
+    pairs = argv[:1] == ["--pairs"]
+    if pairs:
+        argv = argv[1:]
     if len(argv) < 4:
         sys.exit(__doc__)
     raw, options, n, out = argv[0], argv[1], int(argv[2]), argv[3]
@@ -40,12 +48,19 @@ def main(argv):
         i = frame[y * W + x]
         return "%X%X%X" % (pal[3 * i] >> 4, pal[3 * i + 1] >> 4, pal[3 * i + 2] >> 4)
 
-    # candidates: a point whose colour differs from all four neighbours'
+    # candidates: a point whose colour differs from all four neighbours'; with --pairs, a pair (x, x + 1) whose colour
+    # differs from its six
     cand = {}
     for y in range(1, H - 1):
-        for x in range(1, W - 1):
+        for x in range(1, W - (2 if pairs else 1)):
             c = colour(x, y)
-            if all(colour(x + dx, y + dy) != c for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            if pairs:
+                near = ((-1, 0), (2, 0), (0, 1), (0, -1), (1, 1), (1, -1))
+                if colour(x + 1, y) != c:
+                    continue
+            else:
+                near = ((1, 0), (-1, 0), (0, 1), (0, -1))
+            if all(colour(x + dx, y + dy) != c for dx, dy in near):
                 cand.setdefault(c, []).append((x, y))
     # one point of each colour first (the colours spread through the list), then more, spread over the frame
     chosen = []
@@ -70,6 +85,8 @@ def main(argv):
     lines += ["wait SYSTEM:/> ", "sleep 1000", "screen-shows GAMES:/>", f"usb DOOM {options}\\r",
               f"wait oohold {n}", "sleep 200"]
     for k, ((x, y), c) in enumerate(chosen):
+        if pairs:
+            x += k >> 2 & 1	# the pair's left pixel, then its right
         sx, sy = 2 * x + (k & 1), 2 * (y + TOP) + (k >> 1 & 1)
         lines.append(f"pixel {sx} {sy} {c}")
     lines.append(f"pixel 320 {2 * TOP - 1} 000")	# the bars: black just above and below the picture

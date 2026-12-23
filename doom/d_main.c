@@ -1025,6 +1025,16 @@ void D_DoomMain (void)
 
     printf ("M_LoadDefaults: Load system defaults.\n");
     M_LoadDefaults ();              // load before initing other systems
+    {	/* OO-2: the detail (0 full, 1 low) and view size over the defaults: the tests and the profile set them (D6) */
+	int	p;
+	extern int	detailLevel, screenblocks;
+	if ((p = M_CheckParm ("-oodetail")) && p < myargc-1)
+	    detailLevel = atoi (myargv[p+1]);
+	if ((p = M_CheckParm ("-ooblocks")) && p < myargc-1)
+	    screenblocks = atoi (myargv[p+1]);
+	if (detailLevel < 0 || detailLevel > 1 || screenblocks < 3 || screenblocks > 11)
+	    I_Error ("-oodetail is 0 or 1, and -ooblocks 3 to 11");
+    }
 
     printf ("Z_Init: Init zone memory allocation daemon. \n");
     Z_Init ();

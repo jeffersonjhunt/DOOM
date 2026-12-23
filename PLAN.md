@@ -222,6 +222,19 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   and `DEMO1`, at each of three view sizes.
 - **Done:** E1M1's first `DEMO1` frame matches the host renderer's image at the sampled points, and a full `DEMO1`
   `-timedemo` run finishes. Its frames a second are reported.
+- **As built** (the owner, 2026-12-22, #11, by the 4a ruling at D4):
+  - D5 drew to a linear screen (pitch 320, each frame at a bank's start), not the tile layout, so S1's loops run at
+    a stride of 320.
+  - Only the column drawers are in assembly (`src/oo2/draw.s`): `R_DrawColumn` and `R_DrawColumnLow`, which draw
+    the walls, the sky and the sprites. id's C is their reference; DOOMTEST compares the two. The spans, the fuzz
+    column and the translated column stay in C: the cards and the OO-AP are to take them over.
+  - The lossy setting was not built: 4a keeps the renderer exact, and X2 would retire it.
+  - Low detail is the default on the OO-2 (`detaillevel` 1). The tests draw at full detail against the reference
+    (`-oodetail 0`), and videotest checks one low-detail frame against the host's.
+  - Low detail no longer doubles `dc_x` in place: id's did, once per sprite post, and stopped DOOM. And it has its
+    own fuzz and translated columns, in C: id's used full detail's, one pixel wide.
+  - `DEMO1` drawn in low detail (`make profile-draw`): **0.49 frames a second at view size 10, 0.70 at 8 and 1.00 at
+    6**. The spans, still C, are 42-60% of it (findings §24).
 
 ## D7 — Input and the main loop
 
