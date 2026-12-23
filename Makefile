@@ -55,12 +55,12 @@ all: $(B)/$(NAME).816
 
 # cl65 finds the compiler, assembler and linker beside itself, and os.h, the libraries and oodos.cfg in the SDK's
 # include/, lib/ and cfg/. -m writes the map, -Ln the labels (the debugger's --symbols).
-# DOOM for the OO-2: id's game code, i_main.c, the OO-2's system, network, input and video layers (src/oo2/), the
-# test options and the headless sound for now (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
+# DOOM for the OO-2: id's game code, i_main.c, the OO-2's system, network, input, video and sound layers (src/oo2/),
+# the test options (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
-	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
 # p_sight.c's
 OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s
@@ -99,7 +99,8 @@ $(B)/pages/made: $(WAD) tools/mkpages.py Makefile | $(B)
 	python3 -I tools/mkpages.py $(WAD) $(B)/pages $(SCREENPAGES)
 	touch $@
 
-$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/DOOMTEST.816 $(B)/pages/made tools/wadcheck.py | $(B)
+$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B)/DOOMTEST.816 $(B)/pages/made \
+		tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
 	$(OO2SDK)/bin/mkfs.oofs -s 16M -L GAMES -q $@
@@ -109,10 +110,16 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/DOOMTEST.81
 	$(OO2SDK)/bin/oofs $@ cp $(WAD) :DOOM.APP/DOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :DOOM.APP/OODOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(B)/FXTAB.BIN :DOOM.APP/FXTAB.BIN
+	$(OO2SDK)/bin/oofs $@ cp $(B)/SFX.BNK :DOOM.APP/SFX.BNK
 	for f in $(B)/pages/*.PG; do $(OO2SDK)/bin/oofs $@ cp $$f :DOOM.APP/$$(basename $$f) || exit 1; done
 	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
 	$(OO2SDK)/bin/oofs $@ cp $(B)/DOOMTEST.816 :DOOMTEST.816
 	$(OO2SDK)/bin/oofs $@ settype :DOOMTEST.816 X816
+
+# The sound effects (D8, #13): every sample S_sfx plays, raw, for the card to load straight from the file
+# (src/oo2/i_sound.c). Made from the WAD, so as private as it.
+$(B)/SFX.BNK: $(WAD) tools/mksfx.py doom/sounds.c | $(B)
+	python3 -I tools/mksfx.py $(WAD) doom/sounds.c $@
 
 # FixedMul's quarter-square table (src/oo2/fixed.s, fxtab.c): 512 KB, from code, not the WAD
 $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)
@@ -231,7 +238,9 @@ walktest: $(B)/doom.img test/walk.test tools/walkcheck.py
 #   - with the reference's goldens: every tic to the demo's end, every field but rnd and fb (--logic), and the
 #     first window whole, frames and the wipe included (--first): no frame is skipped before it;
 #   - with the host build's run with the same windows: every field of every tic, and the frames in the windows
-#     (--draw). The fuzz effect's position carries from frame to frame (r_draw.c's fuzzpos), so a window after
+#     (--draw);
+#   - and the sound effects (D8, #13, -oosfxsum): each effect's starts as the host's, and the card played them
+#     (tools/sfxsum.py). The fuzz effect's position carries from frame to frame (r_draw.c's fuzzpos), so a window after
 #     frames not drawn can't match the reference's frames; the host build is checked against the reference in
 #     full, every frame, by make hosttest.
 SEED ?= $(shell date +%s)
@@ -252,7 +261,7 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 	@echo "== the smoke test's seed: $(SEED) (make demotest SEED=$(SEED) runs it again)"
 	@for d in 1 2 3; do \
 		w=$$(python3 -I tools/smoke.py $(SEED) $(B)/goldens/demo$$d.sum $(SMOKEWIN)) || exit 1; \
-		a="-timedemo demo$$d -nodraw -oodetail 0 -oosum -oodraw $$(echo $$w | tr , ' ') -oowin $(SMOKEWIN)"; \
+		a="-timedemo demo$$d -nodraw -oodetail 0 -oosum -oosfxsum -oodraw $$(echo $$w | tr , ' ') -oowin $(SMOKEWIN)"; \
 		test $$d = 1 && a="$$a -oopurge"; \
 		echo "== demo$$d: windows from tic lines $$w"; \
 		HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom $$a > $(B)/host/smoke$$d.log 2>&1; \
@@ -263,6 +272,7 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
 		python3 -I tools/demosum.py --first $$(($(SMOKEWIN) + 1)) $(B)/goldens/demo$$d.sum $(B)/smoke$$d.log || exit 1; \
 		python3 -I tools/demosum.py --draw $(SMOKEWIN) $$w $(B)/host/smoke$$d.log $(B)/smoke$$d.log || exit 1; \
+		python3 -I tools/sfxsum.py $(B)/host/smoke$$d.log $(B)/smoke$$d.log || exit 1; \
 	done
 	@for t in smoke1 smoke2 smoke3; do \
 		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done

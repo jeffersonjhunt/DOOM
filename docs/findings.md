@@ -761,3 +761,29 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   shifts of 10 and 16 bits for every pixel, which oocc does a bit at a time. It is the one routine worth more than all
   the rest. The owner's ruling (2026-12-22) left it to C for D6, with the cards and the OO-AP to take it over; an
   assembly span loop, as S1's column loop, is the step before them.
+
+## 25. Sound effects (D8, #13)
+
+- **All of DOOM's effects are on the card from the start.** `SFX.BNK` (`tools/mksfx.py`) holds the 67 samples of
+  the 68 effects DOOM's WAD has (683 KB; `chgun` plays the pistol's, and S_sfx's other 40 are DOOM II's). Each loads
+  with `SND_FLOAD` straight from the file, and each effect is defined on its sample with `EFFECT_DEF`, numbered as
+  `S_sfx` is: 67 of OODOS 2.13's 256 sound objects (requirement A1). `DSSPIDTH`, 33,840 bytes at 11,025 Hz, is
+  resampled to 30,693 at 10,000, under the emulator's 32 KB (A3).
+- **id's volume is 0 to 15,** not 0 to 127: linuxdoom passes `snd_SfxVolume` with DOS DOOM's `*8` commented out. The
+  card's 0-255 is that times 17. **id's priority** is its normal 64 for every effect but a linked one, so nearly
+  every effect plays at the card's priority 2.
+- **When an effect has ended** comes from the card's `VOICE_DONE` and `VOICE_STOLEN`, which reach DOOM as input events
+  (`INK_SOUND`), so `i_input.c` hands them to `i_sound.c`. A handle carries a serial of its voice's, so a voice the
+  card has given to a new sound isn't taken for the old one. Events lost, to OODOS's full input queue (`IEF_LOST`,
+  on whatever event comes next) or to the card's own ring (`SEV_LOST`), free every voice in DOOM's eyes.
+- **The sound events share OODOS's 64-event input queue** with the keys and the mouse, so in a slow tic it fills
+  sooner than before, and the overflow handling (every held key released) runs more often. Accepted in D8's review
+  (D8-10): a lost key costs a re-press. A queue of its own for the card would end it, if it shows in play.
+- **The counters:** each effect's starts, counted in `s_sound.c` before a channel is found, are the game's alone,
+  and match the host's on all three demos (`make demotest`, `-oosfxsum`): 306, 238 and 286 starts. After that the
+  builds part by design: the host's sound ends at once, the card's plays out. On the card every start was played,
+  none refused or stolen, and none found its 8 channels full (`make demotest` requires none refused: a refusal is a
+  lost sound; D8-3, accepted); 302, 233 and 272 had finished by the demo's end. A
+  planted fault in the card's count, and one that made the card refuse every effect, each failed the test.
+- **The data bank** had no room for the effects' tables (152 bytes were left): they are on the heap, and so is the
+  test layer's 768-byte palette copy, which leaves 314 bytes.

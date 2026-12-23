@@ -72,6 +72,9 @@ I_StartSound
 // Stops a sound channel.
 void I_StopSound(int handle);
 
+// OO-2: the platform's own counts, printed by -oosfxsum (D8)
+void I_SoundCounts(void);
+
 // Called by S_*() functions
 //  to see if a channel is still playing.
 // Returns 0 if no longer playing, 1 if playing.

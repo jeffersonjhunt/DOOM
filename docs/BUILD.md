@@ -71,6 +71,9 @@ make clean
 - `DOOM.APP` also holds `FXTAB.BIN`, FixedMul's 512 KB quarter-square table (`tools/mkfxtab.py`, from code, not
   the WAD), and the card has `DOOMTEST.816` beside the bundle: the port's assembly against its C references
   (`src/test/doomtest.c`). Type `DOOMTEST` at the `GAMES:/>` prompt.
+- `DOOM.APP` holds `SFX.BNK` (D8): every sample the sound effects play, raw, made from the WAD by `tools/mksfx.py`.
+  DOOM loads each onto the sound card at its start, straight from the file, and defines each effect on its sample
+  (`src/oo2/i_sound.c`). Being made from the WAD, it is as private as the WAD.
 - `DOOM.APP` holds the WAD's full-screen pictures too, each as the screen's 64,000 bytes (`NAME.PG`, made by
   `tools/mkpages.py` from the WAD, into `build/pages/`): the card loads each straight into the screen with
   `vid_fload` (D5). The registered WAD has five: `TITLEPIC`, `CREDIT`, `HELP1`, `HELP2` and `VICTORY2`.
@@ -129,7 +132,11 @@ make clean
     and at 3 random tic lines from a seed it prints. `make demotest SEED=N` runs the same windows again;
   - DEMO1's last window is drawn with a cold cache (`-oopurge`);
   - every tic is compared with the reference's goldens but `rnd` and `fb` (`demosum --logic`), and every field and
-    the windows' frames with the host build's run with the same windows (`demosum --draw`).
+    the windows' frames with the host build's run with the same windows (`demosum --draw`);
+  - the sound effects (D8, `-oosfxsum`): each effect's starts, counted in `s_sound.c` before a channel is found, as
+    the host's, and the card played them and refused none (`tools/sfxsum.py`). What happened after, played,
+    dropped for want of a channel, finished or stolen, is printed as a record: the card's sounds play out, and the
+    host's end at once.
 
   It prints each run's stack use.
 - **input:** `make walktest` (D7): from E1M1's start, the player walks to the first door by the arrow keys and `.`
@@ -158,7 +165,8 @@ make clean
   tests that compare with the reference draw at full detail (`-oodetail 0`).
 - **On the card only** (`src/oo2/`): DOOM runs one tic a frame (id's `singletics`), and `-oorealtime` gives id's
   catch-up to real time instead (the owner, 2026-12-20, #12); `-nodraw` works without `-timedemo`; `-oopos`
-  prints the player's position every 35 tics (`src/oo2/i_input.c`).
+  prints the player's position every 35 tics (`src/oo2/i_input.c`); `-nosfx` runs without the sound card
+  (`src/oo2/i_sound.c`). `-oosfxsum`, in both builds, prints the effects' counts at `-timedemo`'s end (`s_sound.c`).
 - C is built with `--warnings-as-errors`.
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
   library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, types DOOM on the USB keyboard, and ends on the stack report's last word.

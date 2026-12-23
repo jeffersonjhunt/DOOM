@@ -10,9 +10,11 @@
  *   released at the next tic, as a key is. With the default sensitivity, 512 counts across turn the player 90
  *   degrees exactly.
  * - Gamepads, simply (the owner, 2026-12-20): the D-pad as the arrows; A fire, B use, X run, Y strafe.
+ * - The sound card's events (INK_SOUND) go to i_sound.c, which learns from them when an effect has ended (D8).
  *
  * - Events lost to OODOS's full queue (64 events; a moving mouse can fill it in a slow tic) may include a release:
- *   then every key DOOM has down is released, and the modifiers are read again (Lost).
+ *   then every key DOOM has down is released, and the modifiers are read again (Lost), and i_sound.c takes every
+ *   voice for done (I_SoundLost).
  * - One device at a time: the keyboard and the gamepad share DOOM's codes (Ctrl, the arrows), so a release on one
  *   ends a hold on the other.
  * - The tap hold needs one I_StartTic for each tic built, which one tic a frame gives; with -oorealtime, DOOM's
@@ -41,6 +43,8 @@
 #include "i_input.h"
 
 extern boolean	timingdemo;	/* g_game.c's, -timedemo */
+void		I_SoundEvent (struct in_sound* e);	/* i_sound.c's */
+void		I_SoundLost (void);			/* i_sound.c's */
 
 static boolean	opened;
 static int	posmark;	/* -oopos */
@@ -162,7 +166,7 @@ static void Mods (uint8_t now)
 
 void I_InputInit (void)
 {
-    if (in_open (INK_KEY | INK_MOUSE | INK_PAD, INO_TAKE) == 0)
+    if (in_open (INK_KEY | INK_MOUSE | INK_PAD | INK_SOUND, INO_TAKE) == 0)	/* the card's: i_sound.c (D8) */
     {
 	opened = true;
 	atexit (I_InputClose);	/* every way out gives the console its keys back */
@@ -231,7 +235,10 @@ void I_StartTic (void)
 	{
 	    e = &evs[i];
 	    if (e->flags & IEF_LOST)
+	    {
 		Lost ();
+		I_SoundLost ();	/* the lost events may have been the card's, whatever kind this one is */
+	    }
 	    switch (e->kind)
 	    {
 	      case IEK_KEY:
@@ -249,6 +256,9 @@ void I_StartTic (void)
 		nowm = (e->code & 1) | ((e->code & 4) >> 1) | ((e->code & 2) << 1);
 		downm |= nowm;
 		moved = 1;
+		break;
+	      case IEK_SOUND:
+		I_SoundEvent ((struct in_sound*)e);	/* a voice done or stolen (i_sound.c, D8) */
 		break;
 	      case IEK_PAD:
 		if (e->unit != 0)

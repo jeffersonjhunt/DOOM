@@ -332,7 +332,11 @@ default_t	defaults[] =
     {"detaillevel",&detailLevel, 0},
 #endif
 
+#ifdef __OOCC__
+    {"snd_channels",&numChannels, 8},	/* OO-2: DOS DOOM's 8; the card has 16 voices (D8, #13) */
+#else
     {"snd_channels",&numChannels, 3},
+#endif
 
 
 
