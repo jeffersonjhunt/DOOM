@@ -803,16 +803,30 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   padding (576 samples, and the last frame's rest), and the card's decoder (minimp3 in the emulator) takes them
   off, so a song decodes to exactly its rendered length, and a loop has no gap. `GAMES.OOF` grows from 16 to
   128 MB.
-- **The CPU moves no music.** `SND_FLOAD` reads the file by the SD card's DMA into OODOS's 4 KB buffer, and moves
-  each piece to the card by the sound card's DMA; the caller sleeps meanwhile (oodos `oodos2/kernel/fload.s`). DOOM
-  answers each NEED with one 128 KB load: about one call every 8 s of music.
+- **The CPU moves no music, but DOOM waits for it.** `SND_FLOAD` reads the file by the SD card's DMA into OODOS's
+  4 KB buffer, and moves each piece to the card by the sound card's DMA; the caller sleeps meanwhile (oodos
+  `oodos2/kernel/fload.s`), and the call returns when the last piece is in. Measured on a quiet host, DEMO1
+  (`-timedemo -nodraw`) took 7,084 realtics with music and 6,814 with `-nomusic`, each the same twice: **4.0%**,
+  270 realtics over its 58 loads, **about 130 ms a 128 KB load** (about 1 MB/s from the SD card). The music plays
+  16 KB/s, so in steady play that is about 1.7% of the time; the rest was the rings filling. A load that returned at
+  once and said when it was done (F5) would make it nearly nothing.
+- **Paced:** the card sends a NEED whenever its ring has room for a chunk, so the first 2 MB ring, and each loop's
+  new one, asked for a load every tic: 16 loads, about 2 s of waits in 16 tics, a visible hitch (D9's review, D9-8).
+  DOOM now answers at most one NEED a second (`Pace`, from `I_SubmitSound` every frame): eight times the rate the
+  music plays at, so the ring still fills. Paced, DEMO1 took 7,064 realtics against 6,826 with `-nomusic`, each the same twice:
+  **3.5%**, 52 loads, none refused, no underruns.
 - **The level's load starves the first stream:** id starts the music at `P_SetupLevel`'s top (`S_Start`), before the
   level's lumps are read, and no NEED is answered until the first tic. With one chunk sent at the start, each demo
   had 1 underrun; with eight (64 s), none.
-- **The emulator's streams:** two at once; the ring is at most 4 MB and half the store free, whatever `STREAM_OPEN`
-  asks; NEED comes whenever the ring has room for a chunk. So a song can't be held whole, twice, in today's 8 MB, and
-  a loop is a second stream on the same file queued by `STREAM_NEXT`. A5 asks for the rest: looping on the card, the
-  ring as asked, and the full 32 MB.
+- **The card's streams** (the emulator's OO-2 path, `sound_fw_dp.cpp`): two at once, each with the ring
+  `STREAM_OPEN` asks for (at least two chunks), from the 8 MB store. (Revision 3's path caps the ring at 4 MB and
+  half the store free; D9 first read that one, and said so wrongly to the owner, corrected on #14.) At 128 kbit/s,
+  two copies of a whole song fit in 8 MB, beside the effects, for 30 of the 32 songs: not E1M3 (4.4 MB) or E2M4
+  (4.0 MB). So D9 feeds 128 KB chunks into 2 MB rings, and a loop is a second stream on the same file queued by
+  `STREAM_NEXT`. A5 asks for the rest: looping on the card, and the full 32 MB.
+- **Lost events** (D9's review, D9-1): a lost TRACK would have left DOOM holding a stream the card had closed, and
+  the song would have stopped looping. After any loss DOOM asks each stream's state (`STREAM_STATUS`), lets go of
+  one closed or played out, and queues the next pass if none is.
 - **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (its `osl_ptr` gets no place for A), so `i_sound.c` makes
   that call with `os_call` (F4).
 - **The counters:** the songs started, and a sum of their numbers, match the host's on all three demos (one song

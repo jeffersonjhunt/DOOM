@@ -290,11 +290,12 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     That is 32 songs and 70 MB, so `GAMES.OOF` is 128 MB. The owner chose OPL3 at 128 kbit/s by ear, over OPL2
     mono at 64 or 96.
   - The card decodes the MP3 itself, and the data moves by DMA (SD → OODOS's buffer → the card), so the CPU only
-    makes the calls. Each NEED is answered with one `SND_FLOAD` of 128 KB. Eight are sent at the song's start,
-    because id starts the music before the level loads. A loop is a second stream on the same file, queued with
+    makes the calls, but waits for each (about 130 ms; DEMO1 is 4.0% slower with music: F5). Each NEED is
+    answered with one `SND_FLOAD` of 128 KB, at most one a second; eight are sent at the song's start, because id
+    starts the music before the level loads. A loop is a second stream on the same file, queued with
     `STREAM_NEXT`.
   - The whole song held on the card, loaded once and looped there, waits on requirement A5 (looping on the card, the
-    ring as asked, a 32 MB store). SDK 0.3.0's `snd_cmd` loses `STREAM_OPEN`'s handle, so that call is raw (F4).
+    32 MB store). SDK 0.3.0's `snd_cmd` loses `STREAM_OPEN`'s handle, so that call is raw (F4).
   - In `make demotest`, the songs started (and a sum of their numbers) match the host's, and the card must play as
     many and load at least one chunk.
 

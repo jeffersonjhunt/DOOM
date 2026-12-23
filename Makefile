@@ -112,7 +112,7 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B
 	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :DOOM.APP/OODOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(B)/FXTAB.BIN :DOOM.APP/FXTAB.BIN
 	$(OO2SDK)/bin/oofs $@ cp $(B)/SFX.BNK :DOOM.APP/SFX.BNK
-	for f in $(B)/music/*.MP3; do $(OO2SDK)/bin/oofs $@ cp $$f :DOOM.APP/$$(basename $$f) || exit 1; done
+	for n in $$(cat $(B)/music/SONGS); do $(OO2SDK)/bin/oofs $@ cp $(B)/music/$$n.MP3 :DOOM.APP/$$n.MP3 || exit 1; done
 	for f in $(B)/pages/*.PG; do $(OO2SDK)/bin/oofs $@ cp $$f :DOOM.APP/$$(basename $$f) || exit 1; done
 	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
 	$(OO2SDK)/bin/oofs $@ cp $(B)/DOOMTEST.816 :DOOMTEST.816

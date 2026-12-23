@@ -7,6 +7,7 @@ renders one pass of it as DOS DOOM 1.9's DMX played it on an OPL3 card, in stere
 2026-12-23, #14), and the LAME encoder (`lame`, on the build machine) makes OUTDIR/D_NAME.MP3 of it: joint stereo,
 44,100 Hz, 128 kbit/s constant, with LAME's gapless header, so a song played again straight after itself has no gap.
 Made from the WAD, so as private as it. The S_music entries the WAD hasn't (DOOM II's) are skipped and counted.
+OUTDIR/SONGS lists the songs made, one a line: the Makefile puts those in DOOM.APP and no other MP3 OUTDIR may hold.
 """
 import concurrent.futures
 import os
@@ -72,6 +73,8 @@ def main(argv):
     bad = [jobs[n].result()[1] for n in todo if not jobs[n].result()[0]]
     if bad:
         sys.exit("mkmusic: " + "\nmkmusic: ".join(bad))
+    with open(os.path.join(outdir, "SONGS"), "w") as f:
+        f.write("".join(n + "\n" for n in todo))
     total = sum(os.path.getsize(os.path.join(outdir, n + ".MP3")) for n in todo)
     print(f"mkmusic: {len(todo)} songs, {total:,} bytes, in {outdir}; {len(names) - len(todo)} of S_music's "
           f"not in the WAD (DOOM II's)")

@@ -7,12 +7,13 @@ Each log is a -timedemo run with -oosfxsum, which prints at the demo's end (doom
     oosfxrec nochannel M        starts that found no channel: a record
     oosfxcard on played P refused R finished F stolen S     the card's own (src/oo2/i_sound.c): a record
     oomusic starts N sum X      the songs started, and a sum of their numbers in order: the game's alone
-    oomusiccard on songs S loads L bytes B refused R underruns U tracks T     the card's music (i_sound.c): a record
+    oomusiccard on songs S loads L bytes B refused R underruns U tracks T queuefail Q     the card's music: a record
 The oosfx lines must be the same, the card's sound must have been on, and it must have played at least one effect
 and refused none. Its voices must have told DOOM they were done: finished and stolen together more than none, and
 no fewer than played less 16, the most that may still be playing at the demo's end (D8's review, D8-2).
 The oomusic lines must be the same too, at least one song started, and the card's music on, with as many songs
-played as started and at least one chunk loaded (D9). Its refusals, underruns and tracks are a record. The records are printed, not checked: the card plays its sounds out, and the host's are over at
+played as started, and more chunks loaded than the 8 each song is primed with, so the card's NEEDs were answered
+(D9; D9's review, D9-2). Its refusals, underruns, tracks and failed queues are a record. The records are printed, not checked: the card plays its sounds out, and the host's are over at
 once, so which starts find a channel differs by design (the owner, 2026-12-22, #13).
 """
 import re
@@ -58,11 +59,11 @@ def main(argv):
         sys.exit("sfxsum: no song started: nothing was compared")
     mk = lines(card, "oomusiccard")
     mm = re.fullmatch(r"oomusiccard on songs (\d+) loads (\d+) bytes (\d+) refused (\d+) underruns (\d+) "
-                      r"tracks (\d+)", mk[0]) if len(mk) == 1 else None
+                      r"tracks (\d+) queuefail (\d+)", mk[0]) if len(mk) == 1 else None
     if not mm:
         sys.exit(f"sfxsum: want one oomusiccard line, on, in the card's log, it has {mk}")
     started = int(hm[0].split()[2])
-    if int(mm.group(1)) != started or int(mm.group(2)) == 0:
+    if int(mm.group(1)) != started or int(mm.group(2)) <= 8 * started:
         sys.exit(f"sfxsum: the card's music didn't play: {mk[0]}, for {hm[0]}")
     print(f"sfxsum: {c[0]}, as the host's")
     print(f"sfxsum: {cm[0]}, as the host's")

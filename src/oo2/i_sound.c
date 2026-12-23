@@ -1,10 +1,11 @@
 /* One Off Doom: the card's sound effects (D8, #13) and music (D9, #14).
  *
- * - I_InitSound takes the sound card (unless -nosfx and -nomusic both) and, unless -nosfx, loads DOOM.APP's SFX.BNK (tools/mksfx.py): each sample with SND_FLOAD,
- *   straight from the file, so none passes through program RAM; then each effect is defined on its sample
- *   (EFFECT_DEF), numbered as S_sfx is, so PLAY takes id's sfx number. All of them, once: OODOS 2.13 holds 256 sound
- *   objects (SND_OBJECTS). With no card, a busy one, -nosfx, or a load that fails, DOOM runs silent and says why
- *   once.
+ * - I_InitSound takes the sound card (unless -nosfx and -nomusic both) and, unless -nosfx, loads DOOM.APP's SFX.BNK
+ *   (tools/mksfx.py): each sample with SND_FLOAD, straight from the file, so none passes through program RAM; then
+ *   each effect is defined on its sample (EFFECT_DEF), numbered as S_sfx is, so PLAY takes id's sfx number. All of
+ *   them, once: OODOS 2.13 holds 256 sound objects (SND_OBJECTS). With no card or a busy one, there is no sound; with
+ *   -nosfx, or a load that fails (the card then closed and taken again, so nothing of it stays), no effects. Each is
+ *   said once.
  * - I_StartSound is the card's PLAY (the owner, 2026-12-22, #13):
  *   - id's volume, 0 to snd_SfxVolume's 15, times 17: 255 at the loudest;
  *   - id's separation as the pan, 128 the centre for both;
@@ -20,13 +21,17 @@
  * - Music: each song is DOOM.APP's D_NAME.MP3 (tools/mkmusic.py), played by the card's MP3 stream (the owner,
  *   2026-12-23, #14). s_sound.c names the song (I_OORegisterSong); I_PlaySong opens the file and a stream on it, and
  *   each NEED the card sends (with the input events) is answered with one SND_FLOAD of the next 128 KB, straight from
- *   the file by DMA; at the start, eight of them, for the level's load. At the file's end, STREAM_END; a looping song then has a second stream opened on the same file
- *   and queued behind the first (STREAM_NEXT), so the card goes on to it with no gap; at its TRACK, the first is
- *   gone and the same is done again. Events lost: each stream is offered its next chunk, in case a NEED was lost.
+ *   the file by DMA. At the start, eight of them at once, for the level's load; after that, at most one a second
+ *   (I_SubmitSound's Pace): a load is a synchronous SND_FLOAD that DOOM waits through (about 130 ms, findings §26),
+ *   so a burst would stall play. At the file's end, a looping song has a second stream opened on the same file and
+ *   queued behind the first (STREAM_NEXT), then STREAM_END, so the card goes on to it with no gap; at its TRACK,
+ *   the first is gone and the same is done again. A queue that fails is tried again each second.
+ * - Events lost: each stream is asked its state (STREAM_STATUS), one the card has closed or played out is let go,
+ *   and each is taken to want its next chunk, in case a TRACK, a STREAM_ENDED or a NEED was among them.
  * - I_SetMusicVolume: id's 0-15, times 17, as the card's level for its streams (SOP_MIX).
  *
  * The card's own counts, a record: effects played, PLAYs refused, finished and stolen; songs, chunks loaded and
- * their bytes, chunks refused, underruns and tracks (I_SoundCounts, under -oosfxsum, s_sound.c). */
+ * their bytes, chunks refused, underruns, tracks and queues that failed (I_SoundCounts, under -oosfxsum, s_sound.c). */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -151,7 +156,7 @@ static int Load (char* why)
     }
     bad = 0;
 out:
-    /* one way out: what's on the card already is freed by the snd_close that follows a failure */
+    /* one way out: what's on the card already is freed by I_InitSound's snd_close after a failure */
     fs_close (h);
     if (t)
 	free (t);	/* the SDK's free() doesn't promise to take a null */
@@ -167,6 +172,7 @@ typedef struct
     unsigned		h;	/* the stream's handle, 0 none */
     unsigned long	pos;	/* the file's next byte for it */
     boolean		ended;	/* all of the file sent, and STREAM_END */
+    boolean		need;	/* a NEED waiting for Pace */
 } stream_t;
 typedef struct
 {
@@ -175,8 +181,10 @@ typedef struct
     unsigned		songfh;
     boolean		songopen, songloop;
     unsigned long	songlen;
-    unsigned long	songs, loads, bytes, mrefused, underruns, tracks;
+    int32_t		lastload;	/* I_GetTime's, at Pace's last load or queue */
+    unsigned long	songs, loads, bytes, mrefused, underruns, tracks, qfail;
 } music_t;
+#define PACE	35	/* Pace: a load at most every 35 tics, a second */
 static music_t*		M;	/* On the heap, from I_InitSound: the data bank is 64 KB */
 
 #define NOPE	"I_InitSound: %s, so no %s\n"	/* one string: the data bank is 64 KB */
@@ -214,6 +222,9 @@ void I_InitSound (void)
     if (!voices || Load (why))
     {
 	printf (NOPE, why, "effects");
+	snd_close ();		/* what was loaded freed: the card is taken again for the music alone */
+	if (snd_open () != 0)
+	    card = musicon = false;
 	return;
     }
     on = true;
@@ -273,13 +284,23 @@ static void Queue (int i)
 {
     unsigned char	q[4];
 
-    if (!M->songloop || M->st[i ^ 1].h || OpenStream (i ^ 1) != 0)
+    if (!M->songloop || M->st[i ^ 1].h)
 	return;
+    if (OpenStream (i ^ 1) != 0)
+    {
+	M->qfail++;		/* Pace tries again in a second */
+	return;
+    }
     q[0] = (unsigned char)M->st[i].h;
     q[1] = (unsigned char)(M->st[i].h >> 8);
     q[2] = (unsigned char)M->st[i ^ 1].h;
     q[3] = (unsigned char)(M->st[i ^ 1].h >> 8);
-    Cmd (SOP_STREAM_NEXT, q, 4, 0, 0);
+    if (Cmd (SOP_STREAM_NEXT, q, 4, 0, 0) != 0)
+    {
+	M->qfail++;		/* not queued, it would play at once over the first: let go, and tried again */
+	snd_free (M->st[i ^ 1].h);
+	M->st[i ^ 1].h = 0;
+    }
 }
 
 /* The next chunk of the song into slot i's stream, as a NEED asks */
@@ -310,9 +331,9 @@ static void Feed (int i)
     s->pos += loaded;
     if (s->pos < M->songlen)
 	return;
-    Stream1 (SOP_STREAM_END, s->h);
     s->ended = true;
-    Queue (i);
+    Queue (i);			/* queued before the end: so the first can't have ended with nothing behind it */
+    Stream1 (SOP_STREAM_END, s->h);
 }
 
 static int Slot (unsigned h)
@@ -325,21 +346,68 @@ static void Gone (int i)
 {
     if (i < 0)
 	return;
-    snd_free (M->st[i].h);		/* 0, or E_NOTFOUND if the card's close already freed it */
+    snd_free (M->st[i].h);		/* 0, even if the card has closed it itself (TRACK): OODOS's slot is freed */
     M->st[i].h = 0;
 }
 
 /* Sound card events were lost (i_input.c's IEF_LOST, or the card's SEV_LOST): which voices are done is no longer
    known, so DOOM takes them all for done */
+/* A looping song whose last stream has all its data and nothing queued behind it: queued (after a failed queue or
+   lost events). 1 if one was tried. */
+static int Requeue (void)
+{
+    int	i;
+
+    for (i = 0; i < 2; i++)
+	if (M->songloop && M->st[i].h && M->st[i].ended && !M->st[i ^ 1].h)
+	{
+	    Queue (i);
+	    return 1;
+	}
+    return 0;
+}
+
+/* A waiting NEED answered, or a failed queue tried again: at most one a second (I_SubmitSound, every frame) */
+static void Pace (void)
+{
+    int32_t	now = I_GetTime ();
+    int		i;
+
+    if (!M || now - M->lastload < PACE)
+	return;
+    for (i = 0; i < 2; i++)
+	if (M->st[i].h && M->st[i].need)
+	{
+	    M->st[i].need = false;
+	    M->lastload = now;
+	    Feed (i);
+	    return;
+	}
+    if (Requeue ())
+	M->lastload = now;
+}
+
 void I_SoundLost (void)
 {
-    int	v;
+    int			v, i;
+    unsigned char	a[2], r[21];
 
     if (on)
 	for (v = 0; v < 256; v++)
 	    voices[v] &= ~BUSY;
-    Feed (0);			/* a NEED may have been lost: a ring with no room refuses the chunk, and no harm done */
-    Feed (1);
+    if (!M)
+	return;
+    for (i = 0; i < 2; i++)
+	if (M->st[i].h)
+	{
+	    a[0] = (unsigned char)M->st[i].h;
+	    a[1] = (unsigned char)(M->st[i].h >> 8);
+	    if (Cmd (SOP_STREAM_STATUS, a, 2, r, sizeof r) != 0 || r[0] == 5)
+		Gone (i);	/* closed by the card (a TRACK lost) or played out (a STREAM_ENDED lost) */
+	    else
+		M->st[i].need = true;	/* a NEED may have been lost: a ring with no room refuses it, and no harm */
+	}
+    Requeue ();
 }
 
 /* A sound card event from the input queue (i_input.c) */
@@ -349,21 +417,25 @@ void I_SoundEvent (struct in_sound* e)
 
     if (!card)
 	return;
+    /* A stream's events go by its handle. OODOS gives the lowest free handle, so a new song's stream may have the
+       old one's: an event of the old song's still queued at the change (a STREAM_ENDED in that very tic) would be
+       taken for the new one's. Accepted (D9-4): it needs a song to end in the tic another starts. */
     if (e->event == SEV_LOST)
 	I_SoundLost ();
     else if (e->event == SEV_NEED)
     {
 	if (Slot (h) >= 0)
-	    Feed (Slot (h));
+	    M->st[Slot (h)].need = true;	/* answered by Pace */
+	Pace ();
     }
-    else if (e->event == SEV_TRACK)
+    else if (M && e->event == SEV_TRACK)
     {
 	M->tracks++;		/* the queued stream plays: the first is gone, and the next loop is queued at its end */
 	Gone (Slot (e->data[2] | e->data[3] << 8));
 	if (Slot (h) >= 0 && M->st[Slot (h)].ended)
 	    Queue (Slot (h));
     }
-    else if (e->event == SEV_UNDERRUN)
+    else if (M && e->event == SEV_UNDERRUN)
 	M->underruns++;
     else if (e->event == SEV_STREAM_ENDED)
 	Gone (Slot (h));
@@ -435,14 +507,17 @@ void I_SoundCounts (void)
     printf ("oosfxcard %s played %lu refused %lu finished %lu stolen %lu\n", on ? "on" : "off", played, refused,
 	    finished, stolen);
     if (M)
-	printf ("oomusiccard %s songs %lu loads %lu bytes %lu refused %lu underruns %lu tracks %lu\n",
-		musicon ? "on" : "off", M->songs, M->loads, M->bytes, M->mrefused, M->underruns, M->tracks);
+	printf ("oomusiccard %s songs %lu loads %lu bytes %lu refused %lu underruns %lu tracks %lu queuefail %lu\n",
+		musicon ? "on" : "off", M->songs, M->loads, M->bytes, M->mrefused, M->underruns, M->tracks, M->qfail);
     else
 	printf ("oomusiccard off\n");
 }
 
 void I_UpdateSound (void) {}
-void I_SubmitSound (void) {}
+void I_SubmitSound (void)
+{
+    Pace ();			/* every frame (D_DoomLoop): the music's paced loads */
+}
 void I_SetChannels (void) {}
 
 int I_GetSfxLumpNum (sfxinfo_t* sfx)
@@ -495,7 +570,7 @@ void I_StopSong (int handle)
     for (i = 0; i < 2; i++)
 	if (M->st[i].h)
 	{
-	    Stream1 (SOP_STREAM_CLOSE, M->st[i].h);	/* OODOS frees its handle with it */
+	    snd_free (M->st[i].h);	/* closes it, and frees OODOS's slot even if the card closed it itself */
 	    M->st[i].h = 0;
 	}
     if (M->songopen)
@@ -535,6 +610,7 @@ void I_PlaySong (int handle, int looping)
        loads, and the card's NEEDs aren't answered until it has */
     for (i = 0; i < 8 && !M->st[0].ended; i++)
 	Feed (0);
+    M->lastload = I_GetTime ();
 }
 
 void I_PauseSong (int handle)
