@@ -99,10 +99,10 @@ make clean
   | static | `oocheck` | id's game code compiled with oocc: lost bits and formats (below) | 5 s |
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
-  | cards | `cardtest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C | 3.3 min |
+  | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
-  | host | `hosttest` | the host build against the reference: demos, title, 27 levels, pages | 36 s |
-  | logic | `demotest` | the smoke test: the three demos on the card, tic for tic, drawn in windows | 26 min |
+  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; games saved and loaded play on exactly | 36 s, 1 min |
+  | logic | `demotest`, `cardsavetest` | the smoke test: the three demos on the card, tic for tic, drawn in windows; an E1M2 save on the card loads and plays on exactly | 26 min, 4.3 min |
   | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | hours |
 
   - **`make check`** runs the categories the branch's diff (from `origin/main`, committed or not) selects, fastest
@@ -189,6 +189,7 @@ make clean
 make host       # build/host/doom: doom/ built here, headless (host/), with -funsigned-char, as oocc
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
+make savetest   # games saved and loaded on the host build play on exactly (D10)
 make oocheck    # every game file compiled with oocc (-W +port32): no error, no wrong printf format, no warning of lost bits unless reviewed
 ```
 
@@ -215,3 +216,12 @@ $OO2SDK/bin/cl65 -t oodos -O -Oi -o build/BENCH.816 bench.c os.lib
 $OO2SDK/bin/oo2-mkcard --command BENCH=build/BENCH.816 build/bench.img
 $OO2SDK/bin/oo2-test --timeout 300 --transcript build/t.log build/bench.img bench.test
 ```
+
+## Saves and settings
+
+- DOOM keeps its saves (`doomsav0.dsg` to `doomsav5.dsg`) and its settings (`DOOM.CFG`) in `SYSTEM:/Data/DOOM/`,
+  made the first time DOOM writes. `GAMES:`, with DOOM.APP on it, is mounted read-only.
+- A saved game loads exactly as it was, and plays on as it would have (docs/findings.md §27).
+- **A card's saves are its own:** they hold the card's data layout, so they don't load in PC DOOM, nor PC DOOM's
+  here (id's saves were never portable either). DOOM refuses one it can't read, by its version string.
+

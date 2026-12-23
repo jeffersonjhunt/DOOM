@@ -13,6 +13,11 @@
  *     ooload T slot S
  * so its lines from T on can be compared with a run played straight through (tools/savecheck.py --from T).
  *
+ * -oosettings, at the first frame of a level, prints the settings the menus' test changes, as DOOM.CFG left them,
+ * and the name of the save in slot 0, as the Load menu reads it (M_ReadSaveStrings):
+ *     oosettings screen B music M save0 NAME
+ * (test/settings.test, with tools/savetest.py --settings).
+ *
  * -oodumpat T (the host's) prints the whole game state at tic line T, a line a thing, special, sector, block and
  * player, each starting "ood ": two runs that part are dumped at the tic and compared, and the first line that differs
  * says what the save left out. */
@@ -38,6 +43,9 @@ extern char	savename[256];
 extern int	savegameslot;
 extern char	savedescription[32];
 extern int	prndindex;
+extern int	screenblocks;	/* m_menu.c's */
+extern char	savegamestrings[10][24];	/* SAVESTRINGSIZE, g_game.c's and m_menu.c's */
+void M_ReadSaveStrings (void);
 void G_DoSaveGame (void);
 void G_DoLoadGame (void);
 
@@ -195,6 +203,21 @@ static void Dump (void)
                     players[i].refire);
 }
 #endif
+
+void I_SettingsTest (void)
+{
+    static int done;
+
+    if (done)
+        return;
+    done = 1;
+    if (!M_CheckParm ("-oosettings"))
+        return;
+    M_ReadSaveStrings ();
+    /* then a line to wait for: a test's wait halts the machine where its text ends, mid-line */
+    printf ("oosettings screen %d music %d save0 %s\noosettings: done\n", screenblocks, snd_MusicVolume,
+            savegamestrings[0]);
+}
 
 void I_SaveTest (unsigned long *tic)
 {

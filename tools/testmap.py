@@ -32,10 +32,10 @@ CATEGORIES = [
     ("static", ["oocheck"]),
     ("unit", ["unittest"]),
     ("input", ["walktest"]),
-    ("cards", ["cardtest"]),
+    ("cards", ["cardtest", "settingstest"]),
     ("screen", ["videotest", "pagetest"]),
     ("host", ["hosttest", "savetest"]),
-    ("logic", ["demotest"]),
+    ("logic", ["demotest", "cardsavetest"]),
 ]
 ALL = frozenset(c for c, _ in CATEGORIES)
 NONE = frozenset()
@@ -111,7 +111,7 @@ PATHS = [
     ("tools/smoke.py", cats("logic")), ("tools/sfxsum.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
     ("tools/oocheck.py", cats("static")), ("tools/oocheck/*", cats("static")),
     # saves (D10): the host's save test, and the scripted E1M2 run it and the card's save test play
-    ("tools/savetest.py", cats("host")), ("tools/mkdemo.py", cats("host", "logic")),
+    ("tools/savetest.py", cats("host", "logic", "cards")), ("test/settings.test", cats("cards")), ("tools/mkdemo.py", cats("host", "logic")),
 ]
 
 # The Makefile's rules by target (a regular expression on the text before the rule's colon), first match
@@ -126,6 +126,8 @@ RULES = [
     (r"test-cards", cats("unit", "cards")),  # before #45: DOOMTEST and the cards' tests, in one rule
     (r"demotest", cats("logic")),
     (r"hosttest", cats("host")),
+    (r"settingstest", cats("cards")),
+    (r"cardsavetest|SAVEAT|\$\(B\)/host/savecard\.log", cats("logic")),
     (r"savetest|\$\(B\)/host/doom-buf1k", cats("host")),
     (r"\$\(B\)/OOE1M2\.lmp", cats("host", "logic")),
     (r"\$\(B\)/FXTAB\.BIN", cats("unit", "cards", "logic")),

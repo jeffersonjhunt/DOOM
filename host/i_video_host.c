@@ -244,6 +244,10 @@ void I_StartFrame(void)
     }
     if (quitafter && frames++ >= quitafter)
         exit(0);
+#ifndef OO_REF
+    if (gamestate == GS_LEVEL && thinkercap.next)
+        I_SettingsTest();	/* -oosettings (host/i_savetest.c, D10) */
+#endif
     if (!summing)
         return;
     /* gamestate starts at GS_LEVEL (0) before any level is set up, so check the thinker list is made too. */

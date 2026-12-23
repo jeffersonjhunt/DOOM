@@ -102,7 +102,7 @@ $(B)/pages/made: $(WAD) tools/mkpages.py Makefile | $(B)
 	touch $@
 
 $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B)/music/made $(B)/DOOMTEST.816 \
-		$(B)/pages/made \
+		$(B)/pages/made $(B)/OOE1M2.lmp \
 		tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
@@ -118,6 +118,7 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B
 	for f in $(B)/pages/*.PG; do $(OO2SDK)/bin/oofs $@ cp $$f :DOOM.APP/$$(basename $$f) || exit 1; done
 	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
 	$(OO2SDK)/bin/oofs $@ cp $(B)/DOOMTEST.816 :DOOMTEST.816
+	$(OO2SDK)/bin/oofs $@ cp $(B)/OOE1M2.lmp :OOE1M2.LMP
 	$(OO2SDK)/bin/oofs $@ settype :DOOMTEST.816 X816
 
 # The sound effects (D8, #13): every sample S_sfx plays, raw, for the card to load straight from the file
@@ -296,6 +297,35 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 	@for t in smoke1 smoke2 smoke3; do \
 		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
 
+# D10's Done line (#15): on the card, tools/mkdemo.py's E1M2 run (OOE1M2.LMP, beside DOOM.APP) played and saved at
+# tic line SAVEAT, then played again from that save (-ooloadat) to the demo's end, in one boot; both runs' tic lines
+# against the host build saving at the same tic (tools/savetest.py --card), the second from the save's tic on. DOOM
+# ends -timedemo through I_Error, so its exit status is 255: the log is checked instead.
+SAVEAT := 500
+$(B)/host/savecard.log: $(B)/host/doom $(B)/OOE1M2.lmp $(OOWAD) $(WAD)
+	@mkdir -p $(B)/host/savecard/wad
+	@ln -sf $(abspath $(WAD)) $(B)/host/savecard/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(B)/host/savecard/wad/oodoom.wad
+	cp $(B)/OOE1M2.lmp $(B)/host/savecard/ooe1m2.lmp
+	cd $(B)/host/savecard && HOME=$(abspath $(B)/host/savecard) DOOMWADDIR=$(abspath $(B)/host/savecard/wad) \
+		$(abspath $(B)/host/doom) -timedemo ooe1m2 -oosum -oosaveat $(SAVEAT) > $(abspath $@) 2>&1 || true
+	grep -q "^oosave $(SAVEAT) " $@
+
+cardsavetest: $(B)/doom.img $(B)/host/savecard.log tools/savetest.py
+	@d=$$(sed -n 's/^oosave $(SAVEAT) slot 0 demo \([0-9]*\) .*/\1/p' $(B)/host/savecard.log); \
+	a="-timedemo ooe1m2 -nodraw -oodetail 0 -oosum"; \
+	printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "fail Error: Bad" "wait $(COM1PROMPT)" "sleep 1000" \
+		"screen-shows GAMES:/>" "usb DOOM $$a -oosaveat $(SAVEAT)\\r" "wait realtics" "wait above)" "sleep 2000" \
+		"screen-shows GAMES:/>" "usb DOOM $$a -ooloadat $(SAVEAT) 0 $$d\\r" "wait realtics" \
+		"wait above)" > $(B)/save.test; \
+	$(OO2SDK)/bin/oo2-test --timeout 3000 --transcript $(B)/save.log $(B)/doom.img $(B)/save.test || exit 1; \
+	python3 -I tools/savetest.py --card $(B)/host/savecard.log $(B)/save.log
+
+# D10 (#15): settings and a save made through the menus, then read back by a second run (test/settings.test)
+settingstest: $(B)/doom.img test/settings.test tools/savetest.py
+	$(OO2SDK)/bin/oo2-test --timeout 600 --transcript $(B)/settings.log $(B)/doom.img test/settings.test
+	python3 -I tools/savetest.py --settings $(B)/settings.log
+
 # screen (D5): the ten full-screen pictures, each alone (-oopage), against pages.sum; the five in DOOM.APP as .PG
 # files are the card's loads (vid_fload)
 pagetest: $(B)/doom.img $(B)/goldens/demo1.sum test/pages.test
@@ -389,4 +419,4 @@ clean:
 	rm -rf $(B)
 
 .PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-draw \
-	host goldens hosttest savetest oocheck clean
+	host goldens hosttest savetest cardsavetest settingstest oocheck clean
