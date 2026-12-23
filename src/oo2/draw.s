@@ -14,7 +14,8 @@
 ;   32 bits are what id's 32-bit multiply gives. dc_yl is 0-199 here, so the shift fits.
 ; - dest = ylookup[dc_yl] + columnofs[dc_x], and each pixel is dc_colormap[dc_source[(frac >> 16) & 127]], down a
 ;   row of 320. The fraction is stepped as far as it decides the texel, 24 bits (S1).
-; - R_DrawColumnLow doubles dc_x, as id's does, and stores each pixel at dest and dest + 1.
+; - R_DrawColumnLow finds its columns at 2 * dc_x, leaving dc_x as it was (r_draw.c), and stores each pixel at dest
+;   and dest + 1.
 ;
 ; The screen is reached through DBR, set to dest's bank, and X, its offset (S1): so the column must not take X past
 ; $FFFF, which holds for DOOM's frames, each at a bank's start (src/oo2/i_video.c, VSF_BANK).
@@ -262,13 +263,13 @@ _R_DrawColumnLow:
         cmp     [r0],y
         beq     :+
         jml     _R_DrawColumnLowC
-:       asl     _dc_x           ; dc_x <<= 1, as id's
-        ROWPTR
+:       ROWPTR                  ; dc_x is left alone (r_draw.c: id's doubled it, once per sprite post)
         lda     _columnofs
         sta     r0
         lda     _columnofs+2
         sta     r0+2
         lda     _dc_x
+        asl     a
         asl     a
         tay
         lda     [r0],y

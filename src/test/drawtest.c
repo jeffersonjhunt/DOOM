@@ -5,7 +5,7 @@
  * sets r_draw.c's dc_ globals and centery at random: columns of every height, from 0 to 199 and none (dc_yl past
  * dc_yh), steps of every size and sign, any texture middle, a random texture and colour map. The assembly draws on
  * one screen and the C on the other, from the same dc_ values; then the column's screen columns and one either side
- * are compared, top to bottom, and dc_x after each (R_DrawColumnLow doubles it). Some low-detail cases have
+ * are compared, top to bottom, and dc_x after each, which neither changes. Some low-detail cases have
  * columnofs's two columns apart, which the assembly hands to the C.
  *
  * Then, as a record, not a test: the time for full-height columns, the assembly against the C. */
@@ -143,7 +143,7 @@ unsigned long DrawTest (unsigned long* checks)
         draw (1, low ? R_DrawColumnLowC : R_DrawColumnC, yl, yh, x, iscale, mid, c, &xc);
         ++*checks;
         k = 0;
-        if (xa != xc)
+        if (xa != x || xc != x)     /* dc_x as it was: sprites loop on it, a call per post (r_draw.c) */
             k = 1;
         {
             int	from = (low ? 2 * x : x) - 1, to = (low ? 2 * x + 2 : x + 1) + (cols[2 * x + 1] != 2 * x + 1);

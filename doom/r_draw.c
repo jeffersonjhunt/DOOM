@@ -231,6 +231,7 @@ void R_DrawColumnLow (void)
     byte*		dest2;
     fixed_t		frac;
     fixed_t		fracstep;	 
+    int			x;	/* OO-2: dc_x doubled, below */
  
     count = dc_yh - dc_yl; 
 
@@ -249,10 +250,12 @@ void R_DrawColumnLow (void)
     //	dccount++; 
 #endif 
     // Blocky mode, need to multiply by 2.
-    dc_x <<= 1;
+    /* OO-2: doubled in a local, not in dc_x: R_DrawVisSprite loops on dc_x and calls this once per post, so id's
+       dc_x <<= 1 doubled it again for each post, until the range check stopped DOOM (D6, #11) */
+    x = dc_x << 1;
     
-    dest = ylookup[dc_yl] + columnofs[dc_x];
-    dest2 = ylookup[dc_yl] + columnofs[dc_x+1];
+    dest = ylookup[dc_yl] + columnofs[x];
+    dest2 = ylookup[dc_yl] + columnofs[x+1];
     
     fracstep = dc_iscale; 
     frac = dc_texturemid + (dc_yl-centery)*fracstep;
