@@ -133,6 +133,7 @@
 //	G_game.C
 //
 #define GGSAVED	"game saved."
+#define OOGGNOTSAVED	"game not saved."	/* OO-2: the file couldn't be written (D10) */
 
 //
 //	HU_stuff.C

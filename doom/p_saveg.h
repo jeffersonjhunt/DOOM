@@ -42,6 +42,17 @@ void P_UnArchiveSpecials (void);
 
 extern byte*		save_p; 
 
+/* OO-2: the save's file, through a buffer (D10, #15), and what id's save leaves out (p_saveg.c) */
+boolean P_SaveOpen (char* name);
+void P_SaveRoom (void);
+int32_t P_SaveLength (void);
+boolean P_SaveClose (void);
+boolean P_LoadOpen (char* name);
+void P_LoadRoom (void);
+void P_LoadClose (void);
+void P_ArchiveOO (void);
+void P_UnArchiveOO (void);
+
 
 #endif
 //-----------------------------------------------------------------------------

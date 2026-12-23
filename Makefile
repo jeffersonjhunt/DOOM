@@ -11,6 +11,7 @@
 #   make host       build/host/doom: id's code with the port's changes, on this machine, headless
 #   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
 #   make hosttest   the host build's demos against the goldens, tic for tic
+#   make savetest   games saved and loaded on the host build play on exactly as they would have (D10)
 #   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits or a wrong format
 #   make clean
 #
@@ -40,7 +41,7 @@ REF        := $(shell cat tools/ref/REF)
 HOSTCC     ?= cc
 HOSTCFLAGS := -std=gnu89 -O1 -g -w -funsigned-char -DNORMALUNIX -DLINUX
 DOOMSRC    := $(filter-out doom/i_video.c doom/i_sound.c,$(wildcard doom/*.c))
-HOSTSRC    := host/i_video_host.c host/i_sound_host.c src/port/oodata.c
+HOSTSRC    := host/i_video_host.c host/i_sound_host.c host/i_savetest.c src/port/oodata.c
 GEN        := $(B)/gen
 OOWAD      := $(B)/OODOOM.WAD
 
@@ -60,7 +61,8 @@ all: $(B)/$(NAME).816
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
 OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
-	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c src/port/oodata.c
+	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c host/i_savetest.c \
+	src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
 # p_sight.c's
 OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s
@@ -192,7 +194,7 @@ $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
 # The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck), unit, input, cards,
-# screen (videotest, pagetest), host (hosttest) and logic (demotest); slow (demotest-full) only before D11 and X7.
+# screen (videotest, pagetest), host (hosttest, savetest) and logic (demotest); slow (demotest-full) only before D11 and X7.
 #   make check   the categories the branch's diff selects, after the map's self-test
 #   make gate    every category but slow, from clean: once a branch, at its end
 # Both wait on one lock, so two never run on one machine at once.
@@ -359,6 +361,22 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 		-oopage $(PAGES) 2>&1 | grep '^oopage ' > $(B)/host/pages.sum; \
 		diff $(B)/goldens/pages.sum $(B)/host/pages.sum && echo "$$(wc -l < $(B)/host/pages.sum) pages match"
 
+# Saves (D10, #15): a game saved and loaded plays on exactly as it would have, tic for tic, on the host build and on
+# it built with a 1 KB save buffer, so each save is written and read in many pieces (tools/savetest.py): E1M2 by
+# tools/mkdemo.py's scripted run, saved and loaded at six tics, and DEMO1-3 at their middle.
+$(B)/OOE1M2.lmp: tools/mkdemo.py | $(B)
+	python3 -I tools/mkdemo.py $@
+
+$(B)/host/doom-buf1k: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) host/i_video_host.h src/port/oodata.h $(GEN)/actions.h Makefile | $(B)
+	mkdir -p $(B)/host
+	$(HOSTCC) $(HOSTCFLAGS) -DOOSAVEBUF=1024 -Idoom -Isrc/port -I$(GEN) -o $@ $(DOOMSRC) $(HOSTSRC) -lm
+
+savetest: $(B)/host/doom $(B)/host/doom-buf1k $(B)/OOE1M2.lmp $(OOWAD) $(WAD) tools/savetest.py
+	@mkdir -p $(B)/host/wad
+	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
+	python3 -I tools/savetest.py $(B)/host/savetest $(B)/host/wad $(B)/OOE1M2.lmp $(B)/host/doom $(B)/host/doom-buf1k
+
 # Every game file compiled with oocc; fails on errors, on warnings that mean lost bits or a wrong printf format, and on
 # a port32 warning or a reviewed entry not accounted for (tools/oocheck.py, tools/oocheck/reviewed.txt).
 oocheck: | $(B)
@@ -371,4 +389,4 @@ clean:
 	rm -rf $(B)
 
 .PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-draw \
-	host goldens hosttest oocheck clean
+	host goldens hosttest savetest oocheck clean

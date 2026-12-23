@@ -613,11 +613,18 @@ void IdentifyVersion (void)
     home = getenv("HOME");
 #ifdef __OOCC__
     if (!home)
-	home = OO_WADDIR;	/* OO-2: OODOS has no environment: the defaults go in the bundle, as EDIT.APP's do; the card's bundle is read-only until D10 */
+    {
+	/* OO-2: OODOS has no environment: the defaults are DOOM.CFG, beside the saves (D10, #15) */
+	sprintf (basedefault, "%s/DOOM.CFG", OO_SAVEDIR);
+	home = OO_SAVEDIR;
+    }
+    else
 #endif
+    {
     if (!home)
       I_Error("Please set $HOME to your home directory");
     sprintf(basedefault, "%s/.doomrc", home);
+    }	/* OO-2 */
 #endif
 
     if (M_CheckParm ("-shdev"))
@@ -1176,7 +1183,7 @@ void D_DoomMain (void)
 	if (M_CheckParm("-cdrom"))
 	    sprintf(file, "c:\\doomdata\\"SAVEGAMENAME"%c.dsg",myargv[p+1][0]);
 	else
-	    sprintf(file, SAVEGAMENAME"%c.dsg",myargv[p+1][0]);
+	    G_OOSaveName (file, myargv[p+1][0] - '0');	/* OO-2: OO_SAVEDIR's (doomdef.h) */
 	G_LoadGame (file);
     }
 	

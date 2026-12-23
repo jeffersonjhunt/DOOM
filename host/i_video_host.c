@@ -251,6 +251,9 @@ void I_StartFrame(void)
         printf("page fb %08lx\n", (unsigned long)frame);
         return;
     }
+#ifndef OO_REF
+    I_SaveTest(&tic);	/* the save test's options (host/i_savetest.c, D10): saves, a load, a dump at a tic line */
+#endif
     for (th = thinkercap.next; th != &thinkercap; th = th->next)
         if (th->function.acp1 == (actionf_p1)P_MobjThinker) {
             mobj_t *m = (mobj_t *)th;

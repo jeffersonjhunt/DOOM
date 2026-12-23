@@ -177,6 +177,18 @@ M_WriteFile
 }
 
 
+/* OO-2: see m_misc.h */
+int M_OOOpen (char const* name, boolean write)
+{
+    return write ? open (name, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0666) : open (name, O_RDONLY | O_BINARY, 0666);
+}
+
+int M_OOClose (int handle)
+{
+    return close (handle);
+}
+
+
 //
 // M_ReadFile
 //

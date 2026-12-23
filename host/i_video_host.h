@@ -7,5 +7,6 @@
 void I_SumFrame(void);			/* the frame just drawn: its checksum, for -oosum's lines */
 void I_NotePalette(byte *palette);	/* the palette id set, for the checksum */
 void I_HoldScreen(char *file);		/* -oohold: the host writes FILE and ends; the card keeps the frame shown */
+void I_SaveTest(unsigned long *tic);	/* -oosaveat, -ooloadat, -oodumpat: the save test (host/i_savetest.c, D10) */
 
 #endif

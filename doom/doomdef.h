@@ -40,6 +40,15 @@ char*	I_BundleDir (void);
 #define OO_WADDIR	"."
 #endif
 
+/* OO-2: where saves and the defaults go (D10, #15). On the OO-2, SYSTEM:/Data/DOOM, made on first use
+ * (src/oo2/i_system.c): DOOM's own volume, GAMES:, is mounted read-only. Elsewhere the current folder, as id's. */
+#ifdef __OOCC__
+char*	I_SaveDir (void);
+#define OO_SAVEDIR	I_SaveDir ()
+#else
+#define OO_SAVEDIR	"."
+#endif
+
 #include <stdio.h>
 #include <string.h>
 
