@@ -28,6 +28,8 @@ rcsid[] = "$Id: s_sound.c,v 1.6 1997/02/03 22:45:12 b1 Exp $";
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>	/* OO-2: memset */
+#include <stdint.h>	/* OO-2: uint32_t */
 
 #include "i_system.h"
 #include "i_sound.h"
@@ -130,6 +132,29 @@ int			numChannels;
 
 static int		nextcleanup;
 
+/* OO-2: each effect's starts, counted where only the game decides them: after the audibility check and the pitch,
+   before a channel is found (D8, #13). The host's sound is silent and frees every channel at once, so the starts
+   that find a channel differ from the card's; these don't, and -oosfxsum prints them at -timedemo's end. On the
+   heap, from S_Init: the OO-2's data bank is 64 KB. */
+static unsigned long*	oostarts;
+static unsigned long	oonochannel;
+
+void S_OOSfxSum (void)
+{
+    unsigned long	n = 0;
+    uint32_t		sum = 0;	/* 32 bits on both builds: a long is 64 on the host */
+    int			i;
+
+    for (i = 0; i < NUMSFX; i++)
+    {
+	n += oostarts[i];
+	sum = sum * 31 + oostarts[i];
+    }
+    printf ("oosfx starts %lu sum %08lx\n", n, (unsigned long)sum);
+    printf ("oosfxrec nochannel %lu\n", oonochannel);	/* the rest are a record: they differ by design */
+    I_SoundCounts ();
+}
+
 
 
 //
@@ -165,6 +190,9 @@ void S_Init
   int		i;
 
   fprintf( stderr, "S_Init: default sfx volume %d\n", sfxVolume);
+
+  oostarts = Z_Malloc(NUMSFX*sizeof(*oostarts), PU_STATIC, 0);	/* OO-2: the counts above */
+  memset(oostarts, 0, NUMSFX*sizeof(*oostarts));
 
   // Whatever these did with DMX, these are rather dummies now.
   I_SetChannels();
@@ -345,6 +373,8 @@ S_StartSoundAtVolume
       pitch = 255;
   }
 
+  oostarts[sfx_id]++;	/* OO-2: -oosfxsum's count (above) */
+
   // kill old sound
   S_StopSound(origin);
 
@@ -352,7 +382,10 @@ S_StartSoundAtVolume
   cnum = S_getChannel(origin, sfx);
   
   if (cnum<0)
+  {
+    oonochannel++;	/* OO-2: a record */
     return;
+  }
 
   //
   // This is supposed to handle the loading/caching.

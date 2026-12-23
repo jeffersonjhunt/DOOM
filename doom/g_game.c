@@ -1653,6 +1653,8 @@ boolean G_CheckDemoStatus (void)
     if (timingdemo) 
     { 
 	endtime = I_GetTime (); 
+	if (M_CheckParm ("-oosfxsum"))	/* OO-2: the effects started (s_sound.c, D8) */
+	    S_OOSfxSum ();
 	I_Error ("timed %li gametics in %li realtics",(long)gametic	/* OO-2: %li, a long is pushed as 4 bytes */
 		 , (long)(endtime-starttime)); 
     } 

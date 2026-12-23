@@ -12,6 +12,7 @@ void I_UpdateSound(void) {}
 void I_SubmitSound(void) {}
 void I_ShutdownSound(void) {}
 void I_SetChannels(void) {}
+void I_SoundCounts(void) {}
 
 int I_GetSfxLumpNum(sfxinfo_t *sfx)
 {

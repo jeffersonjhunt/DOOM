@@ -258,6 +258,18 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   - priority squeezed to 0-3.
 - `I_UpdateSoundParams` is a no-op until the card can change a playing voice (requirements.md, A2).
 - **Done:** the effect counters that `DEMO1` prints match the host build's.
+- **As built** (the owner, 2026-12-22, #13):
+  - `SFX.BNK` in `DOOM.APP` holds the 67 samples of DOOM's 68 effects (`chgun` plays the pistol's); the other 40
+    of `S_sfx` are DOOM II's. All of them load once, at the start. `DSSPIDTH` is resampled to 10,000 Hz to fit
+    under 32 KB.
+  - id's volume is 0 to 15 (`snd_SfxVolume`; linuxdoom drops DOS DOOM's ×8), so it is scaled by 17 to the card's
+    0-255, not doubled.
+  - id passes its normal priority, 64, for every effect but a linked one, so nearly every effect plays at the
+    card's 2.
+  - `snd_channels` is 8 on the OO-2. `I_SoundIsPlaying` follows the card's `VOICE_DONE` and `VOICE_STOLEN`, which
+    reach DOOM with its input events.
+  - The counters match the host's where only the game decides them: each effect's starts before a channel is found
+    (`-oosfxsum`), checked in `make demotest` on all three demos.
 
 ## D9 — Music
 

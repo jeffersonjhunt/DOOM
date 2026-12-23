@@ -97,6 +97,8 @@ void S_ResumeSound(void);
 //
 void S_UpdateSounds(void* listener);
 
+void S_OOSfxSum (void);	/* OO-2: -oosfxsum's counts (s_sound.c, D8) */
+
 void S_SetMusicVolume(int volume);
 void S_SetSfxVolume(int volume);
 

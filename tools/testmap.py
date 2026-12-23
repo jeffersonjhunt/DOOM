@@ -97,12 +97,15 @@ PATHS = [
     ("src/test/*", cats("unit")), ("test/doomtest.test", cats("unit")),
     ("src/oo2/i_input.c", cats("unit", "input", "cards", "logic")),  # every start and every tic
     ("src/oo2/i_video.c", cats("screen", "cards", "logic")),  # the wipe and the flip demotest compares
+    # the sound effects (D8): loaded at every start on the card, and compared in demotest
+    ("src/oo2/i_sound.c", cats("input", "cards", "screen", "logic")),
+    ("tools/mksfx.py", cats("input", "cards", "screen", "logic")),
     # the tests' own files
     ("test/walk.test", cats("input")), ("tools/walkcheck.py", cats("input")),
     ("test/pages.test", cats("screen")), ("tools/mkpixels.py", cats("screen")),
     ("tools/mkpages.py", cats("screen", "cards")),
     ("tools/mkcardtests.py", cats("cards")), ("test/sight.test", cats("cards")),
-    ("tools/smoke.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
+    ("tools/smoke.py", cats("logic")), ("tools/sfxsum.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
     ("tools/oocheck.py", cats("static")), ("tools/oocheck/*", cats("static")),
 ]
 
@@ -119,6 +122,7 @@ RULES = [
     (r"demotest", cats("logic")),
     (r"hosttest", cats("host")),
     (r"\$\(B\)/FXTAB\.BIN", cats("unit", "cards", "logic")),
+    (r"\$\(B\)/SFX\.BNK", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
     # run by the gate itself, or by hand: no test of theirs to choose
     (r"demotest-full|profile|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),

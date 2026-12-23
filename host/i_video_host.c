@@ -80,7 +80,15 @@ extern boolean singletics;	/* d_main.c's: -timedemo's one tic a frame */
 
 static unsigned long tic;
 static uint32_t frame;	/* the last frame's checksum */
-static byte palette_shown[768];	/* a copy: id passes a purgeable lump's memory */
+static byte *palette_shown;	/* a copy: id passes a purgeable lump's memory. On the heap, zeroed: the OO-2's data
+				   bank is 64 KB (D8, #13) */
+
+static byte *Shown(void)
+{
+    if (!palette_shown && !(palette_shown = calloc(768, 1)))
+        I_Error("I_NotePalette: no memory");
+    return palette_shown;
+}
 
 static int summing = -1;	/* -1 until the options are read */
 static long quitafter;	/* -ooquit's N, or 0 */
@@ -305,12 +313,12 @@ void I_SumFrame(void)
     if (summing <= 0)	/* only with -oosum or DOOMSUM */
         return;
     words(&f, screens[0], (int32_t)SCREENWIDTH * SCREENHEIGHT);
-    words(&f, palette_shown, 768);
+    words(&f, Shown(), 768);
     frame = done(&f);
 }
 
 /* The palette id asked for, as id gave it (before any gamma): the checksum's */
-void I_NotePalette(byte *palette) { memcpy(palette_shown, palette, sizeof(palette_shown)); }
+void I_NotePalette(byte *palette) { memcpy(Shown(), palette, 768); }
 
 void I_ReadScreen(byte *scr) { memcpy(scr, screens[0], (size_t)SCREENWIDTH * SCREENHEIGHT); }
 
@@ -332,7 +340,7 @@ void I_HoldScreen(char *file)
     if (!file)
         I_Error("-oohold N FILE: the host needs FILE");
     for (i = 0; i < 768; i++)	/* the colours shown: through the gamma table, as id's drivers and the card's */
-        shown[i] = gammatable[usegamma][palette_shown[i]];
+        shown[i] = gammatable[usegamma][Shown()[i]];
     f = fopen(file, "wb");
     if (!f || fwrite(screens[0], 1, (size_t)SCREENWIDTH * SCREENHEIGHT, f) != (size_t)SCREENWIDTH * SCREENHEIGHT
         || fwrite(shown, 1, 768, f) != 768 || fclose(f))

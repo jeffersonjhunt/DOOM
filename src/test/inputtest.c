@@ -55,6 +55,12 @@ unsigned T_in_open (unsigned kinds, unsigned flags)
     return 0;
 }
 
+/* i_input.c hands the sound card's events to i_sound.c, which DOOMTEST hasn't */
+void I_SoundEvent (struct in_sound* e)
+{
+    (void)e;
+}
+
 unsigned T_in_close (void)
 {
     return 0;
