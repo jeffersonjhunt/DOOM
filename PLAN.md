@@ -270,6 +270,9 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     reach DOOM with its input events.
   - The counters match the host's where only the game decides them: each effect's starts before a channel is found
     (`-oosfxsum`), checked in `make demotest` on all three demos.
+  - The per-level loading before OODOS 2.13 was dropped: an older OODOS has too few sound objects for the bank,
+    the load fails, and DOOM runs silent and says why.
+  - Sound events lost (OODOS's full input queue, or the card's `SEV_LOST`) free every voice in DOOM's eyes.
 
 ## D9 — Music
 

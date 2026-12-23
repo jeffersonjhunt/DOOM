@@ -13,7 +13,8 @@
  * - The sound card's events (INK_SOUND) go to i_sound.c, which learns from them when an effect has ended (D8).
  *
  * - Events lost to OODOS's full queue (64 events; a moving mouse can fill it in a slow tic) may include a release:
- *   then every key DOOM has down is released, and the modifiers are read again (Lost).
+ *   then every key DOOM has down is released, and the modifiers are read again (Lost), and i_sound.c takes every
+ *   voice for done (I_SoundLost).
  * - One device at a time: the keyboard and the gamepad share DOOM's codes (Ctrl, the arrows), so a release on one
  *   ends a hold on the other.
  * - The tap hold needs one I_StartTic for each tic built, which one tic a frame gives; with -oorealtime, DOOM's
@@ -43,6 +44,7 @@
 
 extern boolean	timingdemo;	/* g_game.c's, -timedemo */
 void		I_SoundEvent (struct in_sound* e);	/* i_sound.c's */
+void		I_SoundLost (void);			/* i_sound.c's */
 
 static boolean	opened;
 static int	posmark;	/* -oopos */
@@ -233,7 +235,10 @@ void I_StartTic (void)
 	{
 	    e = &evs[i];
 	    if (e->flags & IEF_LOST)
+	    {
 		Lost ();
+		I_SoundLost ();	/* the lost events may have been the card's, whatever kind this one is */
+	    }
 	    switch (e->kind)
 	    {
 	      case IEK_KEY:

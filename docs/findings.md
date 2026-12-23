@@ -774,11 +774,16 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   every effect plays at the card's priority 2.
 - **When an effect has ended** comes from the card's `VOICE_DONE` and `VOICE_STOLEN`, which reach DOOM as input events
   (`INK_SOUND`), so `i_input.c` hands them to `i_sound.c`. A handle carries a serial of its voice's, so a voice the
-  card has given to a new sound isn't taken for the old one.
+  card has given to a new sound isn't taken for the old one. Events lost, to OODOS's full input queue (`IEF_LOST`,
+  on whatever event comes next) or to the card's own ring (`SEV_LOST`), free every voice in DOOM's eyes.
+- **The sound events share OODOS's 64-event input queue** with the keys and the mouse, so in a slow tic it fills
+  sooner than before, and the overflow handling (every held key released) runs more often. Accepted in D8's review
+  (D8-10): a lost key costs a re-press. A queue of its own for the card would end it, if it shows in play.
 - **The counters:** each effect's starts, counted in `s_sound.c` before a channel is found, are the game's alone,
   and match the host's on all three demos (`make demotest`, `-oosfxsum`): 306, 238 and 286 starts. After that the
   builds part by design: the host's sound ends at once, the card's plays out. On the card every start was played,
-  none refused or stolen, and none found its 8 channels full; 302, 233 and 272 had finished by the demo's end. A
+  none refused or stolen, and none found its 8 channels full (`make demotest` requires none refused: a refusal is a
+  lost sound; D8-3, accepted); 302, 233 and 272 had finished by the demo's end. A
   planted fault in the card's count, and one that made the card refuse every effect, each failed the test.
 - **The data bank** had no room for the effects' tables (152 bytes were left): they are on the heap, and so is the
   test layer's 768-byte palette copy, which leaves 314 bytes.

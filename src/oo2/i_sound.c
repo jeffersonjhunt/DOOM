@@ -12,8 +12,9 @@
  *   - id's priority: below 60 is 3, below 100 2, below 120 1, else 0 (3 the card's highest).
  * - A handle is the voice PLAY gave (1-255) with a serial of that voice's (bits 8-14), so a voice the card has given
  *   to another sound isn't taken for the old one. I_SoundIsPlaying is true until the card's VOICE_DONE or
- *   VOICE_STOLEN for it, which come with the input events (i_input.c's INK_SOUND) to I_SoundEvent. Events lost to a
- *   full queue free every voice in DOOM's eyes: its channels free up, and the card plays on.
+ *   VOICE_STOLEN for it, which come with the input events (i_input.c's INK_SOUND) to I_SoundEvent. Events lost, to
+ *   OODOS's full input queue (IEF_LOST, on whatever event comes next: i_input.c tells I_SoundLost) or to the card's
+ *   own full ring (SEV_LOST), free every voice in DOOM's eyes: its channels free up, and the card plays on.
  * - I_UpdateSoundParams does nothing: the card can't change a playing voice (docs/requirements.md, A2).
  *
  * The card's own counts, a record: effects played, PLAYs refused, finished and stolen (I_SoundCounts, under
@@ -57,11 +58,12 @@ static int Load (char* why)
     char		path[300];
     unsigned		h, e, i, nsam, nfx, obj;
     unsigned char	head[12];
-    unsigned char*	t;
+    unsigned char*	t = 0;
     unsigned char	args[18];
-    unsigned		*handle;
+    unsigned		*handle = 0;
     unsigned long	pos, len, loaded;
     unsigned		got;
+    int			bad = 1;
 
     sprintf (path, "%s/SFX.BNK", I_BundleDir ());
     if ((e = fs_open (path, FSO_READ, &h)) != 0)
@@ -71,25 +73,27 @@ static int Load (char* why)
     }
     if (fs_read (h, head, sizeof head, &got) || got != sizeof head || memcmp (head, "OOSFX1\0\0", 8))
     {
-	fs_close (h);
 	sprintf (why, "%s isn't a sound bank", path);
-	return 1;
+	goto out;
     }
     nsam = head[8] | head[9] << 8;
     nfx = head[10] | head[11] << 8;
+    if (nsam == 0 || nfx == 0)
+    {
+	sprintf (why, "%s is empty: %u samples, %u effects", path, nsam, nfx);
+	goto out;
+    }
     t = malloc (12u * nsam + 4u * nfx);
     handle = malloc (sizeof (unsigned) * nsam);
-    if (!t || !handle || nsam == 0 || nfx == 0)
+    if (!t || !handle)
     {
-	fs_close (h);
 	sprintf (why, "%s: no memory for its %u samples and %u effects", path, nsam, nfx);
-	return 1;
+	goto out;
     }
     if (fs_read (h, t, 12u * nsam + 4u * nfx, &got) || got != 12u * nsam + 4u * nfx)
     {
-	fs_close (h);
 	sprintf (why, "%s is short", path);
-	return 1;
+	goto out;
     }
     for (i = 0; i < nsam; i++)
     {
@@ -97,20 +101,22 @@ static int Load (char* why)
 
 	pos = s[4] | (unsigned long)s[5] << 8 | (unsigned long)s[6] << 16 | (unsigned long)s[7] << 24;
 	len = s[8] | (unsigned long)s[9] << 8 | (unsigned long)s[10] << 16 | (unsigned long)s[11] << 24;
+	if ((e = fs_seek (h, (long)pos, FSS_SET, &loaded)) != 0)
+	{
+	    sprintf (why, "sample %u of %u: error %u seeking to %lu", i + 1, nsam, e, pos);
+	    goto out;
+	}
 	memset (args, 0, sizeof args);
 	args[8] = s[0];		/* the rate it was recorded at */
 	args[9] = s[1];
-	if ((e = fs_seek (h, (long)pos, FSS_SET, &loaded)) != 0
-	    || (e = snd_fload (SOP_SAMPLE_LOAD, args, sizeof args, h, len, &obj, 0, &loaded)) != 0
-	    || loaded != len)
+	loaded = 0;
+	if ((e = snd_fload (SOP_SAMPLE_LOAD, args, sizeof args, h, len, &obj, 0, &loaded)) != 0 || loaded != len)
 	{
-	    fs_close (h);
 	    sprintf (why, "sample %u of %u: error %u, %lu of %lu bytes", i + 1, nsam, e, loaded, len);
-	    return 1;
+	    goto out;
 	}
 	handle[i] = obj;
     }
-    fs_close (h);
     for (i = 0; i < nfx; i++)
     {
 	unsigned char*	f = t + 12u * nsam + 4u * i;
@@ -119,7 +125,7 @@ static int Load (char* why)
 	if (fx >= NUMSFX || sam >= nsam)
 	{
 	    sprintf (why, "effect %u on sample %u: out of range", fx, sam);
-	    return 1;
+	    goto out;
 	}
 	memset (args, 0, sizeof args);
 	args[0] = (unsigned char)fx;
@@ -129,12 +135,18 @@ static int Load (char* why)
 	if ((e = Cmd (SOP_EFFECT_DEF, args, 13, 0, 0)) != 0)
 	{
 	    sprintf (why, "effect %u: error %u", fx, e);
-	    return 1;
+	    goto out;
 	}
     }
-    free (t);
-    free (handle);
-    return 0;
+    bad = 0;
+out:
+    /* one way out: what's on the card already is freed by the snd_close that follows a failure */
+    fs_close (h);
+    if (t)
+	free (t);	/* the SDK's free() doesn't promise to take a null */
+    if (handle)
+	free (handle);
+    return bad;
 }
 
 void I_InitSound (void)
@@ -174,17 +186,25 @@ void I_ShutdownSound (void)
     }
 }
 
-/* A sound card event from the input queue (i_input.c) */
-void I_SoundEvent (struct in_sound* e)
+/* Sound card events were lost (i_input.c's IEF_LOST, or the card's SEV_LOST): which voices are done is no longer
+   known, so DOOM takes them all for done */
+void I_SoundLost (void)
 {
     int	v;
 
-    if (!on)
-	return;
-    if (e->flags & IEF_LOST)
+    if (on)
 	for (v = 0; v < 256; v++)
 	    voices[v] &= ~BUSY;
-    if (e->event == SEV_VOICE_DONE || e->event == SEV_VOICE_STOLEN)
+}
+
+/* A sound card event from the input queue (i_input.c) */
+void I_SoundEvent (struct in_sound* e)
+{
+    if (!on)
+	return;
+    if (e->event == SEV_LOST)
+	I_SoundLost ();
+    else if (e->event == SEV_VOICE_DONE || e->event == SEV_VOICE_STOLEN)
     {
 	voices[e->data[0]] &= ~BUSY;
 	if (e->event == SEV_VOICE_DONE)

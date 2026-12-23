@@ -15,7 +15,7 @@ The file, little-endian:
     then the samples' data
 
 A sample over the card's 32 KB playback limit (requirements.md, A3) is resampled down to 10,000 Hz, linearly, so it
-keeps its length in time (the owner, 2026-12-22, #13): DSSPIDTH, 33,840 bytes at 11,025 Hz, is 30,694 at 10,000.
+keeps its length in time (the owner, 2026-12-22, #13): DSSPIDTH, 33,840 bytes at 11,025 Hz, is 30,693 at 10,000.
 An effect whose lump the WAD hasn't (DOOM II's) is left out, and listed. The file is made from the WAD, so it is as
 private as the WAD: never committed or published (CLAUDE.md).
 """

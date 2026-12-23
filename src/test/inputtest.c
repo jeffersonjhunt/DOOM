@@ -61,6 +61,10 @@ void I_SoundEvent (struct in_sound* e)
     (void)e;
 }
 
+void I_SoundLost (void)
+{
+}
+
 unsigned T_in_close (void)
 {
     return 0;

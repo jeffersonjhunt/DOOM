@@ -134,8 +134,8 @@ static int		nextcleanup;
 
 /* OO-2: each effect's starts, counted where only the game decides them: after the audibility check and the pitch,
    before a channel is found (D8, #13). The host's sound is silent and frees every channel at once, so the starts
-   that find a channel differ from the card's; these don't, and -oosfxsum prints them at -timedemo's end. On the
-   heap, from S_Init: the OO-2's data bank is 64 KB. */
+   that find a channel differ from the card's; these don't, and -oosfxsum prints them at -timedemo's end. In the
+   zone, from S_Init: the OO-2's data bank is 64 KB. */
 static unsigned long*	oostarts;
 static unsigned long	oonochannel;
 

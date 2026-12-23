@@ -7,7 +7,8 @@ Each log is a -timedemo run with -oosfxsum, which prints at the demo's end (doom
     oosfxrec nochannel M        starts that found no channel: a record
     oosfxcard on played P refused R finished F stolen S     the card's own (src/oo2/i_sound.c): a record
 The oosfx lines must be the same, the card's sound must have been on, and it must have played at least one effect
-and refused none. The records are printed, not checked: the card plays its sounds out, and the host's are over at
+and refused none. Its voices must have told DOOM they were done: finished and stolen together more than none, and
+no fewer than played less 16, the most that may still be playing at the demo's end (D8's review, D8-2). The records are printed, not checked: the card plays its sounds out, and the host's are over at
 once, so which starts find a channel differs by design (the owner, 2026-12-22, #13).
 """
 import re
@@ -41,6 +42,9 @@ def main(argv):
         sys.exit(f"sfxsum: want one oosfxcard line in the card's log, it has {k}")
     if m.group(1) != "on" or int(m.group(2)) == 0 or int(m.group(3)) != 0:
         sys.exit(f"sfxsum: the card's sound didn't play: {k[0]}")
+    played, ended = int(m.group(2)), int(m.group(4)) + int(m.group(5))
+    if ended == 0 or ended < played - 16:
+        sys.exit(f"sfxsum: the card's voices didn't tell DOOM they were done: {k[0]}")
     print(f"sfxsum: {c[0]}, as the host's")
     for rec in lines(host, "oosfxrec"):
         print(f"sfxsum: the host's record: {rec}")
