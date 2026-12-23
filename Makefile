@@ -99,11 +99,12 @@ $(B)/pages/made: $(WAD) tools/mkpages.py Makefile | $(B)
 	python3 -I tools/mkpages.py $(WAD) $(B)/pages $(SCREENPAGES)
 	touch $@
 
-$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B)/DOOMTEST.816 $(B)/pages/made \
+$(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B)/music/made $(B)/DOOMTEST.816 \
+		$(B)/pages/made \
 		tools/wadcheck.py | $(B)
 	python3 -I tools/wadcheck.py $(WAD)
 	rm -f $@
-	$(OO2SDK)/bin/mkfs.oofs -s 16M -L GAMES -q $@
+	$(OO2SDK)/bin/mkfs.oofs -s 128M -L GAMES -q $@
 	$(OO2SDK)/bin/oofs $@ mkdir :DOOM.APP
 	$(OO2SDK)/bin/oofs $@ cp $(B)/$(NAME).816 :DOOM.APP/COMMAND.816
 	$(OO2SDK)/bin/oofs $@ settype :DOOM.APP/COMMAND.816 X816
@@ -111,6 +112,7 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B
 	$(OO2SDK)/bin/oofs $@ cp $(OOWAD) :DOOM.APP/OODOOM.WAD
 	$(OO2SDK)/bin/oofs $@ cp $(B)/FXTAB.BIN :DOOM.APP/FXTAB.BIN
 	$(OO2SDK)/bin/oofs $@ cp $(B)/SFX.BNK :DOOM.APP/SFX.BNK
+	for n in $$(cat $(B)/music/SONGS); do $(OO2SDK)/bin/oofs $@ cp $(B)/music/$$n.MP3 :DOOM.APP/$$n.MP3 || exit 1; done
 	for f in $(B)/pages/*.PG; do $(OO2SDK)/bin/oofs $@ cp $$f :DOOM.APP/$$(basename $$f) || exit 1; done
 	$(OO2SDK)/bin/oofs $@ flags :DOOM.APP +bundle
 	$(OO2SDK)/bin/oofs $@ cp $(B)/DOOMTEST.816 :DOOMTEST.816
@@ -120,6 +122,21 @@ $(B)/GAMES.OOF: $(WAD) $(OOWAD) $(B)/$(NAME).816 $(B)/FXTAB.BIN $(B)/SFX.BNK $(B
 # (src/oo2/i_sound.c). Made from the WAD, so as private as it.
 $(B)/SFX.BNK: $(WAD) tools/mksfx.py doom/sounds.c | $(B)
 	python3 -I tools/mksfx.py $(WAD) doom/sounds.c $@
+
+# The songs (D9, #14): each of S_music's the WAD has, as DMX played it on an OPL3 card (tools/mkmusic/: Chocolate
+# Doom's DMX emulation on Nuked-OPL3, THIRD-PARTY.md), encoded by the LAME encoder as D_NAME.MP3 in DOOM.APP: 128
+# kbit/s joint stereo, gapless (the owner, 2026-12-23). Made from the WAD, so as private as it. GAMES.OOF is 128 MB
+# for them (about 70 MB).
+MKMUSICSRC := $(wildcard tools/mkmusic/*.c tools/mkmusic/*.h tools/mkmusic/compat/*.h \
+	tools/mkmusic/third_party/*/*.c tools/mkmusic/third_party/*/*.h)
+$(B)/host/mkmusic: $(MKMUSICSRC) | $(B)
+	mkdir -p $(B)/host
+	$(HOSTCC) -O2 -std=c99 -Wall -Itools/mkmusic -Itools/mkmusic/compat -Itools/mkmusic/third_party/chocolate-doom \
+		-Itools/mkmusic/third_party/nuked-opl3 -o $@ $(filter %.c,$(MKMUSICSRC)) -lm
+
+$(B)/music/made: $(WAD) $(B)/host/mkmusic tools/mkmusic.py doom/sounds.c | $(B)
+	python3 -I tools/mkmusic.py $(B)/host/mkmusic $(WAD) doom/sounds.c $(B)/music
+	touch $@
 
 # FixedMul's quarter-square table (src/oo2/fixed.s, fxtab.c): 512 KB, from code, not the WAD
 $(B)/FXTAB.BIN: tools/mkfxtab.py | $(B)

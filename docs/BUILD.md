@@ -13,6 +13,8 @@
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz
   export OO2SDK=~/oo2-sdk/oo2-sdk-$V-$P
   ```
+- **The LAME encoder,** `lame` (3.100 or later), on the `PATH`, for the music (D9): `apt install lame`, or
+  `brew install lame`. `tools/mkmusic.py` stops and says so without it.
 - The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
 - **From D5 (#10), until an SDK release carries them:** the screen needs OODOS 2.15 (`VSF_BANK`, the pitch promised,
@@ -60,7 +62,7 @@ make test       # the card's tests, headless
 make clean
 ```
 
-- `make card` builds `build/GAMES.OOF`, a 16 MB read-only OOFS volume (spike S3), and checks the WAD's size and MD5
+- `make card` builds `build/GAMES.OOF`, a 128 MB read-only OOFS volume (spike S3), and checks the WAD's size and MD5
   first (`tools/wadcheck.py`). On it is **`DOOM.APP`**, an OODOS bundle (a folder flagged as one) holding
   everything DOOM needs: `COMMAND.816` (the program), `DOOM.WAD` and the port PWAD `OODOOM.WAD`. At boot the card
   mounts it as `GAMES:` and makes it the current folder, where the shell finds `DOOM.APP` when you type `DOOM`.
@@ -74,6 +76,12 @@ make clean
 - `DOOM.APP` holds `SFX.BNK` (D8): every sample the sound effects play, raw, made from the WAD by `tools/mksfx.py`.
   DOOM loads each onto the sound card at its start, straight from the file, and defines each effect on its sample
   (`src/oo2/i_sound.c`). Being made from the WAD, it is as private as the WAD.
+- `DOOM.APP` holds each song as `D_NAME.MP3` (D9): 32 songs, about 70 MB. `tools/mkmusic/` (C, built for the host
+  as `build/host/mkmusic`) renders each MUS song as DOS DOOM 1.9's DMX played it on an OPL3 card, using Chocolate
+  Doom's DMX emulation on the Nuked-OPL3 emulator (THIRD-PARTY.md). `tools/mkmusic.py` encodes each with `lame`
+  into `build/music/`: 44,100 Hz joint stereo at 128 kbit/s, with LAME's gapless header so a loop has no gap. The
+  card plays them as MP3 streams, fed from the file by DMA (`src/oo2/i_sound.c`). Made from the WAD, so as private
+  as the WAD.
 - `DOOM.APP` holds the WAD's full-screen pictures too, each as the screen's 64,000 bytes (`NAME.PG`, made by
   `tools/mkpages.py` from the WAD, into `build/pages/`): the card loads each straight into the screen with
   `vid_fload` (D5). The registered WAD has five: `TITLEPIC`, `CREDIT`, `HELP1`, `HELP2` and `VICTORY2`.
@@ -136,7 +144,9 @@ make clean
   - the sound effects (D8, `-oosfxsum`): each effect's starts, counted in `s_sound.c` before a channel is found, as
     the host's, and the card played them and refused none (`tools/sfxsum.py`). What happened after, played,
     dropped for want of a channel, finished or stolen, is printed as a record: the card's sounds play out, and the
-    host's end at once.
+    host's end at once;
+  - the music (D9): the songs started and a sum of their numbers, as the host's, and the card played as many and
+    loaded at least one chunk. Its chunks, bytes, refusals, underruns and loops are a record.
 
   It prints each run's stack use.
 - **input:** `make walktest` (D7): from E1M1's start, the player walks to the first door by the arrow keys and `.`
@@ -165,8 +175,9 @@ make clean
   tests that compare with the reference draw at full detail (`-oodetail 0`).
 - **On the card only** (`src/oo2/`): DOOM runs one tic a frame (id's `singletics`), and `-oorealtime` gives id's
   catch-up to real time instead (the owner, 2026-12-20, #12); `-nodraw` works without `-timedemo`; `-oopos`
-  prints the player's position every 35 tics (`src/oo2/i_input.c`); `-nosfx` runs without the sound card
-  (`src/oo2/i_sound.c`). `-oosfxsum`, in both builds, prints the effects' counts at `-timedemo`'s end (`s_sound.c`).
+  prints the player's position every 35 tics (`src/oo2/i_input.c`); `-nosfx` runs without the sound effects and
+  `-nomusic` without the music, and both without the sound card (`src/oo2/i_sound.c`). `-oosfxsum`, in both builds,
+  prints the effects' and the songs' counts at `-timedemo`'s end (`s_sound.c`).
 - C is built with `--warnings-as-errors`.
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
   library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, types DOOM on the USB keyboard, and ends on the stack report's last word.

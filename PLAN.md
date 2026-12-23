@@ -282,6 +282,22 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   - then 22,050 Hz 8-bit PCM, or MP3, into `build/` and onto `WAD.OOF`.
 - `I_PlaySong` opens a stream; `NEED` events are answered with `snd_fload`. Loops use `STREAM_NEXT`.
 - **Done:** every song starts at its map, and the counters show it. The owner listens in the Mac app.
+- **As built** (the owner, 2026-12-23, #14):
+  - `tools/mkmusic/` renders each song with Chocolate Doom's DMX emulation (unchanged) on Nuked-OPL3, as DOOM 1.9
+    played it on an OPL3 card (`DMXOPTION=-opl3`): 18 voices, in stereo. MUS is turned into MIDI in memory, as
+    Chocolate Doom does, and its driver plays that on the chip at 44,100 Hz, ×2 in level. `tools/mkmusic.py`
+    encodes each with `lame` as `DOOM.APP/D_NAME.MP3`: joint stereo, 128 kbit/s, with LAME's gapless header.
+    That is 32 songs and 70 MB, so `GAMES.OOF` is 128 MB. The owner chose OPL3 at 128 kbit/s by ear, over OPL2
+    mono at 64 or 96.
+  - The card decodes the MP3 itself, and the data moves by DMA (SD → OODOS's buffer → the card), so the CPU only
+    makes the calls, but waits for each (about 130 ms; DEMO1 is 4.0% slower with music: F5). Each NEED is
+    answered with one `SND_FLOAD` of 128 KB, at most one a second; eight are sent at the song's start, because id
+    starts the music before the level loads. A loop is a second stream on the same file, queued with
+    `STREAM_NEXT`.
+  - The whole song held on the card, loaded once and looped there, waits on requirement A5 (looping on the card, the
+    32 MB store). SDK 0.3.0's `snd_cmd` loses `STREAM_OPEN`'s handle, so that call is raw (F4).
+  - In `make demotest`, the songs started (and a sum of their numbers) match the host's, and the card must play as
+    many and load at least one chunk.
 
 ## D10 — Menus, saves and settings
 
