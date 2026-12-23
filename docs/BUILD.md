@@ -112,8 +112,8 @@ make clean
     `-j` says. Running a test target directly (`make videotest`) takes no lock.
   - `make test` runs the card's categories (unit, cards, input, screen, logic), without the map.
 - **unit:** `test/doomtest.test`, DOOMTEST (it also checks the input driver with scripted events,
-  `src/test/inputtest.c`, and the renderer's column drawers, `src/oo2/draw.s`, against id's C on 3,000 random
-  columns, `src/test/drawtest.c`).
+  `src/test/inputtest.c`, and the renderer's column drawers, `src/oo2/draw.s`, against id's C on 1,500 random
+  columns each, and low detail's fuzz and translated columns against full detail's, `src/test/drawtest.c`).
 - **cards:** the card's tests made from the reference build's goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;

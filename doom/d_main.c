@@ -1032,6 +1032,8 @@ void D_DoomMain (void)
 	    detailLevel = atoi (myargv[p+1]);
 	if ((p = M_CheckParm ("-ooblocks")) && p < myargc-1)
 	    screenblocks = atoi (myargv[p+1]);
+	if (detailLevel < 0 || detailLevel > 1 || screenblocks < 3 || screenblocks > 11)
+	    I_Error ("-oodetail is 0 or 1, and -ooblocks 3 to 11");
     }
 
     printf ("Z_Init: Init zone memory allocation daemon. \n");

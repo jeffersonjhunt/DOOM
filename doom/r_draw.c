@@ -389,6 +389,47 @@ void R_DrawFuzzColumn (void)
   
  
 
+/* OO-2: low detail's fuzz column (D6, #11). id's low detail kept R_DrawFuzzColumn, which puts a column of the
+   half-width view at columnofs[dc_x], so spectres were one pixel wide in the view's left half. This is it at
+   2 * dc_x and the column after, each fuzzed from its own neighbours, as id's would draw the two. dc_x is left
+   alone (R_DrawColumnLow). */
+void R_DrawFuzzColumnLow (void) 
+{ 
+    int32_t		count;
+    byte*		dest; 
+    byte*		dest2; 
+    int			x;
+
+    if (!dc_yl) 
+	dc_yl = 1;
+    if (dc_yh == viewheight-1) 
+	dc_yh = viewheight - 2; 
+    count = dc_yh - dc_yl; 
+    if (count < 0) 
+	return; 
+#ifdef RANGECHECK 
+    if ((unsigned)dc_x >= SCREENWIDTH
+	|| dc_yl < 0 || dc_yh >= SCREENHEIGHT)
+    {
+	I_Error ("R_DrawFuzzColumn: %li to %li at %i",
+		 (long)dc_yl, (long)dc_yh, dc_x);
+    }
+#endif
+    x = dc_x << 1;
+    dest = ylookup[dc_yl] + columnofs[x];
+    dest2 = ylookup[dc_yl] + columnofs[x+1];
+    do 
+    {
+	*dest = colormaps[6*256+dest[fuzzoffset[fuzzpos]]]; 
+	*dest2 = colormaps[6*256+dest2[fuzzoffset[fuzzpos]]]; 
+	if (++fuzzpos == FUZZTABLE) 
+	    fuzzpos = 0;
+	dest += SCREENWIDTH;
+	dest2 += SCREENWIDTH;
+    } while (count--); 
+} 
+
+
 //
 // R_DrawTranslatedColumn
 // Used to draw player sprites
@@ -499,6 +540,43 @@ void R_InitTranslationTables (void)
 		= translationtables[i+512] = i;
 	}
     }
+}
+
+/* OO-2: low detail's translated column (D6, #11), for the same reason as R_DrawFuzzColumnLow: id's put it at
+   columnofs[dc_x], one pixel wide. Each pixel goes to 2 * dc_x and the column after; dc_x is left alone. */
+void R_DrawTranslatedColumnLow (void) 
+{ 
+    int32_t		count;
+    byte*		dest; 
+    byte*		dest2; 
+    fixed_t		frac;
+    fixed_t		fracstep;	 
+    int			x;
+ 
+    count = dc_yh - dc_yl; 
+    if (count < 0) 
+	return; 
+#ifdef RANGECHECK 
+    if ((unsigned)dc_x >= SCREENWIDTH
+	|| dc_yl < 0
+	|| dc_yh >= SCREENHEIGHT)
+    {
+	I_Error ( "R_DrawColumn: %li to %li at %i",
+		  (long)dc_yl, (long)dc_yh, dc_x);
+    }
+#endif 
+    x = dc_x << 1;
+    dest = ylookup[dc_yl] + columnofs[x]; 
+    dest2 = ylookup[dc_yl] + columnofs[x+1]; 
+    fracstep = dc_iscale; 
+    frac = dc_texturemid + (dc_yl-centery)*fracstep; 
+    do 
+    {
+	*dest2 = *dest = dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]];
+	dest += SCREENWIDTH;
+	dest2 += SCREENWIDTH;
+	frac += fracstep; 
+    } while (count--); 
 }
 
 

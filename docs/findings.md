@@ -735,13 +735,16 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 ## 24. The renderer: column drawers in assembly, low detail (D6, #11)
 
 - **The column drawers are assembly** (`src/oo2/draw.s`): `R_DrawColumn` and `R_DrawColumnLow`, spike S1's loops at
-  the screen's stride of 320, 16 rows unrolled. DOOMTEST compares each with id's C on 3,000 random columns. As a
-  record, 200 full-height columns take 252 ms against the C's 801, and 273 ms against 1,081 in low detail.
+  the screen's stride of 320, 16 rows unrolled. DOOMTEST compares each with id's C on 1,500 random columns, each
+  at a random place on the screen. As a record, 200 full-height columns take 252 ms against the C's 801, and 273 ms against 1,081 in low detail.
 - **id's low detail broke sprites.** linuxdoom's `R_DrawColumnLow` doubles the global `dc_x` in place, and
   `R_DrawVisSprite` loops on that global, calling the drawer once for each post. A sprite column of several posts
   doubled it again for each one, until id's range check stopped DOOM (`R_DrawColumn: 59 to 59 at 356`). The drawn
   profiles found it at every view size; E1M1's first frame has no such column. Both the C and the assembly now use
   `2 * dc_x` and leave `dc_x` alone, and DOOMTEST fails if either changes it.
+- **id's low detail drew spectres and coloured sprites one pixel wide** in the view's left half: it kept full
+  detail's fuzz and translated columns. Low detail made the default puts that in play, so `r_draw.c` has a low form
+  of each, in C, as the review of D6 asked: DOOMTEST checks each against full detail's drawn at `2x` and `2x + 1`.
 - **DEMO1 drawn in low detail** (`make profile-draw`, `-timedemo demo1`, 1,710 tics, a frame each), machine time:
 
   | View size | Time | Frames a second | Spans | Math | Column drawers | Walls | Sprites | Planes | BSP | Game logic |
@@ -750,8 +753,9 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   | 8 | 2,428 s | **0.70** | 52% | 14% | 6% | 6% | 5% | 4% | 4% | 4% |
   | 6 | 1,714 s | **1.00** | 42% | 17% | 5% | 6% | 6% | 4% | 6% | 7% |
 
-  The shares are of the samples the report names. "Math" is `FixedMul`, `FixedDiv` and oocc's 32-bit multiply and
-  divide, whose largest callers are `R_RenderSegLoop` and `SlopeDiv`; "Planes" is `r_plane.c` without the spans. Game
+  The shares are of the samples the report names, by the routine sampled: game logic's own share is smaller than
+  193 s of the total (below), as its calls to the math and to OODOS are counted there. "Math" is `FixedMul`,
+  `FixedDiv` and oocc's 32-bit multiply and divide, whose largest callers are `R_RenderSegLoop` and `SlopeDiv`; "Planes" is `r_plane.c` without the spans. Game
   logic alone is 193 s of DEMO1 (§22), so drawing is about 1.9 s a frame at size 10, 1.3 at 8 and 0.9 at 6.
 - **The spans are next.** `R_DrawSpanLow`, id's C, is 1.2 s of each frame at size 10: its texel index takes 32-bit
   shifts of 10 and 16 bits for every pixel, which oocc does a bit at a time. It is the one routine worth more than all

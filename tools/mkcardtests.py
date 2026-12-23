@@ -40,9 +40,9 @@ def main(argv):
             for w in waits + ["above)"]:
                 f.write("wait %s\n" % w)
 
-    test("title", "-oosum -ooquit 10", [data[0], pages[-1]])
-    test("e1m1", "-warp 1 1 -oosum -oosingle -ooquit 2", [data[0]] + levels["E1M1"])
-    test("e2m7", "-warp 2 7 -oosum -oosingle -ooquit 2", [data[0]] + levels["E2M7"])
+    test("title", "-oosum -ooquit 10 -oodetail 0", [data[0], pages[-1]])
+    test("e1m1", "-warp 1 1 -oosum -oosingle -ooquit 2 -oodetail 0", [data[0]] + levels["E1M1"])
+    test("e2m7", "-warp 2 7 -oosum -oosingle -ooquit 2 -oodetail 0", [data[0]] + levels["E2M7"])
     return 0
 
 

@@ -5,8 +5,10 @@
  * sets r_draw.c's dc_ globals and centery at random: columns of every height, from 0 to 199 and none (dc_yl past
  * dc_yh), steps of every size and sign, any texture middle, a random texture and colour map. The assembly draws on
  * one screen and the C on the other, from the same dc_ values; then the column's screen columns and one either side
- * are compared, top to bottom, and dc_x after each, which neither changes. Some low-detail cases have
- * columnofs's two columns apart, which the assembly hands to the C.
+ * are compared, top to bottom, and dc_x after each, which neither changes. Each case puts the view at its own
+ * place on the screen (columnofs, the row table), and some low-detail cases have columnofs's two columns apart, which
+ * the assembly hands to the C. After each low-detail case, low detail's fuzz or translated column (C) is checked
+ * against full detail's drawn at 2x and 2x + 1.
  *
  * Then, as a record, not a test: the time for full-height columns, the assembly against the C. */
 #include <stdio.h>
@@ -25,9 +27,12 @@ void R_DrawColumnLowC (void);
 extern byte**	ylookup;	/* r_draw.c's */
 extern int*	columnofs;
 
-/* r_draw.c, linked for its column drawers, names these: never used or called here, but centery */
+/* r_draw.c, linked for its column drawers, names these: never used or called here, but centery and colormaps */
 int		centery;
 lighttable_t*	colormaps;
+extern int	viewheight;	/* r_draw.c's, for the fuzz column */
+extern int	fuzzpos;
+extern byte*	dc_translation;
 GameMode_t	gamemode;
 byte*		screens[5];
 void* R_AllocZeroed (int32_t size) { (void)size; return NULL; }
@@ -45,6 +50,9 @@ static byte*	rows[2][ROWS];
 static int	cols[SCREENWIDTH];
 static byte	texture[256];
 static byte	colormap[256];
+static byte	fuzzmaps[7 * 256];	/* colormaps for the fuzz column, which uses map 6 */
+static byte	translation[256];
+static int	offx, offy;		/* the view's place on the screen, a case's own (columnofs, ylookup) */
 
 static uint32_t	seed = 20261222u;
 static uint32_t rnd (void)
@@ -71,6 +79,32 @@ static int32_t step (void)
       default:	s = (int32_t)(rnd () & 0x1FFFFu); break;
     }
     return (rnd () & 4u) ? -s : s;
+}
+
+/* columnofs and the row tables for a view at offx, offy, as R_InitBuffer makes them */
+static void place (void)
+{
+    int	k, y, x;
+
+    offx = (int)(rnd () & 7u);
+    offy = (int)(rnd () & 3u);
+    for (k = 0; k < 2; ++k)
+        for (y = 0; y < ROWS; ++y)
+            rows[k][y] = screen[k] + (unsigned long)(y + offy) * SCREENWIDTH;
+    for (x = 0; x < SCREENWIDTH; ++x)
+        cols[x] = offx + x;
+}
+
+/* The two screens the same from screen column from to to, on every row the view can reach */
+static int same (int from, int to)
+{
+    int	y, c;
+
+    for (y = 0; y < ROWS + 4; ++y)
+        for (c = from + offx; c <= to + offx; ++c)
+            if (c >= 0 && screen[0][(unsigned long)y * SCREENWIDTH + c] != screen[1][(unsigned long)y * SCREENWIDTH + c])
+                return 0;
+    return 1;
 }
 
 static void draw (int which, void (*f) (void), int32_t yl, int32_t yh, int x, int32_t iscale, int32_t mid,
@@ -105,20 +139,23 @@ unsigned long DrawTest (unsigned long* checks)
     screen[0] = (byte*)addr;
     screen[1] = (byte*)((unsigned long)addr + 0x10000UL);
     for (k = 0; k < 2u; ++k)
-        for (y = 0; y < ROWS; ++y)
+        for (i = 0; i < 0x8000u; ++i)
         {
-            rows[k][y] = screen[k] + (unsigned long)y * SCREENWIDTH;
-            for (x = 0; x < SCREENWIDTH; ++x)
-                rows[k][y][x] = 0;
+            screen[k][i] = 0;
+            screen[k][i + 0x8000u] = 0;
         }
-    for (x = 0; x < SCREENWIDTH; ++x)
-        cols[x] = x;
     columnofs = cols;
     for (i = 0; i < 256u; ++i)
     {
         texture[i] = (byte)rnd ();
         colormap[i] = (byte)rnd ();
+        translation[i] = (byte)rnd ();
     }
+    for (i = 0; i < 7u * 256u; ++i)
+        fuzzmaps[i] = (byte)rnd ();
+    colormaps = fuzzmaps;
+    dc_translation = translation;
+    viewheight = ROWS;
 
     for (i = 0; i < NCASE; ++i)
     {
@@ -131,8 +168,9 @@ unsigned long DrawTest (unsigned long* checks)
         iscale = step ();
         mid = rnd32 ();
         c = (int)(rnd () % 101u);
+        place ();
         if (low && !(rnd () & 15u) && x < SCREENWIDTH / 2 - 1)
-            cols[2 * x + 1] = 2 * x + 2;	/* apart: the assembly hands it to the C */
+            cols[2 * x + 1] = offx + 2 * x + 2;	/* apart: the assembly hands it to the C */
         if ((i & 255u) == 0u)
             for (k = 0; k < 256u; ++k)
             {
@@ -145,24 +183,42 @@ unsigned long DrawTest (unsigned long* checks)
         k = 0;
         if (xa != x || xc != x)     /* dc_x as it was: sprites loop on it, a call per post (r_draw.c) */
             k = 1;
-        {
-            int	from = (low ? 2 * x : x) - 1, to = (low ? 2 * x + 2 : x + 1) + (cols[2 * x + 1] != 2 * x + 1);
-
-            for (y = 0; y < ROWS && !k; ++y)
-                for (c = from; c <= to; ++c)
-                    if (c >= 0 && c < SCREENWIDTH && rows[0][y][c] != rows[1][y][c])
-                    {
-                        k = 1;
-                        break;
-                    }
-        }
+        if (!same ((low ? 2 * x : x) - 1, (low ? 2 * x + 2 : x + 1) + (cols[2 * x + 1] != offx + 2 * x + 1)))
+            k = 1;
         if (k && failed++ < 5)
             printf ("doomtest: R_DrawColumn%s(x %d, %ld to %ld, step %ld, mid %ld, centery %d) differs from its C\n",
                     low ? "Low" : "", x, (long)yl, (long)yh, (long)iscale, (long)mid, (int)centery);
         if (low)
-            cols[2 * x + 1] = 2 * x + 1;
+        {
+            /* Low detail's fuzz and translated columns (C, r_draw.c): each as full detail's drawn at 2x and 2x + 1,
+               the fuzz from the same place in its table */
+            int	p = (int)(rnd () % 50u), fuzz = (int)(i >> 1 & 1u);
+
+            cols[2 * x + 1] = offx + 2 * x + 1;
+            if (!fuzz)		/* the translated column doesn't mask its texel: steps under half a texel from 64 */
+            {			/* stay within the texture's 256 */
+                iscale = (int32_t)(rnd () & 0x7FFFu);
+                mid = (64L << 16) | (int32_t)(rnd () & 0xFFFFu);
+            }
+            fuzzpos = p;
+            draw (0, fuzz ? R_DrawFuzzColumnLow : R_DrawTranslatedColumnLow, yl, yh, x, iscale, mid, c, &xa);
+            fuzzpos = p;
+            draw (1, fuzz ? R_DrawFuzzColumn : R_DrawTranslatedColumn, yl, yh, 2 * x, iscale, mid, c, &xc);
+            fuzzpos = p;
+            draw (1, fuzz ? R_DrawFuzzColumn : R_DrawTranslatedColumn, yl, yh, 2 * x + 1, iscale, mid, c, &xc);
+            ++*checks;
+            if ((xa != x || !same (2 * x - 1, 2 * x + 2)) && failed++ < 5)
+                printf ("doomtest: R_Draw%sColumnLow(x %d, %ld to %ld) differs from full detail's at 2x and 2x + 1\n",
+                        fuzz ? "Fuzz" : "Translated", x, (long)yl, (long)yh);
+        }
     }
 
+    offx = offy = 0;
+    for (k = 0; k < 2u; ++k)
+        for (y = 0; y < ROWS; ++y)
+            rows[k][y] = screen[k] + (unsigned long)y * SCREENWIDTH;
+    for (x = 0; x < SCREENWIDTH; ++x)
+        cols[x] = x;
     for (k = 0; k < 2u; ++k)
     {
         void	(*f[2]) (void);
