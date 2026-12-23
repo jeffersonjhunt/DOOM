@@ -75,11 +75,13 @@ static void P_SaveOut (boolean all)
     save_p -= n;
 }
 
+/* OO-2: the biggest record and its padding fit OOSAVEROOM, and the buffer holds two: checked as the file compiles (an
+   array of -1 bytes is an error) */
+typedef char P_SaveRoomFits[sizeof(player_t) + 8 <= OOSAVEROOM && OOSAVEROOM * 2 <= OOSAVEBUF ? 1 : -1];
+
 /* OO-2: a save begun: its file made, save_p at the buffer's start. False if it can't be. */
 boolean P_SaveOpen (char* name)
 {
-    if (sizeof(player_t) + 8 > OOSAVEROOM || OOSAVEROOM * 2 > OOSAVEBUF)
-	I_Error ("P_SaveOpen: OOSAVEROOM is too small");
     if (!savebuf && !(savebuf = malloc (OOSAVEBUF)))
 	return false;
     savefd = M_OOOpen (name, true);
@@ -141,7 +143,7 @@ void P_LoadRoom (void)
     save_p -= k;
     saveend = savebuf + have;
     savedone += k;
-    got = (int)M_Read (savefd, saveend, OOSAVEBUF - have);
+    got = (int)M_Read (savefd, saveend, (int32_t)OOSAVEBUF - have);
     if (got > 0)
 	saveend += got;
 }
