@@ -787,3 +787,35 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   planted fault in the card's count, and one that made the card refuse every effect, each failed the test.
 - **The data bank** had no room for the effects' tables (152 bytes were left): they are on the heap, and so is the
   test layer's 768-byte palette copy, which leaves 314 bytes.
+
+## 26. Music (D9, #14)
+
+- **What the WAD holds is a score, not sound.** It has 45 `D_` lumps (32 names, 853 KB): MUS, a compact MIDI-like
+  list of notes, instrument changes, controllers and pitch bends at 140 ticks a second. It also has `GENMIDI`, 175
+  FM instrument patches. On DOS, DMX played the score on the sound card's OPL chip (an OPL2 at 49,716 Hz, mono; an
+  OPL3 in stereo with `DMXOPTION=-opl3`). 73 minutes of music in all.
+- **Rendered on the host** (`tools/mkmusic/`). Chocolate Doom's DMX emulation, unchanged, plays each song on
+  Nuked-OPL3 as DOOM 1.9 on an OPL3 card: 18 voices, each channel hard left, right or centre by its pan. Each song
+  renders within 5 ms of its score's length, and the same on every run. All 32 take about 10 s on 24 cores. The
+  loudest peak was 14,726 of 32,767, so every song is doubled, with none clipping. The owner listened to E1M1 as OPL2
+  mono at 64 and 96 kbit/s and as OPL3 stereo at 96 and 128, and chose OPL3 at 128 kbit/s.
+- **MP3 on the card:** `lame` makes 70 MB for the 32 songs. LAME's gapless header carries the encoder's delay and
+  padding (576 samples, and the last frame's rest), and the card's decoder (minimp3 in the emulator) takes them
+  off, so a song decodes to exactly its rendered length, and a loop has no gap. `GAMES.OOF` grows from 16 to
+  128 MB.
+- **The CPU moves no music.** `SND_FLOAD` reads the file by the SD card's DMA into OODOS's 4 KB buffer, and moves
+  each piece to the card by the sound card's DMA; the caller sleeps meanwhile (oodos `oodos2/kernel/fload.s`). DOOM
+  answers each NEED with one 128 KB load: about one call every 8 s of music.
+- **The level's load starves the first stream:** id starts the music at `P_SetupLevel`'s top (`S_Start`), before the
+  level's lumps are read, and no NEED is answered until the first tic. With one chunk sent at the start, each demo
+  had 1 underrun; with eight (64 s), none.
+- **The emulator's streams:** two at once; the ring is at most 4 MB and half the store free, whatever `STREAM_OPEN`
+  asks; NEED comes whenever the ring has room for a chunk. So a song can't be held whole, twice, in today's 8 MB, and
+  a loop is a second stream on the same file queued by `STREAM_NEXT`. A5 asks for the rest: looping on the card, the
+  ring as asked, and the full 32 MB.
+- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (its `osl_ptr` gets no place for A), so `i_sound.c` makes
+  that call with `os_call` (F4).
+- **The counters:** the songs started, and a sum of their numbers, match the host's on all three demos (one song
+  each, its number the sum: E1M5's, E2M2's and E3M5's). On the card each song played, and looped as it should: DEMO1
+  fed 142 chunks (17.8 MB) and went round 5 times, DEMO2 168 (21.6 MB) and 7, DEMO3 206 (26.2 MB) and 9, with no
+  underrun. A planted fault in the card's song count, and one that fed no chunk, each failed `make demotest`.

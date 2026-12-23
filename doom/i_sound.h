@@ -102,6 +102,10 @@ void I_PauseSong(int handle);
 void I_ResumeSong(int handle);
 // Registers a song handle to song data.
 int I_RegisterSong(void *data);
+#ifdef __OOCC__
+/* OO-2: a song by its name (S_music's, "e1m1"): the card plays DOOM.APP's D_E1M1.MP3 (D9, #14) */
+int I_OORegisterSong(char *name);
+#endif
 // Called by anything that wishes to start music.
 //  plays a song, and when the song is done,
 //  starts playing it again in an endless loop.

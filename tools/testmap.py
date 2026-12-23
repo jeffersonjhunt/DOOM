@@ -100,6 +100,9 @@ PATHS = [
     # the sound effects (D8): loaded at every start on the card, and compared in demotest
     ("src/oo2/i_sound.c", cats("input", "cards", "screen", "logic")),
     ("tools/mksfx.py", cats("input", "cards", "screen", "logic")),
+    # the music (D9): the songs' MP3s on every card, a song started at every level on the card, compared in demotest
+    ("tools/mkmusic.py", cats("input", "cards", "screen", "logic")),
+    ("tools/mkmusic/*", cats("input", "cards", "screen", "logic")),
     # the tests' own files
     ("test/walk.test", cats("input")), ("tools/walkcheck.py", cats("input")),
     ("test/pages.test", cats("screen")), ("tools/mkpixels.py", cats("screen")),
@@ -123,6 +126,7 @@ RULES = [
     (r"hosttest", cats("host")),
     (r"\$\(B\)/FXTAB\.BIN", cats("unit", "cards", "logic")),
     (r"\$\(B\)/SFX\.BNK", cats("input", "cards", "screen", "logic")),
+    (r"\$\(B\)/host/mkmusic|\$\(B\)/music/made|MKMUSICSRC", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
     # run by the gate itself, or by hand: no test of theirs to choose
     (r"demotest-full|profile|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),

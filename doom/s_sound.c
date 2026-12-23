@@ -138,6 +138,9 @@ static int		nextcleanup;
    zone, from S_Init: the OO-2's data bank is 64 KB. */
 static unsigned long*	oostarts;
 static unsigned long	oonochannel;
+/* OO-2: the songs started, and a sum of their numbers in order (D9, #14): the game's alone, so the same on both */
+static unsigned long	oomusicstarts;
+static uint32_t		oomusicsum;
 
 void S_OOSfxSum (void)
 {
@@ -152,6 +155,7 @@ void S_OOSfxSum (void)
     }
     printf ("oosfx starts %lu sum %08lx\n", n, (unsigned long)sum);
     printf ("oosfxrec nochannel %lu\n", oonochannel);	/* the rest are a record: they differ by design */
+    printf ("oomusic starts %lu sum %08lx\n", oomusicstarts, (unsigned long)oomusicsum);
     I_SoundCounts ();
 }
 
@@ -698,6 +702,9 @@ S_ChangeMusic
     if (mus_playing == music)
 	return;
 
+    oomusicstarts++;	/* OO-2: -oosfxsum's count (above) */
+    oomusicsum = oomusicsum * 31 + musicnum;
+
     // shutdown old music
     S_StopMusic();
 
@@ -709,8 +716,13 @@ S_ChangeMusic
     }
 
     // load & register it
+#ifdef __OOCC__
+    /* OO-2: the card plays the song's MP3 from DOOM.APP (D9, #14), so the MUS lump isn't read: its name is enough */
+    music->handle = I_OORegisterSong(music->name);
+#else
     music->data = (void *) W_CacheLumpNum(music->lumpnum, PU_MUSIC);
     music->handle = I_RegisterSong(music->data);
+#endif
 
     // play it
     I_PlaySong(music->handle, looping);
@@ -728,7 +740,8 @@ void S_StopMusic(void)
 
 	I_StopSong(mus_playing->handle);
 	I_UnRegisterSong(mus_playing->handle);
-	Z_ChangeTag(mus_playing->data, PU_CACHE);
+	if (mus_playing->data)	/* OO-2: none on the card's (S_ChangeMusic) */
+	    Z_ChangeTag(mus_playing->data, PU_CACHE);
 	
 	mus_playing->data = 0;
 	mus_playing = 0;
