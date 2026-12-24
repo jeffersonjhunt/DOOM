@@ -317,6 +317,20 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - The owner plays E1M1-E1M3 in the Mac app with sound (spec, "Verification", 5).
 - A card image for the owner's own use only. **No public release that carries the WAD.**
 - Before the owner accepts it: `make demotest-full`, every frame of the three demos against the reference (D4).
+- **As built** (the owner, 2026-12-23 and 2026-12-24, #16):
+  - **Slow motion stays** (a): one tic a frame, id's `singletics`, at most 35 a second, as since D7. The card draws
+    0.49-1.00 frames a second and runs game logic at about 9 tics a second (findings §22, §24), so id's catch-up to
+    real time would run seconds of game between pictures. No code change; the reasons are findings §28.
+  - **The acceptance card has a beta build number,** the oocs way (oocs `docs/releases.md`, "Pre-release
+    versions"): DOOM prints `One Off Doom baseline beta build 1` after id's banner, on the card and on the host.
+    `doom/oobuild.h` holds the version and the build; a later card raises the build first, by a one-line commit.
+    `title.test` waits for the host's line on the card, so the two agree.
+  - **The save's time is split** (findings §27): building the save is half of its 2.1 s and the write a third, so
+    nothing is asked of OODOS now.
+  - **The gate:** `make gate` at the branch's end, and `make demotest-full`, the three demos drawn in full against
+    the reference, before the owner accepts it.
+  - demotest-full: (result to follow)
+  - **After acceptance,** the tag `baseline-1`.
 
 # Phase B: requirements
 

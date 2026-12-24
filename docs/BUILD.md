@@ -225,3 +225,21 @@ $OO2SDK/bin/oo2-test --timeout 300 --transcript build/t.log build/bench.img benc
 - **A card's saves are its own:** they hold the card's data layout, so they don't load in PC DOOM, nor PC DOOM's
   here (id's saves were never portable either). DOOM refuses one it can't read, by its version string.
 
+
+## Playing it
+
+- **Booting the card:** open `build/doom.img` (or the copy you were given) in the OO-2's Mac app, or run `make run`
+  for the emulator here. The card boots OODOS and stops at the `GAMES:/>` prompt, with `DOOM.APP` in the current
+  folder. Type `DOOM` and press Return. DOOM prints its banner and the card's build (`One Off Doom baseline beta
+  build 1`): give that line when reporting what you saw.
+- **The keys** are id's: the arrows walk and turn, Ctrl fires, Space opens doors and presses switches, Shift runs,
+  Alt with the arrows strafes (or `,` and `.`), 1-7 choose a weapon, Tab shows the map, Escape the menu, F2 saves,
+  F3 loads and F10 quits. The mouse turns and moves, and its buttons fire, strafe and move forward. A gamepad: the
+  D-pad as the arrows, A fires, B uses, X runs, Y strafes.
+- **It plays in slow motion,** on purpose: one tic of game a picture (id's `singletics`), at most 35 a second. The
+  card draws a picture in 1 to 2 seconds, and DOOM's own catch-up would run seconds of game between two of them, so
+  a key would carry the player far. Each tic is seen and the game plays exactly as it would at full speed, slowly.
+  A smaller view (`-` in the game) draws faster. Speed comes with the OO-2's new hardware (Phase C), not here
+  (docs/findings.md §28).
+- **Saves and settings** go to `SYSTEM:/Data/DOOM/` (`doomsav0.dsg`–`doomsav5.dsg`, and `DOOM.CFG`, written when
+  DOOM quits): see "Saves and settings" above. A save takes about two seconds, one pause when a slot is chosen.

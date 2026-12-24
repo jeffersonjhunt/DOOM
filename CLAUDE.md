@@ -75,6 +75,10 @@ Each unit is tier `undeployed`: it builds files that are verified in the emulato
 A unit's state is `.sdlc-state.json` at its worktree's root (gitignored). The software baseline (D11) and the
 release (X7) go to the owner for acceptance before they are called done.
 
+**The coordinator only coordinates; builders build** (the owner, 2026-12-24). `claude-coord` plans, briefs and
+checks the builders and talks to the owner; a unit's code, tests and docs are built by a builder (`claude-builder`)
+from the coordinator's brief.
+
 <!-- sdlc:begin -->
 tracker: gitea
 roles.coordinator: claude-coord
