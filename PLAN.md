@@ -327,9 +327,11 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     `title.test` waits for the host's line on the card, so the two agree.
   - **The save's time is split** (findings §27): building the save is half of its 2.1 s and the write a third, so
     nothing is asked of OODOS now.
-  - **The gate:** `make gate` at the branch's end, and `make demotest-full`, the three demos drawn in full against
-    the reference, before the owner accepts it.
-  - demotest-full: (result to follow)
+  - **The gate:** the full gate (`make gate`) from clean on main at 5ad962b passed, 45.5 min; this branch's
+    `make check` passed every category its change selects (all but unit, which it doesn't touch), 38.5 min.
+  - **demotest-full:** `make demotest-full` on the same image: DEMO1 1,710, DEMO2 2,347 and DEMO3 3,863 tics match,
+    each drawn in full; run as three emulators side by side on a build host, 73 min (about 3 hours one after
+    another).
   - **After acceptance,** the tag `baseline-1`.
 
 # Phase B: requirements
