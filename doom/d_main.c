@@ -327,7 +327,7 @@ void D_Display (void)
     }
     
     // wipe update
-    PROF_PUSH(PR_OTHER); wipe_EndScreen(0, 0, SCREENWIDTH, SCREENHEIGHT);	/* OO-2: the melt is no part of the table (P1) */
+    PROF_MELT(); wipe_EndScreen(0, 0, SCREENWIDTH, SCREENHEIGHT);	/* OO-2: the melt is no part of the table, and its frame is left out (P1) */
 
     wipestart = I_GetTime () - 1;
 
