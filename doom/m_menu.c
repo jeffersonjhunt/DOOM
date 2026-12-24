@@ -520,7 +520,7 @@ void M_ReadSaveStrings(void)
 	if (M_CheckParm("-cdrom"))
 	    sprintf(name,"c:\\doomdata\\"SAVEGAMENAME"%d.dsg",i);
 	else
-	    sprintf(name,SAVEGAMENAME"%d.dsg",i);
+	    G_OOSaveName (name, i);	/* OO-2: OO_SAVEDIR's (doomdef.h) */
 
 	handle = open (name, O_RDONLY | 0, 0666);
 	if (handle == -1)
@@ -583,7 +583,7 @@ void M_LoadSelect(int choice)
     if (M_CheckParm("-cdrom"))
 	sprintf(name,"c:\\doomdata\\"SAVEGAMENAME"%d.dsg",choice);
     else
-	sprintf(name,SAVEGAMENAME"%d.dsg",choice);
+	G_OOSaveName (name, choice);	/* OO-2: OO_SAVEDIR's (doomdef.h) */
     G_LoadGame (name);
     M_ClearMenus ();
 }

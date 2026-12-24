@@ -1,0 +1,41 @@
+# D10 (#15): settings and saves through the menus, kept between runs. On a fresh card (no DOOM.CFG, no saves yet),
+# DOOM on E1M1 prints its settings (-oosettings); the screen is made one size smaller (-), the music one step
+# quieter (F4, m for the music line, left), and the game saved into the first slot as "ootest" (F2, Return, the name,
+# Return); then DOOM is quit from its menu (F10, y), which writes DOOM.CFG. A second DOOM prints its settings and
+# the first save's name as the Load menu reads it. tools/savetest.py --settings checks the second's are the first's
+# changed, and the name is there. No monsters, no drawing: the menus work the same unseen.
+fail stack: overflow
+fail Error:
+wait SYSTEM:/>
+sleep 1000
+screen-shows GAMES:/>
+usb DOOM -warp 1 1 -nomonsters -nodraw -oosettings\r
+wait oosettings: done
+sleep 1000
+key -
+sleep 500
+key f4
+sleep 500
+key m
+sleep 300
+key left
+sleep 300
+key esc
+sleep 500
+key f2
+sleep 500
+key enter
+sleep 300
+usb ootest
+sleep 300
+key enter
+sleep 2000
+key f10
+sleep 500
+key y
+wait above)
+sleep 2000
+screen-shows GAMES:/>
+usb DOOM -warp 1 1 -nomonsters -nodraw -oosettings -ooquit 10\r
+wait oosettings: done
+wait above)

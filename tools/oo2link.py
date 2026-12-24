@@ -7,6 +7,10 @@ file's code in CODE, so this assembles each file once to measure its code, packs
 first, into the first bank with room), renames each file's CODE segment to its bank's, assembles it again, and links
 with cl65. A file's code is never split: a file bigger than a bank fails, by name. Prints each bank's fill and the
 data segment's size, from the map.
+
+id's files each carry an RCS version string, `static const char rcsid[]`, that nothing reads; oocc still puts it in
+RODATA, in the one 64 KB data bank, 2,826 bytes for the 58 of them. Each is left out here (D10, #15), id's source
+unchanged: the label and its bytes, only where the file has no other use of the name (otherwise it fails).
 """
 import os
 import re
@@ -17,6 +21,19 @@ BANK = 0x10000
 STARTUP = 0x100  # crt0's STARTUP, 43 bytes in SDK 0.2.0, shares the first bank
 BANKS = ["CODE"] + ["CODE%d" % n for n in range(2, 15)]
 SEG = re.compile(r'^(\s*\.segment\s+)"CODE"', re.M)
+RCSID = re.compile(r'^_rcsid:\n(?:\t\.byte\t[^\n]*\n)+', re.M)
+
+
+def norcsid(path, text):
+    """The file without id's unread rcsid string (the docstring)"""
+    m = RCSID.search(text)
+    if not m:
+        return text
+    text = text[:m.start()] + text[m.end():]
+    if "_rcsid" in text:
+        print("oo2link: %s uses _rcsid: it can't be left out" % path, file=sys.stderr)
+        sys.exit(1)
+    return text
 
 
 def run(cmd):
@@ -80,7 +97,7 @@ def main(argv):
             return 1
     objs = []
     for s in sources:
-        text = open(s, encoding="latin-1").read()
+        text = norcsid(s, open(s, encoding="latin-1").read())
         if where[s] != "CODE":
             text = SEG.sub(r'\1"%s"' % where[s], text)
         banked = os.path.join(work, os.path.basename(s))

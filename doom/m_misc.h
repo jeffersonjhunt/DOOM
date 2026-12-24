@@ -41,6 +41,10 @@ M_WriteFile
  * holds 32,767 at most. These move a 32-bit length in pieces of 16 KB and give back the bytes moved. */
 int32_t M_Read (int handle, void* buf, int32_t length);
 int32_t M_Write (int handle, void* buf, int32_t length);
+/* OO-2: a file opened for reading or (made, emptied) for writing, and closed: for p_saveg.c, where id's door enum
+ * has open and close */
+int M_OOOpen (char const* name, boolean write);
+int M_OOClose (int handle);
 
 int32_t	/* OO-2: 32 bits where an int is 16 */
 M_ReadFile

@@ -303,6 +303,14 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 
 - Save and load games to `SYSTEM:/Data/DOOM/` (or the WAD volume, *ask*). The defaults file is `DOOM.CFG`.
 - **Done:** a save made in E1M2 loads and plays on with the same checksums as the uninterrupted run.
+- **As built** (the owner, 2026-12-23, #15):
+  - Saves and `DOOM.CFG` go to `SYSTEM:/Data/DOOM/`, made on first use; `GAMES:` stays read-only.
+  - **Exact saves:** id's records, in id's order, then what they leave out (findings §27): the random indexes, the
+    think order, the sectors' and blocks' thing lists, targets, tracers, attackers and sound targets as thing
+    numbers, and whole heights. A save is written and read through a 16 KB buffer, up to id's 180 KB.
+  - `make savetest` (host), `make cardsavetest` (logic: the Done line, on the card) and `make settingstest`
+    (cards: the menus, `DOOM.CFG` and the Load menu). The E1M2 run is tools/mkdemo.py's, as the WAD has no demo
+    of it.
 
 ## D11 — Release of the software baseline
 

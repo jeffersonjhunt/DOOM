@@ -189,6 +189,21 @@ char* I_BundleDir (void)
     return dir;
 }
 
+/* Where saves and the defaults (DOOM.CFG) go (D10, #15; the owner, 2026-12-23): SYSTEM:/Data/DOOM, made the first
+ * time it is asked for (a folder already there is fine). DOOM's own volume, GAMES:, is mounted read-only. */
+char* I_SaveDir (void)
+{
+    static boolean	made;
+
+    if (!made)
+    {
+	fs_mkdir ("SYSTEM:/Data");
+	fs_mkdir ("SYSTEM:/Data/DOOM");
+	made = true;
+    }
+    return "SYSTEM:/Data/DOOM";
+}
+
 void I_Init (void)
 {
     I_InitSound ();

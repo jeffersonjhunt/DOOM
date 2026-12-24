@@ -244,6 +244,10 @@ void I_StartFrame(void)
     }
     if (quitafter && frames++ >= quitafter)
         exit(0);
+#ifndef OO_REF
+    if (gamestate == GS_LEVEL && thinkercap.next)
+        I_SettingsTest();	/* -oosettings (host/i_savetest.c, D10) */
+#endif
     if (!summing)
         return;
     /* gamestate starts at GS_LEVEL (0) before any level is set up, so check the thinker list is made too. */
@@ -251,6 +255,9 @@ void I_StartFrame(void)
         printf("page fb %08lx\n", (unsigned long)frame);
         return;
     }
+#ifndef OO_REF
+    I_SaveTest(&tic);	/* the save test's options (host/i_savetest.c, D10): saves, a load, a dump at a tic line */
+#endif
     for (th = thinkercap.next; th != &thinkercap; th = th->next)
         if (th->function.acp1 == (actionf_p1)P_MobjThinker) {
             mobj_t *m = (mobj_t *)th;
