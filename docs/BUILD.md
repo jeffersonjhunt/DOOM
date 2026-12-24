@@ -96,14 +96,15 @@ make clean
   card's clock (`src/port/ooprof.h`), and `make build/prof/doom.img` its card: the plain card with that DOOM in
   `DOOM.APP`, and the E3 scene's run beside it. Without `PROFILE=1` the build is unchanged, byte for byte. The
   three scenes, `make scene-e1m1`, `make scene-demo1` and `make scene-e3`, run on it and write their tables into
-  [profile.md](profile.md), which says what each is and how the counting works (`tools/frameprof.py`). Records,
-  not tests: no category runs them. `-ooprof N [S]` (the profile build only) prints the parts every N frames from a
-  level's frame S on.
+  [profile.md](profile.md), which says what each is and how the counting works (`tools/frameprof.py`). The scenes
+  are records, not tests: no category runs them. The static category links the profile build and runs the tool's
+  self-test (`make proftest`), and `make oocheck` fails on a probe with a line of its own, which would change the plain
+  build. `-ooprof N [S]` (the profile build only) prints the parts every N frames from the first level's frame S on.
 - **The tests are in categories** (#45, the owner, 2026-12-20 and 2026-12-21), each run when a change can reach it:
 
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
-  | static | `oocheck` | id's game code compiled with oocc: lost bits and formats (below) | 5 s |
+  | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
