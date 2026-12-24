@@ -3,10 +3,11 @@
     python3 -I tools/mkcardtests.py GOLDENS HOSTLOG OUTDIR
 
 GOLDENS is make goldens' folder (levels.sum, title.sum: tools/ref/goldens.sh); HOSTLOG a host run's output, for the
-port's own OO_LoadData line (the reference has no port PWAD). Writes OUTDIR/title.test, e1m1.test and e2m7.test,
-oo2-test scripts that wait for COM1's prompt, check the screen's shell is at GAMES: (the card makes it the current
-folder, where DOOM.APP is), and type DOOM on the USB keyboard:
-- title: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's frame;
+port's own lines, which the reference lacks: its version and build (doom/oobuild.h), and OO_LoadData's. Writes
+OUTDIR/title.test, e1m1.test and e2m7.test, oo2-test scripts that wait for COM1's prompt, check the screen's shell is
+at GAMES: (the card makes it the current folder, where DOOM.APP is), and type DOOM on the USB keyboard:
+- title: DOOM starts, prints the host's version and build line, reads the port PWAD to the host's sum, and draws the
+  title page to the reference's frame;
 - e1m1, e2m7: -warp loads the level to the reference's state (every thing, player and sector), and a tic later
   draws the reference's first frame; E2M7 has the SIDEDEFS over a zone block.
 Each ends on the last word of DOOM's stack report. Exit 1 if an input lacks what a test needs."""
@@ -27,9 +28,11 @@ def main(argv):
         levels.setdefault(name, []).append(line)
     pages = [l.rstrip("\n") for l in open(gold + "/title.sum") if l.startswith("page ")]
     data = [l.rstrip("\r\n") for l in open(host, encoding="latin-1") if l.startswith("OO_LoadData: ") and " sum " in l]
-    if len(data) != 1 or not pages or pages[-1].endswith(START) or any(len(levels.get(m, [])) != 2 for m in ("E1M1", "E2M7")):
-        print("mkcardtests: %s or %s lacks the OO_LoadData line, the title's page, E1M1 or E2M7" % (gold, host),
-              file=sys.stderr)
+    build = [l.rstrip("\r\n") for l in open(host, encoding="latin-1") if l.startswith("One Off Doom ")]
+    if (len(build) != 1 or len(data) != 1 or not pages or pages[-1].endswith(START)
+            or any(len(levels.get(m, [])) != 2 for m in ("E1M1", "E2M7"))):
+        print("mkcardtests: %s or %s lacks the build line, the OO_LoadData line, the title's page, E1M1 or E2M7"
+              % (gold, host), file=sys.stderr)
         return 1
 
     def test(name, args, waits):
@@ -40,7 +43,7 @@ def main(argv):
             for w in waits + ["above)"]:
                 f.write("wait %s\n" % w)
 
-    test("title", "-oosum -ooquit 10 -oodetail 0", [data[0], pages[-1]])
+    test("title", "-oosum -ooquit 10 -oodetail 0", [build[0], data[0], pages[-1]])
     test("e1m1", "-warp 1 1 -oosum -oosingle -ooquit 2 -oodetail 0", [data[0]] + levels["E1M1"])
     test("e2m7", "-warp 2 7 -oosum -oosingle -ooquit 2 -oodetail 0", [data[0]] + levels["E2M7"])
     return 0
