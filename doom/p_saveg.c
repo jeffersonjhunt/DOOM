@@ -34,6 +34,7 @@ rcsid[] = "$Id: p_tick.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #include "m_random.h"	/* OO-2: the random indexes, saved */
 #include "m_misc.h"	/* OO-2: the save's file, written and read as it goes */
 #include <stdlib.h>
+#include <stdio.h>	/* OO-2: remove, for a save that failed */
 
 extern int	prndindex;	/* OO-2: m_random.c's */
 
@@ -52,7 +53,9 @@ static byte*	savebuf;
 static byte*	saveend;	/* loading: the end of what was read */
 static int	savefd = -1;
 static int32_t	savedone;	/* the bytes before the buffer's start */
-static boolean	savefailed;
+static boolean	savefailed;	/* a write failed: none more, and the file goes at the end */
+static char*	savefile;	/* the save's name: the caller's, until P_SaveClose */
+static struct thingnum_s*	thingnums;	/* P_ThingNum's table, a save's */
 
 
 // Pads save_p to a 4-byte boundary
@@ -68,7 +71,7 @@ static void P_SaveOut (boolean all)
 	n &= ~3;
     if (n <= 0)
 	return;
-    if (M_Write (savefd, savebuf, n) != n)
+    if (!savefailed && M_Write (savefd, savebuf, n) != n)
 	savefailed = true;
     savedone += n;
     memmove (savebuf, savebuf + n, (size_t)(save_p - savebuf - n));
@@ -87,6 +90,7 @@ boolean P_SaveOpen (char* name)
     savefd = M_OOOpen (name, true);
     if (savefd == -1)
 	return false;
+    savefile = name;
     save_p = savebuf;
     savedone = 0;
     savefailed = false;
@@ -104,13 +108,20 @@ int32_t P_SaveLength (void)
     return savedone + (int32_t)(save_p - savebuf);
 }
 
-/* OO-2: the save ended: the rest written and the file closed. False if any of it couldn't be written. */
-boolean P_SaveClose (void)
+/* OO-2: the save ended: the rest written and the file closed. False if any of it couldn't be written, or KEEP is
+   false: then the file is removed, so no part of a save is left for the Load menu to list. */
+boolean P_SaveClose (boolean keep)
 {
+    if (!keep)
+	savefailed = true;
+    free (thingnums);	/* P_ThingNum's, for the next save */
+    thingnums = NULL;
     P_SaveOut (true);
     if (M_OOClose (savefd) != 0)
 	savefailed = true;
     savefd = -1;
+    if (savefailed)
+	remove (savefile);
     return !savefailed;
 }
 
@@ -127,6 +138,7 @@ boolean P_LoadOpen (char* name)
     got = (int)M_Read (savefd, savebuf, OOSAVEBUF);
     save_p = savebuf;
     saveend = savebuf + (got > 0 ? got : 0);
+    memset (saveend, 0, (size_t)(OOSAVEBUF - (int)(saveend - savebuf)));
     savedone = 0;
     return true;
 }
@@ -135,6 +147,9 @@ void P_LoadRoom (void)
 {
     int	k, have, got;
 
+    /* a save cut short: its last record read past the end (as zeros, below) */
+    if (save_p > saveend)
+	I_Error ("Bad savegame");
     if (saveend - save_p >= OOSAVEROOM)
 	return;
     k = (int)(save_p - savebuf) & ~3;
@@ -146,6 +161,7 @@ void P_LoadRoom (void)
     got = (int)M_Read (savefd, saveend, (int32_t)OOSAVEBUF - have);
     if (got > 0)
 	saveend += got;
+    memset (saveend, 0, (size_t)(OOSAVEBUF - (int)(saveend - savebuf)));
 }
 
 void P_LoadClose (void)
@@ -156,13 +172,69 @@ void P_LoadClose (void)
 
 /* OO-2: a thing's number, for the save: its place among the things, in the think order, from 1; 0 for none, or one no
    longer in the game */
+/* OO-2: the things numbered once a save, sorted by address, so a number is a binary search (D10's review: a walk
+   of the thinkers for each one took 2.8 s on the card). Made at a save's first number, freed by P_SaveClose. */
+typedef struct thingnum_s
+{
+    mobj_t*	mo;
+    int		n;
+} thingnum_t;
+
+static int		numthingnums;
+
+static int P_ThingNumCmp (const void* a, const void* b)
+{
+    uintptr_t	x = (uintptr_t)((const thingnum_t *)a)->mo;
+    uintptr_t	y = (uintptr_t)((const thingnum_t *)b)->mo;
+
+    return x < y ? -1 : x > y;
+}
+
 static int P_ThingNum (mobj_t* mo)
 {
     thinker_t*	th;
     int		n = 0;
+    int		lo, hi, mid;
 
     if (!mo)
 	return 0;
+    if (!thingnums)
+    {
+	for (th = thinkercap.next ; th != &thinkercap ; th = th->next)
+	    if (th->function.acp1 == (actionf_p1)P_MobjThinker)
+		n++;
+	/* one object, at most 64 KB on the card: past that, the walk */
+	if (n > 0 && (int32_t)n * (int32_t)sizeof(thingnum_t) <= 65535
+	    && (thingnums = malloc ((size_t)n * sizeof(thingnum_t))))
+	{
+	    numthingnums = 0;
+	    for (th = thinkercap.next ; th != &thinkercap ; th = th->next)
+		if (th->function.acp1 == (actionf_p1)P_MobjThinker)
+		{
+		    thingnums[numthingnums].mo = (mobj_t *)th;
+		    thingnums[numthingnums].n = numthingnums + 1;
+		    numthingnums++;
+		}
+	    qsort (thingnums, (size_t)numthingnums, sizeof(thingnum_t), P_ThingNumCmp);
+	}
+	n = 0;
+    }
+    if (thingnums)
+    {
+	lo = 0;
+	hi = numthingnums - 1;
+	while (lo <= hi)
+	{
+	    mid = lo + (hi - lo) / 2;
+	    if ((uintptr_t)thingnums[mid].mo == (uintptr_t)mo)
+		return thingnums[mid].n;
+	    if ((uintptr_t)thingnums[mid].mo < (uintptr_t)mo)
+		lo = mid + 1;
+	    else
+		hi = mid - 1;
+	}
+	return 0;
+    }
     for (th = thinkercap.next ; th != &thinkercap ; th = th->next)
 	if (th->function.acp1 == (actionf_p1)P_MobjThinker)
 	{
@@ -257,7 +329,7 @@ void P_ArchiveWorld (void)
     short*		put;
 	
     put = (short *)save_p;
-
+    
     // do sectors
     for (i=0, sec = sectors ; i<numsectors ; i++,sec++)
     {
@@ -317,7 +389,7 @@ void P_UnArchiveWorld (void)
     short*		get;
 	
     get = (short *)save_p;
-
+    
     // do sectors
     for (i=0, sec = sectors ; i<numsectors ; i++,sec++)
     {
@@ -398,7 +470,7 @@ void P_ArchiveThinkers (void)
 	    mobj->state = (state_t *)(mobj->state - states);
 	    mobj->target = (mobj_t *)(intptr_t)P_ThingNum (mobj->target);	/* OO-2: as numbers (id: lost) */
 	    mobj->tracer = (mobj_t *)(intptr_t)P_ThingNum (mobj->tracer);
-
+	    
 	    if (mobj->player)
 		mobj->player = (player_t *)((mobj->player-players) + 1);
 	    continue;
@@ -409,7 +481,7 @@ void P_ArchiveThinkers (void)
 
     // add a terminating marker
     P_SaveRoom ();
-    *save_p++ = tc_end;		
+    *save_p++ = tc_end;	
 }
 
 
@@ -644,7 +716,7 @@ void P_ArchiveSpecials (void)
 	
     // add a terminating marker
     P_SaveRoom ();
-    *save_p++ = tc_endspecials;		
+    *save_p++ = tc_endspecials;	
 
 }
 
@@ -1002,7 +1074,7 @@ void P_UnArchiveOO (void)
     for (i = 0; i < MAXPLAYERS; i++)
 	if (playeringame[i])
 	    players[i].attacker = P_Thing (P_Get (2));
-    if (*save_p++ != 0x1e)
+    if (*save_p++ != 0x1e || save_p > saveend)
 	I_Error ("Bad savegame");
     free (things);
     free (others);

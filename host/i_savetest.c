@@ -4,8 +4,9 @@
  *
  * -oosaveat T... saves the game at tic line T into the next slot (0 up, six at most), as the menu's save does, and
  * prints
- *     oosave T slot S demo D size N specials K targets M
- * D the demo's place (bytes into it), N the save's bytes, K the specials saved and M the things with a target: a save
+ *     oosave T slot S demo D size N specials K targets M ms W ok
+ * D the demo's place (bytes into it), N the save's bytes, K the specials saved, M the things with a target, W the
+ * milliseconds the save took (a record), and ok, or fail if the game wasn't saved ("game not saved"): a save
  * with neither tests little, so tools/savecheck.py wants both.
  *
  * -ooloadat T S D, at the first tic line of the level, loads slot S, carries the demo on from byte D, and counts the
@@ -35,6 +36,7 @@
 #include "m_argv.h"
 #include "m_misc.h"
 #include "g_game.h"
+#include "dstrings.h"	/* GGSAVED */
 #include "i_video_host.h"
 
 extern byte*	demobuffer;	/* g_game.c's */
@@ -241,12 +243,23 @@ void I_SaveTest (unsigned long *tic)
     }
     for (i = 0; i < nsaves; i++)
         if ((long)*tic == saveat[i]) {
+            int32_t t;
+
+            /* a tic with an action due (a level's end, a death's reload): G_DoSaveGame would cancel it, so no save,
+               and the test fails on the missing line */
+            if (gameaction != ga_nothing) {
+                printf ("oosave %lu skipped: an action is due\n", *tic);
+                continue;
+            }
             Count (&specials, &targets);
             savegameslot = i;
             strcpy (savedescription, "OOSAVE");
+            t = I_GetTime ();
             G_DoSaveGame ();
-            printf ("oosave %lu slot %d demo %ld size %ld specials %d targets %d\n", *tic, i,
-                    (long)(demo_p - demobuffer), (long)P_SaveLength (), specials, targets);
+            t = I_GetTime () - t;
+            printf ("oosave %lu slot %d demo %ld size %ld specials %d targets %d ms %ld %s\n", *tic, i,
+                    (long)(demo_p - demobuffer), (long)P_SaveLength (), specials, targets, (long)(t * 1000 / TICRATE),
+                    players[consoleplayer].message && !strcmp (players[consoleplayer].message, GGSAVED) ? "ok" : "fail");
         }
 #ifndef __OOCC__
     if ((long)*tic == dumpat)

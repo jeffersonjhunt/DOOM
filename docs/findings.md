@@ -851,8 +851,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 
   The owner chose exact saves (2026-12-23): id's records stay, in id's order, and after their `0x1d` the port saves
   what they leave out (`P_ArchiveOO`). Targets and tracers are thing numbers in the things' own records, as their
-  states are indices. The version string is the port's own (`version 109 oo2`), so a PC DOOM save is refused
-  rather than misread. A card's save holds oocc's layout (16-bit ints), so it won't load in PC DOOM, nor the other
+  states are indices. The version string is the port's own (`version 109 ooc` on the card), so a PC DOOM save is
+  refused rather than misread. A card's save holds oocc's layout (16-bit ints), so it won't load in PC DOOM, nor the other
   way: id's saves were never portable either.
 - **Streamed:** id built a save whole in `screens[1]+0x4000`, which since D2 has room for 47,616 bytes; a save may be
   180 KB, and no object on the OO-2 is over 64 KB. A save is now written as it is made, through a 16 KB buffer, and
@@ -880,6 +880,23 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   - `-oodumpat T` (host) prints the whole game state at a tic, so two runs that part show the first field that
     differs. A straight and a loaded run's dumps are the same but for M_Random's index, which the load's screen wipe
     draws from and the checksums leave out.
+- **Still not saved** (D10's review, D10-4 and D10-5), none of it in DOOM.WAD's single player:
+  - fire flicker (sector type 17, `T_FireFlicker`), which id never saved either: it draws random numbers, so a load
+    on a map with one would part from the game saved. No map in DOOM.WAD has one; DOOM II's and others' do;
+  - switches waiting to flip back (`buttonlist`): after a load a pressed switch stays as it is;
+  - DOOM II's boss brain's targets, and deathmatch 2's item respawn queue.
+- **A save that fails is removed:** a write that fails stops the writing, and the file goes, as does a save over
+  id's 180 KB (id: `I_Error`); the player sees "game not saved". A save cut short fails to load ("Bad savegame")
+  rather than reading what isn't there. The version string names the machine (`ooc` the card's, `ooh` the
+  host's), so neither loads the other's.
+- **A save's time** (a record, `-oosaveat`'s `ms`): on the card E1M2's at tic 500 took 2,771 ms. Numbering each
+  thing by a walk of the thinkers was a part of it; numbered once, sorted, and found by a binary search, it takes
+  2,085 ms. The rest is not yet split between building the save and writing its 61 KB to `SYSTEM:`; that is timed
+  before D11 (the owner, 2026-12-23). id's DOOM pauses for a save too: this is one pause, when a slot is chosen.
+- **`remove` is the port's:** the save code's `remove` first came from the SDK's library, whose `remove` calls its
+  `unlink` and brings in its `close`, beside `src/oo2/posix.c`'s: a duplicate, and the link failed. `posix.c` now has
+  `remove` too, over `fs_delete`. The library builds only `close` and `unlink` of the POSIX file calls, so
+  `posix.c` stays until it builds the rest (requirement C6, the owner, 2026-12-23).
 - **Two things learnt about the card's tests:**
   - in `oo2-test`, `key down X` and `key up X` hold and release X, so `key down` alone presses nothing: the down
     arrow is `key down down`, then `key up down`;

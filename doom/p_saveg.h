@@ -46,7 +46,7 @@ extern byte*		save_p;
 boolean P_SaveOpen (char* name);
 void P_SaveRoom (void);
 int32_t P_SaveLength (void);
-boolean P_SaveClose (void);
+boolean P_SaveClose (boolean keep);
 boolean P_LoadOpen (char* name);
 void P_LoadRoom (void);
 void P_LoadClose (void);

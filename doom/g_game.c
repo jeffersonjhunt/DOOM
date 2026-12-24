@@ -1195,13 +1195,20 @@ void G_OOSaveName (char* name, int slot)
     sprintf (name, "%s/"SAVEGAMENAME"%d.dsg", OO_SAVEDIR, slot);
 }
 
-void G_LoadGame (char* name)  
+void G_LoadGame (char* name) 
 { 
     strcpy (savename, name); 
     gameaction = ga_loadgame; 
 } 
  
 #define VERSIONSIZE		16 
+/* OO-2: the port's own saves (P_ArchiveOO), and the machine's: a card's and the host's lay out id's structures
+   differently, so neither loads the other's. 14 characters and the NUL, in VERSIONSIZE. */
+#ifdef __OOCC__
+static char	oosaveversion[] = "version %i ooc";
+#else
+static char	oosaveversion[] = "version %i ooh";
+#endif
 
 
 void G_DoLoadGame (void) 
@@ -1211,24 +1218,24 @@ void G_DoLoadGame (void)
     int		a,b,c; 
     char	vcheck[VERSIONSIZE]; 
 	 
-    gameaction = ga_nothing;
-
+    gameaction = ga_nothing; 
+	 
     /* OO-2: read as it goes, through P_LoadOpen's buffer (p_saveg.c): a save may be over 64 KB. None there: nothing
        done (id: M_ReadFile's I_Error). */
     (void)length;
     if (!P_LoadOpen (savename))
 	return;
     save_p += SAVESTRINGSIZE;
-
-    // skip the description field
-    memset (vcheck,0,sizeof(vcheck));
-    sprintf (vcheck,"version %i oo2",VERSION);	/* OO-2: the port's own saves (P_ArchiveOO) */
-    if (strcmp (save_p, vcheck))
+    
+    // skip the description field 
+    memset (vcheck,0,sizeof(vcheck)); 
+    sprintf (vcheck,oosaveversion,VERSION);	/* OO-2: the port's own saves (P_ArchiveOO) */
+    if (strcmp (save_p, vcheck)) 
     {
 	P_LoadClose ();	/* OO-2 */
-	return;				// bad version
+	return;				// bad version 
     }
-    save_p += VERSIONSIZE;  
+    save_p += VERSIONSIZE; 
 			 
     gameskill = *save_p++; 
     gameepisode = *save_p++; 
@@ -1254,8 +1261,8 @@ void G_DoLoadGame (void)
     if (*save_p++ != 0x1d) 	/* OO-2: and on, to the port's additions */
 	I_Error ("Bad savegame");
     P_UnArchiveOO ();	/* OO-2: what id's save leaves out */
-
-    // done
+    
+    // done 
     P_LoadClose ();	/* OO-2 (id: Z_Free (savebuffer)) */ 
  
     if (setsizeneeded)
@@ -1286,15 +1293,15 @@ void G_DoSaveGame (void)
     char	name[100]; 
     char	name2[VERSIONSIZE]; 
     char*	description; 
-    int32_t	length;	/* OO-2: 32 bits, for SAVEGAMESIZE (180,224); the difference below is still 16 bits, so the check can't fire before D10 (#15) */
+    int32_t	length;	/* OO-2: 32 bits, for SAVEGAMESIZE (180,224): the whole file's (P_SaveLength) */
     int		i; 
 	
     if (M_CheckParm("-cdrom"))
 	sprintf(name,"c:\\doomdata\\"SAVEGAMENAME"%d.dsg",savegameslot);
     else
 	G_OOSaveName (name, savegameslot);	/* OO-2 */
-    description = savedescription;
-
+    description = savedescription; 
+	 
     /* OO-2: written as it goes, through P_SaveOpen's buffer (p_saveg.c), not built in screens[1]+0x4000, which is too
        small since D2. A file that can't be made: the player is told (id: nothing said). */
     if (!P_SaveOpen (name))
@@ -1309,7 +1316,7 @@ void G_DoSaveGame (void)
     memcpy (save_p, description, SAVESTRINGSIZE); 
     save_p += SAVESTRINGSIZE; 
     memset (name2,0,sizeof(name2)); 
-    sprintf (name2,"version %i oo2",VERSION);	/* OO-2: the port's own saves (P_ArchiveOO) */ 
+    sprintf (name2,oosaveversion,VERSION);	/* OO-2: the port's own saves (P_ArchiveOO) */ 
     memcpy (save_p, name2, VERSIONSIZE); 
     save_p += VERSIONSIZE; 
 	 
@@ -1327,16 +1334,15 @@ void G_DoSaveGame (void)
     P_ArchiveThinkers (); 
     P_ArchiveSpecials (); 
 	 
-    *save_p++ = 0x1d;		// consistancy marker
+    *save_p++ = 0x1d;		// consistancy marker 
     P_ArchiveOO ();	/* OO-2: what id's save leaves out */
-
+	 
     length = P_SaveLength ();	/* OO-2: the whole file's, 32 bits */
-    if (length > SAVEGAMESIZE)
-	I_Error ("Savegame buffer overrun");
-    gameaction = ga_nothing;
-    savedescription[0] = 0;
-
-    players[consoleplayer].message = P_SaveClose () ? GGSAVED : OOGGNOTSAVED;	/* OO-2: written as it went */ 
+    /* OO-2: one over id's limit is not saved, and the file removed (id: I_Error ("Savegame buffer overrun"), which
+       has no buffer to protect now); nor is one that couldn't be written */
+    players[consoleplayer].message = P_SaveClose (length <= SAVEGAMESIZE) ? GGSAVED : OOGGNOTSAVED;
+    gameaction = ga_nothing; 
+    savedescription[0] = 0;		 
 
     // draw the pattern into the back screen
     R_FillBackScreen ();	

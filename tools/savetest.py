@@ -10,7 +10,8 @@ HOST.log's, the host build saving at the same tic, and the second's, from the sa
 save must hold a special and a thing with a target, and the demo's place must be the host's.
 
 --settings checks test/settings.test's run (make settingstest): two "oosettings" lines, the second's screen size and
-music volume each one below the first's, and its first save named OOTEST where the first's wasn't.
+music volume each one below the first's, and its first save named OOTEST; the first's must be a fresh card's, id's
+defaults (screen 9, music 8) and an empty slot.
 
 WADDIR holds doom.wad and oodoom.wad; DEMO.lmp is tools/mkdemo.py's E1M2 run. For each DOOM (the host build, and the
 same built with a 1 KB save buffer, so a save is written out and read back in many pieces):
@@ -91,22 +92,25 @@ def one(doom, outdir, waddir, demo, saveat):
     n = compare(a, b, 0, f"{demo} saving")
     with open(b, errors="replace") as f:
         saves = re.findall(SAVE, f.read())
+    for s in saves:
+        if s[7] != "ok":
+            raise Fail(f"{demo}: the save at tic {s[0]} wasn't made")
     if len(saves) != len(saveat):
         raise Fail(f"{demo}: {len(saves)} saves made, not {len(saveat)}")
-    for t, slot, d, size, specials, targets in saves:
+    for t, slot, d, size, specials, targets, ms, ok in saves:
         if int(specials) == 0 or int(targets) == 0:
             raise Fail(f"{demo}: the save at tic {t} holds {specials} specials and {targets} targets")
     records = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(saves)) as pool:
         jobs = [(t, pool.submit(run, doom, outdir, waddir, demo, f"c{slot}.log", "-ooloadat", t, slot, d))
-                for t, slot, d, size, specials, targets in saves]
+                for t, slot, d, size, specials, targets, ms, ok in saves]
         for (t, job), s in zip(jobs, saves):
             n += compare(a, job.result(), int(t), f"{demo} loaded at tic {t}")
-            records.append(f"tic {t}: {int(s[3]):,} bytes, {s[4]} specials, {s[5]} targets")
+            records.append(f"tic {t}: {int(s[3]):,} bytes, {s[4]} specials, {s[5]} targets, {s[6]} ms")
     return n, records
 
 
-SAVE = r"oosave (\d+) slot (\d+) demo (\d+) size (\d+) specials (\d+) targets (\d+)"
+SAVE = r"oosave (\d+) slot (\d+) demo (\d+) size (\d+) specials (\d+) targets (\d+) ms (\d+) (ok|fail)"
 
 
 def card(hostlog, cardlog):
@@ -118,12 +122,15 @@ def card(hostlog, cardlog):
         hs, cs = re.search(SAVE, host), re.search(SAVE, text)
         if not hs or not cs:
             raise Fail("no save made, on the host or the card")
-        t, slot, d, size, specials, targets = cs.groups()
+        t, slot, d, size, specials, targets, ms, ok = cs.groups()
+        if ok != "ok":
+            raise Fail(f"the card's save at tic {t} wasn't made")
         if (t, d) != (hs.group(1), hs.group(3)):
             raise Fail(f"the card saved at tic {t}, demo byte {d}; the host at {hs.group(1)}, {hs.group(3)}")
         if int(specials) == 0 or int(targets) == 0:
             raise Fail(f"the card's save holds {specials} specials and {targets} targets")
-        cut = text.find("ooload")
+        load = re.search(r"(?m)^ooload \d+ slot", text)
+        cut = load.start() if load else -1
         if cut < 0:
             raise Fail("the card never loaded its save")
         first, second = text[:cut], text[cut:]
@@ -135,7 +142,7 @@ def card(hostlog, cardlog):
         print(f"savetest: FAIL: {e}")
         return 1
     print(f"savetest: PASS: the card's {n} tic lines match the host's; its save at tic {t}: {int(size):,} bytes, "
-          f"{specials} specials, {targets} targets")
+          f"{specials} specials, {targets} targets, {ms} ms")
     return 0
 
 
@@ -147,6 +154,10 @@ def settings(cardlog):
         print(f"savetest: FAIL: {len(got)} oosettings lines, not 2")
         return 1
     (s1, m1, n1), (s2, m2, n2) = got
+    if (int(s1), int(m1), n1.strip()) != (9, 8, "empty slot"):
+        print(f"savetest: FAIL: not a fresh card: the first run had screen {s1} music {m1} save0 {n1!r}, not id's "
+              f"defaults (9, 8) and an empty slot")
+        return 1
     if int(s2) != int(s1) - 1 or int(m2) != int(m1) - 1 or n2.strip() != "OOTEST" or n1.strip() == "OOTEST":
         print(f"savetest: FAIL: the settings went from screen {s1} music {m1} save0 {n1!r} to screen {s2} "
               f"music {m2} save0 {n2!r}")

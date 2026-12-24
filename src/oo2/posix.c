@@ -1,6 +1,8 @@
-/* One Off Doom: the POSIX file calls id's code uses (open, read, write, lseek, close, mkdir), over OODOS's file
- * group. The SDK's library declares them in unistd.h and fcntl.h but doesn't build them (unistd.h). A descriptor is
- * OODOS's handle plus 2, as the library's stdio numbers its own; 0 to 2 are the console's. */
+/* One Off Doom: the POSIX file calls id's code uses (open, read, write, lseek, close, mkdir, and remove for a save
+ * that failed, D10), over OODOS's file group. The SDK's library declares them in unistd.h and fcntl.h but doesn't
+ * build them (unistd.h); SDK 0.3.0's builds close and unlink, on its own descriptors, and its remove calls them, so
+ * remove is here too, or the library's close comes in beside this one (requirement C6 asks for them all). A
+ * descriptor is OODOS's handle plus 2, as the library's stdio numbers its own; 0 to 2 are the console's. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -70,4 +72,9 @@ off_t __fastcall__ lseek (int fd, off_t offset, int whence)
 int mkdir (const char* name, ...)
 {
     return fs_mkdir (name) ? -1 : 0;
+}
+
+int remove (const char* name)
+{
+    return fs_delete (name) ? -1 : 0;
 }
