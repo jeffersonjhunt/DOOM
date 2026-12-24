@@ -13,6 +13,7 @@
 #   make hosttest   the host build's demos against the goldens, tic for tic
 #   make savetest   games saved and loaded on the host build play on exactly as they would have (D10)
 #   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits or a wrong format
+#   make proftest   the profile build links, and tools/frameprof.py passes its self-test (P1)
 #   make PROFILE=1  build/prof/DOOM.816: DOOM counting the time of each part of the frame (P1, docs/profile.md);
 #                   make scene-e1m1, scene-demo1, scene-e3: the profile's three scenes on its card
 #   make clean
@@ -204,7 +205,12 @@ PROFVIEW  := -oodetail 1 -ooblocks 10
 PROFEVERY := 35
 E3SAVE    := 150
 SCENEQUIT ?=
-PROFSDK    = $(shell sed -n 's/^OO-2 SDK \([^,]*\),.*/\1/p' $(OO2SDK)/VERSION.txt), kit $(shell sed -n 's/^KIT=//p' $(OO2SDK)/share/oo2/sdk.conf)
+# The SDK the table names, from its VERSION.txt and sdk.conf; a scene stops before its run if either can't be read
+PROFSDKV  ?= $(shell sed -n 's/^OO-2 SDK \([^,]*\),.*/\1/p' $(OO2SDK)/VERSION.txt)
+PROFKIT   ?= $(shell sed -n 's/^KIT=//p' $(OO2SDK)/share/oo2/sdk.conf)
+PROFSDK    = $(if $(and $(PROFSDKV),$(PROFKIT)),$(PROFSDKV)$(comma) kit $(PROFKIT),$(error the SDK's version or kit can't \
+	be read for the profile's table: "OO-2 SDK V, ..." in $(OO2SDK)/VERSION.txt, KIT= in $(OO2SDK)/share/oo2/sdk.conf))
+comma     := ,
 PROFDOC    = python3 -I tools/frameprof.py --doc docs/profile.md --sdk "$(PROFSDK)" $(if $(TRIAL),--trial)
 SCENESTART  = "fail stack: overflow" $(DOOMERRORS) "fail Error: Bad" "fail Error: -oo" "wait $(COM1PROMPT)" "sleep 1000" \
 	"screen-shows GAMES:/>"
@@ -277,7 +283,7 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck), unit, input, cards,
+# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck, proftest), unit, input, cards,
 # screen (videotest, pagetest), host (hosttest, savetest) and logic (demotest); slow (demotest-full) only before D11 and X7.
 #   make check   the categories the branch's diff selects, after the map's self-test
 #   make gate    every category but slow, from clean: once a branch, at its end
@@ -505,6 +511,14 @@ oocheck: | $(B)
 	python3 -I tools/oocheck.py $(OO2SDK)/bin/cc65 $(B)/oo $(OOFLAGS) -I $(OO2SDK)/include -- $(GAMESRC)
 	@python3 -I tools/oocheck.py --probes $(PROBESRC)
 
+# static, too (P1): the profile build links, with what is left of its data bank, and tools/frameprof.py's self-test
+# passes on its fixture and fails on each fault put in it. No card is run.
+proftest: $(P)/$(NAME).816 tools/frameprof.py test/frameprof.log
+	@e=$$(sed -n 's/^BSS  *[0-9A-F]*  *\([0-9A-F]*\) .*/\1/p' $(P)/$(NAME).map); test -n "$$e" || \
+		{ echo "proftest: no BSS in $(P)/$(NAME).map"; exit 1; }; \
+		echo "proftest: $(P)/$(NAME).816 links; its data bank has $$((0x3FFFF - 0x$$e)) bytes left"
+	python3 -I tools/frameprof.py --self-test test/frameprof.log
+
 $(B):
 	mkdir -p $(B)
 
@@ -513,4 +527,4 @@ clean:
 
 .PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-draw \
 	scene-e1m1 scene-demo1 scene-e3 \
-	host goldens hosttest savetest cardsavetest settingstest oocheck clean
+	host goldens hosttest savetest cardsavetest settingstest oocheck proftest clean
