@@ -13,6 +13,9 @@
 #   make hosttest   the host build's demos against the goldens, tic for tic
 #   make savetest   games saved and loaded on the host build play on exactly as they would have (D10)
 #   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits or a wrong format
+#   make proftest   the profile build links, and tools/frameprof.py passes its self-test (P1)
+#   make PROFILE=1  build/prof/DOOM.816: DOOM counting the time of each part of the frame (P1, docs/profile.md);
+#                   make scene-e1m1, scene-demo1, scene-e3: the profile's three scenes on its card
 #   make clean
 #
 # The card carries the WAD: it is for testing only, never published or released (CLAUDE.md).
@@ -49,7 +52,11 @@ OOWAD      := $(B)/OODOOM.WAD
 GAMESRC    := $(filter-out doom/i_%.c,$(wildcard doom/*.c))
 OOFLAGS    := -t oodos -O -DNORMALUNIX -Idoom -Isrc/compat -Isrc/port -W +port32
 
-all: $(B)/$(NAME).816
+# P1 (#17): make PROFILE=1 builds DOOM with the profile's counting (OO_PROFILE, src/port/ooprof.h) into $(P), beside
+# the plain build, with a card of its own; the files made from the WAD are shared. Without it nothing changes: the
+# same DOOM.816, byte for byte.
+P := $(B)/prof
+all: $(if $(filter 1,$(PROFILE)),$(P),$(B))/$(NAME).816
 
 # A step that fails leaves nothing behind for the next make to take as done.
 .DELETE_ON_ERROR:
@@ -78,6 +85,15 @@ $(B)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h src/oo2/*.h ho
 
 $(B)/$(NAME).816: $(OO2ASM) tools/oo2link.py Makefile $(SDKDEP) | $(B)
 	python3 -I tools/oo2link.py $(OO2SDK) $@ $(STACK) $(B)/oo2/link $(OO2ASM)
+
+# The profile build (P1): the same files compiled with OO_PROFILE, and src/port/ooprof.c, which counts
+PROFASM := $(addprefix $(P)/oo2/,$(notdir $(OO2SRC:.c=.s)) ooprof.s) $(OO2OWN)
+$(P)/oo2/%.s: %.c $(wildcard doom/*.h src/port/*.h src/compat/*.h src/oo2/*.h host/*.h) $(GEN)/actions.h Makefile $(SDKDEP)
+	@mkdir -p $(P)/oo2
+	$(OO2SDK)/bin/cc65 $(OO2FLAGS) -DOO_PROFILE -I $(OO2SDK)/include -o $@ $<
+
+$(P)/$(NAME).816: $(PROFASM) tools/oo2link.py Makefile $(SDKDEP)
+	python3 -I tools/oo2link.py $(OO2SDK) $@ $(STACK) $(P)/oo2/link $(PROFASM)
 
 # The WAD: fetched only by "make wad", never by a build. A build without it fails and says what to do.
 wad:
@@ -177,6 +193,79 @@ profile-draw: $(B)/doom.img
 		$(B)/$(NAME).map 'DOOM -timedemo demo1 -oodetail 1 -ooblocks $(BLOCKS) -oolevel' realtics 100 \
 		$(B)/profile-draw$(BLOCKS).txt
 
+# The profile's three scenes (P1, #17, docs/profile.md): the profile build (make PROFILE=1) on a card of its own,
+# build/prof/doom.img: the plain card with that DOOM in DOOM.APP, and the E3 scene's run (tools/mkdemo.py --e3) beside
+# it. Each scene is drawn in low detail at view size 10, as the owner plays, prints its parts every PROFEVERY frames
+# from the level's second frame (-ooprof), and tools/frameprof.py writes its table into docs/profile.md, which says
+# what each scene is. Records, not tests. TRIAL=1 marks the table a trial; SCENEQUIT=N ends DEMO1 after N frames.
+#   make scene-e1m1    E1M1's start: 35 frames, standing (-warp 1 1)
+#   make scene-demo1   DEMO1 drawn whole (-timedemo demo1): about an hour of the card's time
+#   make scene-e3      E3M6's start, monsters awake: the run saved at tic line E3SAVE, then loaded and drawn to its end
+PROFVIEW  := -oodetail 1 -ooblocks 10
+PROFEVERY := 35
+E3SAVE    := 150
+SCENEQUIT ?=
+# The SDK the table names, from its VERSION.txt and sdk.conf; a scene stops before its run if either can't be read
+PROFSDKV  ?= $(shell sed -n 's/^OO-2 SDK \([^,]*\),.*/\1/p' $(OO2SDK)/VERSION.txt)
+PROFKIT   ?= $(shell sed -n 's/^KIT=//p' $(OO2SDK)/share/oo2/sdk.conf)
+PROFSDK    = $(if $(and $(PROFSDKV),$(PROFKIT)),$(PROFSDKV)$(comma) kit $(PROFKIT),$(error the SDK's version or kit can't \
+	be read for the profile's table: "OO-2 SDK V, ..." in $(OO2SDK)/VERSION.txt, KIT= in $(OO2SDK)/share/oo2/sdk.conf))
+comma     := ,
+PROFDOC    = python3 -I tools/frameprof.py --doc docs/profile.md --sdk "$(PROFSDK)" $(if $(TRIAL),--trial)
+SCENESTART  = "fail stack: overflow" $(DOOMERRORS) "fail Error: Bad" "fail Error: -oo" "wait $(COM1PROMPT)" "sleep 1000" \
+	"screen-shows GAMES:/>"
+
+$(P)/OOE3.lmp: tools/mkdemo.py
+	@mkdir -p $(P)
+	python3 -I tools/mkdemo.py --e3 $@
+
+$(P)/GAMES.OOF: $(B)/GAMES.OOF $(P)/$(NAME).816 $(P)/OOE3.lmp
+	cp $(B)/GAMES.OOF $@
+	$(OO2SDK)/bin/oofs $@ cp -f $(P)/$(NAME).816 :DOOM.APP/COMMAND.816
+	$(OO2SDK)/bin/oofs $@ settype :DOOM.APP/COMMAND.816 X816
+	$(OO2SDK)/bin/oofs $@ cp $(P)/OOE3.lmp :OOE3.LMP
+
+$(P)/doom.img: $(P)/GAMES.OOF Makefile $(SDKDEP)
+	$(OO2SDK)/bin/oo2-mkcard --file GAMES.OOF=$(P)/GAMES.OOF \
+		--run 'MOUNT GAMES: GAMES.OOF -RO' --run 'CD GAMES:' $@
+
+scene-e1m1: $(P)/doom.img tools/frameprof.py
+	printf '%s\n' $(SCENESTART) "usb DOOM -warp 1 1 $(PROFVIEW) -ooprof $(PROFEVERY) 2 -ooquit 36\r" \
+		"wait above)" > $(P)/e1m1.test
+	$(OO2SDK)/bin/oo2-test --timeout 1800 --transcript $(P)/e1m1.log $(P)/doom.img $(P)/e1m1.test
+	$(PROFDOC) --scene e1m1 $(P)/e1m1.log
+
+scene-demo1: $(P)/doom.img tools/frameprof.py
+	printf '%s\n' $(SCENESTART) \
+		"usb DOOM -timedemo demo1 $(PROFVIEW) -ooprof $(PROFEVERY) 2$(if $(SCENEQUIT), -ooquit $(SCENEQUIT))\r" \
+		"wait above)" > $(P)/demo1.test
+	$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(P)/demo1.log $(P)/doom.img $(P)/demo1.test
+	$(PROFDOC) --scene demo1 $(P)/demo1.log
+
+# The E3 scene's save is made on the card, by the run itself, as cardsavetest's is: a save holds the card's layout.
+# The host's run of it gives the demo's place at the save, for -ooloadat, and both card runs' tic lines must be the
+# host's (tools/savetest.py --card): the scene is the same every time, and the counting changes no game state.
+$(P)/host/e3save.log: $(B)/host/doom $(P)/OOE3.lmp $(OOWAD) $(WAD)
+	@mkdir -p $(P)/host/e3save/wad
+	@ln -sf $(abspath $(WAD)) $(P)/host/e3save/wad/doom.wad
+	@ln -sf $(abspath $(OOWAD)) $(P)/host/e3save/wad/oodoom.wad
+	cp $(P)/OOE3.lmp $(P)/host/e3save/ooe3.lmp
+	cd $(P)/host/e3save && HOME=$(abspath $(P)/host/e3save) DOOMWADDIR=$(abspath $(P)/host/e3save/wad) \
+		$(abspath $(B)/host/doom) -timedemo ooe3 -oosum -oosaveat $(E3SAVE) > $(abspath $@) 2>&1 || true
+	grep -q "^oosave $(E3SAVE) .* ok$$" $@
+
+scene-e3: $(P)/doom.img $(P)/host/e3save.log tools/frameprof.py
+	@d=$$(sed -n 's/^oosave $(E3SAVE) slot 0 demo \([0-9]*\) .*/\1/p' $(P)/host/e3save.log); \
+	printf '%s\n' $(SCENESTART) "usb DOOM -timedemo ooe3 -nodraw -oosum -oosaveat $(E3SAVE)\r" "wait realtics" \
+		"wait above)" "sleep 2000" "screen-shows GAMES:/>" \
+		"usb DOOM -timedemo ooe3 $(PROFVIEW) -oosum -ooloadat $(E3SAVE) 0 $$d -ooprof $(PROFEVERY) 2\r" \
+		"wait above)" > $(P)/e3.test
+	$(OO2SDK)/bin/oo2-test --timeout 3600 --transcript $(P)/e3.log $(P)/doom.img $(P)/e3.test
+	@grep -aq "oosave $(E3SAVE) slot 0 .* ok" $(P)/e3.log || { echo "scene-e3: the card's save at $(E3SAVE) failed"; exit 1; }
+	@grep -aq "ooload $(E3SAVE) slot 0" $(P)/e3.log || { echo "scene-e3: the card never loaded the save"; exit 1; }
+	python3 -I tools/savetest.py --card $(P)/host/e3save.log $(P)/e3.log
+	$(PROFDOC) --scene e3 $(P)/e3.log
+
 $(B)/doom.img: $(B)/GAMES.OOF Makefile $(SDKDEP)
 	$(OO2SDK)/bin/oo2-mkcard --file GAMES.OOF=$(B)/GAMES.OOF \
 		--run 'MOUNT GAMES: GAMES.OOF -RO' --run 'CD GAMES:' $@
@@ -194,7 +283,7 @@ $(B)/host/title.log: $(B)/host/doom $(OOWAD) $(WAD)
 $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 	python3 -I tools/mkcardtests.py $(B)/goldens $(B)/host/title.log $(B)
 
-# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck), unit, input, cards,
+# The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck, proftest), unit, input, cards,
 # screen (videotest, pagetest), host (hosttest, savetest) and logic (demotest); slow (demotest-full) only before D11 and X7.
 #   make check   the categories the branch's diff selects, after the map's self-test
 #   make gate    every category but slow, from clean: once a branch, at its end
@@ -349,6 +438,13 @@ demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
 
 host: $(B)/host/doom
 
+# The host build with the profile's counting (P1), by the host's clock in microseconds: to try a scene quickly. Its
+# times are the host's, not the card's.
+$(P)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) host/i_video_host.h src/port/oodata.h src/port/ooprof.h \
+		src/port/ooprof.c $(GEN)/actions.h Makefile | $(B)
+	mkdir -p $(P)/host
+	$(HOSTCC) $(HOSTCFLAGS) -DOO_PROFILE -Idoom -Isrc/port -I$(GEN) -o $@ $(DOOMSRC) $(HOSTSRC) src/port/ooprof.c -lm
+
 $(B)/host/doom: $(DOOMSRC) $(wildcard doom/*.h) $(HOSTSRC) host/i_video_host.h src/port/oodata.h $(GEN)/actions.h Makefile | $(B)
 	mkdir -p $(B)/host
 	$(HOSTCC) $(HOSTCFLAGS) -Idoom -Isrc/port -I$(GEN) -o $@ $(DOOMSRC) $(HOSTSRC) -lm
@@ -409,8 +505,19 @@ savetest: $(B)/host/doom $(B)/host/doom-buf1k $(B)/OOE1M2.lmp $(OOWAD) $(WAD) to
 
 # Every game file compiled with oocc; fails on errors, on warnings that mean lost bits or a wrong printf format, and on
 # a port32 warning or a reviewed entry not accounted for (tools/oocheck.py, tools/oocheck/reviewed.txt).
+# And (P1) that no probe of the profile build has a line of its own, so the plain build stays the same, byte for byte.
+PROBESRC := $(filter-out src/port/ooprof.c,$(wildcard doom/*.c doom/*.h src/*/*.c src/*/*.h host/*.c host/*.h))
 oocheck: | $(B)
 	python3 -I tools/oocheck.py $(OO2SDK)/bin/cc65 $(B)/oo $(OOFLAGS) -I $(OO2SDK)/include -- $(GAMESRC)
+	@python3 -I tools/oocheck.py --probes $(PROBESRC)
+
+# static, too (P1): the profile build links, with what is left of its data bank, and tools/frameprof.py's self-test
+# passes on its fixture and fails on each fault put in it. No card is run.
+proftest: $(P)/$(NAME).816 tools/frameprof.py test/frameprof.log
+	@e=$$(sed -n 's/^BSS  *[0-9A-F]*  *\([0-9A-F]*\) .*/\1/p' $(P)/$(NAME).map); test -n "$$e" || \
+		{ echo "proftest: no BSS in $(P)/$(NAME).map"; exit 1; }; \
+		echo "proftest: $(P)/$(NAME).816 links; its data bank has $$((0x3FFFF - 0x$$e)) bytes left"
+	python3 -I tools/frameprof.py --self-test test/frameprof.log
 
 $(B):
 	mkdir -p $(B)
@@ -419,4 +526,5 @@ clean:
 	rm -rf $(B)
 
 .PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-draw \
-	host goldens hosttest savetest cardsavetest settingstest oocheck clean
+	scene-e1m1 scene-demo1 scene-e3 \
+	host goldens hosttest savetest cardsavetest settingstest oocheck proftest clean

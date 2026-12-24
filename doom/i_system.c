@@ -184,7 +184,7 @@ void I_Error (char *error, ...)
     va_list	argptr;
 
     // Message first.
-    va_start (argptr,error);
+    PROF_END(); va_start (argptr,error);	/* OO-2: the profile's frames not yet printed (P1): -timedemo ends here */
     fprintf (stderr, "Error: ");
     vfprintf (stderr,error,argptr);
     fprintf (stderr, "\n");

@@ -386,7 +386,7 @@ void R_DrawMaskedColumn (column_t* column)
 
 	    // Drawn by either R_DrawColumn
 	    //  or (SHADOW) R_DrawFuzzColumn.
-	    colfunc ();	
+	    PROF_COLUMN(); colfunc (); PROF_POP();	/* OO-2: the fill (P1) */
 	}
 	column = (column_t *)(  (byte *)column + column->length + 4);
     }
@@ -642,9 +642,9 @@ void R_AddSprites (sector_t* sec)
 	spritelights = scalelight[lightnum];
 
     // Handle all things in sector.
-    for (thing = sec->thinglist ; thing ; thing = thing->snext)
+    PROF_PUSH(PR_SPRITES); for (thing = sec->thinglist ; thing ; thing = thing->snext)	/* OO-2: sprite projection, inside the BSP's walk (P1) */
 	R_ProjectSprite (thing);
-}
+    PROF_POP(); }
 
 
 //

@@ -51,6 +51,7 @@ char*	I_SaveDir (void);
 
 #include <stdio.h>
 #include <string.h>
+#include "ooprof.h"	/* OO-2: the profile build's counting (P1); without OO_PROFILE its macros are empty */
 
 //
 // Global parameters/defines.

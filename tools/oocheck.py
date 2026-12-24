@@ -20,6 +20,15 @@ It fails too on a source line that indexes the map's lines or segs directly (lin
 one block over 64 KB on some maps, reached only through LINE, SEG, LINENUM and SEGNUM (r_state.h).
 Other warnings are counted, not failed: oocc can't warn of every narrowing (an int32_t assigned to an int is silent),
 so this check is a floor, and the demos on the card (D4) are the proof.
+
+    python3 -I tools/oocheck.py --probes FILE...
+
+checks the profile build's probes (P1, src/port/ooprof.h): no PROF_ macro may have a line of its own, but must share
+a line with code. Without PROFILE the macros are empty, and DOOM.816 is the same, byte for byte, only if no line moves:
+Z_ChangeTag's check prints its __LINE__ (z_zone.h), so a probe on a new line of g_game.c or r_plane.c would change
+the build without a word. With this rule a probe never adds a line, in any file, and the check needs no build of
+main to compare with. A #define of the macros is not a probe, and src/port/ooprof.c, built only with PROFILE, is not
+given to it.
 """
 import os
 import re
@@ -97,7 +106,32 @@ def stray(f):
     return found
 
 
+# A probe (src/port/ooprof.h), and what is left of a line when its probes and comments are taken out
+PROBE = re.compile(r"\bPROF_[A-Z]+\s*\([^()]*\)\s*;?")
+
+
+def alone(f):
+    """The lines of FILE where a probe has a line of its own: nothing but probes and comments on it"""
+    found = []
+    for n, l in enumerate(open(f, encoding="latin-1"), 1):
+        if l.lstrip().startswith("#") or not PROBE.search(l):
+            continue
+        if not re.sub(r"/\*.*?\*/|//.*", "", PROBE.sub("", l)).strip():
+            found.append("%s:%d: a probe on a line of its own, which moves the lines after it: %s" % (f, n, l.strip()))
+    return found
+
+
+def probes(files):
+    found = [l for f in files for l in alone(f)]
+    for l in found:
+        print("oocheck: " + l)
+    print("oocheck --probes: %d files, %d probes on a line of their own" % (len(files), len(found)))
+    return 1 if found or not files else 0
+
+
 def main(argv):
+    if argv[1:2] == ["--probes"]:
+        return probes(argv[2:])
     if "--" not in argv or len(argv) < 5:
         print("usage: oocheck.py CC65 OUTDIR FLAGS... -- FILE...", file=sys.stderr)
         return 2

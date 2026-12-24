@@ -895,7 +895,7 @@ void R_SetupFrame (player_t* player)
 //
 void R_RenderPlayerView (player_t* player)
 {	
-    R_SetupFrame (player);
+    PROF_PUSH(PR_BSP); R_SetupFrame (player);	/* OO-2: the view is the BSP's, but for the parts entered below (P1) */
 
     // Clear buffers.
     R_ClearClipSegs ();
@@ -912,13 +912,13 @@ void R_RenderPlayerView (player_t* player)
     // Check for new console commands.
     NetUpdate ();
     
-    R_DrawPlanes ();
+    PROF_PUSH(PR_PLANES); R_DrawPlanes (); PROF_POP();	/* OO-2: the planes, but their fill (P1) */
     
     // Check for new console commands.
     NetUpdate ();
     
-    R_DrawMasked ();
+    PROF_PUSH(PR_SPRITES); R_DrawMasked (); PROF_POP();	/* OO-2: the sprites drawn, but their fill (P1) */
 
     // Check for new console commands.
-    NetUpdate ();				
+    NetUpdate (); PROF_VIEW(); PROF_POP();	/* OO-2: the view's counts, and its end (P1) */
 }

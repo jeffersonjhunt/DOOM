@@ -921,3 +921,36 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   anyone has a build of its own, so two cards with one number are the same card; a later card raises the build
   first, by a one-line commit. `title.test` checks that the card prints the host's line. Once accepted, the baseline
   is tagged `baseline-1`.
+
+## 29. The profile build (P1, part 1, #17)
+
+- **The counting** is [profile.md](profile.md)'s method: `make PROFILE=1`, each part of requirements.md's table
+  timed by OODOS's `TM_MS`, the timebase's milliseconds. `TM_TICKS` was the plan's word, but its tick is 10 ms, for
+  the same call. Each tick of the clock goes to the part running, so the parts add up to the frame by construction;
+  the check that they do (`tools/frameprof.py`) guards the printing and the reading, and B, the frames that end inside
+  a part, guards the nesting. Planted faults, each caught: a part's time dropped (the parts added up to 4,796 of
+  6,316), a fill's exit left out (B 4,888), a part missing from a line, and a log with no frames lines.
+- **Byte for byte:** without `PROFILE=1` the macros are empty and `DOOM.816` is main's. The first try wasn't: id's
+  `Z_ChangeTag` checks its block and names its line by `__LINE__` (`z_zone.h`), so a line added above a call in
+  `g_game.c` or `r_plane.c` changed a constant in the code. After the review (P1-3), no probe has a line of its own,
+  in any file, and `make oocheck` fails on one that does (`tools/oocheck.py --probes`): a line rule, not a compare
+  with main's build, as it needs no second build and covers every file. A probe planted on its own line of
+  `g_game.c` failed it, and that build differed from main's.
+- **The counting's cost** (measured, SDK 0.3.0): a fill call's entry and exit, as the draw code makes them, cost
+  about 2,690 cycles for a column and 2,640 for a span, about 1,150 in the fill and 1,500 in the part around it,
+  where a bare entry and exit cost 2,240. The first count timed only the bare pair, and took nothing off: the review
+  (P1-1) found the fill and its part read high. Now the calls of each fill are counted and the tool takes their cost
+  off, in a row of its own: about 5% of the frame, and walls' cycles a pixel 30-50% lower than the first trial's,
+  sprites' about 60%.
+- **The review's other fixes** (#17, the owner's rulings, 2026-12-24): the sky is a fill of its own (it had been in
+  the spans', and its drawer is about 13 times cheaper a pixel: 76 cycles against 980); the end line carries the totals, so a lost line fails the
+  tool; a melt's frame is left out and counted, wherever it falls; a fill from a part with no fill of its own is a
+  "bad fill" the tool fails on; the SDK's label can't come out empty; and the static category links the profile
+  build and runs the tool's self-test.
+- **The E3 scene** is E3M6's start: run from each E3 map's start on the host's profile build, turning a circle, it
+  had 20 monsters and 89 sprites in view where the next had 8 and 34 (profile.md, "The scenes").
+- **The build hosts can't build the card yet:** `tools/gate.sh --host` ran the profile card's build on a host, with an
+  x86_64 SDK 0.3.0 and the kit 0.15 overlay (the same files as this machine's, by their sums) and the WAD synced. It
+  compiled and linked, the code banks the same sizes as here, then stopped at the music: the gate's image has no
+  `lame`. That is oocs's image or `tools/gate-host.Dockerfile` to change, not DOOM (docs/BUILD.md, "On a build
+  host").

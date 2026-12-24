@@ -29,7 +29,7 @@ import time
 
 # The categories, fastest first, and their make targets (the owner, 2026-12-21, #45)
 CATEGORIES = [
-    ("static", ["oocheck"]),
+    ("static", ["oocheck", "proftest"]),
     ("unit", ["unittest"]),
     ("input", ["walktest"]),
     ("cards", ["cardtest", "settingstest"]),
@@ -112,13 +112,16 @@ PATHS = [
     ("tools/mkcardtests.py", cats("cards")), ("test/sight.test", cats("cards")),
     ("tools/smoke.py", cats("logic")), ("tools/sfxsum.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
     ("tools/oocheck.py", cats("static")), ("tools/oocheck/*", cats("static")),
+    # the profile (P1): its tool's self-test and fixture, and the profile build's link, in proftest
+    ("tools/frameprof.py", cats("static")), ("test/frameprof.log", cats("static")),
     # saves (D10): the host's save test, and the scripted E1M2 run it and the card's save test play
     ("tools/savetest.py", cats("host", "logic", "cards")), ("test/settings.test", cats("cards")), ("tools/mkdemo.py", cats("host", "logic")),
 ]
 
 # The Makefile's rules by target (a regular expression on the text before the rule's colon), first match
 RULES = [
-    (r"oocheck", cats("static")),
+    (r"oocheck|PROBESRC", cats("static")),
+    (r"proftest|PROFASM|\$\(P\)/oo2/%\.s|\$\(P\)/\$\(NAME\)\.816", cats("static")),  # the profile build (P1)
     (r"unittest|\$\(B\)/DOOMTEST\.816", cats("unit")),
     (r"cardtest|\$\(GENTESTS\)", cats("cards")),
     (r"walktest", cats("input")),
@@ -136,8 +139,9 @@ RULES = [
     (r"\$\(B\)/SFX\.BNK", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/mkmusic|\$\(B\)/music/made|MKMUSICSRC", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
-    # run by the gate itself, or by hand: no test of theirs to choose
+    # run by the gate itself, or by hand: no test of theirs to choose; the profile build and its scenes (P1)
     (r"demotest-full|profile|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
+    (r"scene-.*|\$\(P\)/.*", NONE),
     # what every test builds on
     (r"all|card|host|goldens|\$\(WAD\)|\$\(B\)(/.*)?|\$\(OOWAD\)|\$\(GEN\)/actions\.h|\.DELETE_ON_ERROR", ALL),
 ]

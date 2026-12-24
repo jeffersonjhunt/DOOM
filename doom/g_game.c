@@ -606,7 +606,7 @@ void G_Ticker (void)
 { 
     int		i;
     int		buf; 
-    ticcmd_t*	cmd;
+    ticcmd_t*	cmd; PROF_PUSH(PR_LOGIC);	/* OO-2: a tic of game logic (P1) */
     
     // do player reborns if needed
     for (i=0 ; i<MAXPLAYERS ; i++) 
@@ -745,7 +745,7 @@ void G_Ticker (void)
 	D_PageTicker (); 
 	break; 
     }        
-} 
+    PROF_POP(); } 
  
  
 //

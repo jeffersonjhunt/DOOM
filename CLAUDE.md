@@ -77,7 +77,9 @@ release (X7) go to the owner for acceptance before they are called done.
 
 **The coordinator only coordinates; builders build** (the owner, 2026-12-24). `claude-coord` plans, briefs and
 checks the builders and talks to the owner; a unit's code, tests and docs are built by a builder (`claude-builder`)
-from the coordinator's brief.
+from the coordinator's brief; reviews are done by read-only reviewers, who change nothing. Heavy runs (the gate, the
+demos drawn, the profile's scenes) go to a build host through oocs's `tools/gate.sh --host` (the owner, 2026-12-24;
+[docs/BUILD.md](docs/BUILD.md#on-a-build-host)).
 
 <!-- sdlc:begin -->
 tracker: gitea
