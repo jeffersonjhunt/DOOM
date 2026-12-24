@@ -79,6 +79,8 @@ PATHS = [
     ("tools/ooprof.py", NONE), ("tools/bspdepth.py", NONE),
     ("tools/testmap.py", NONE),  # its self-test runs on every check
     ("Makefile", "makefile"),
+    # the port's version and build (D11): d_main.c alone includes it, so it reaches what d_main.c does
+    ("doom/oobuild.h", lambda p: gamefile("doom/d_main.c")),
     # shared by everything on the card, or by every test: every category
     ("doom/*.h", ALL), ("src/port/*", ALL), ("src/compat/*", ALL), ("src/oo2/*.h", ALL), ("host/*", ALL),
     ("doom/i_main.c", ALL), ("src/oo2/i_system.c", ALL), ("src/oo2/posix.c", ALL), ("src/oo2/oosay.c", ALL),

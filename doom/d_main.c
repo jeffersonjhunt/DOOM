@@ -77,6 +77,7 @@ static const char rcsid[] = "$Id: d_main.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 
 #include "d_main.h"
 #include "oodata.h"	/* OO-2 */
+#include "oobuild.h"	/* OO-2: the port's version and build */
 
 //
 // D-DoomLoop()
@@ -889,6 +890,7 @@ void D_DoomMain (void)
     }
     
     printf ("%s\n",title);
+    printf ("One Off Doom " OO_VERSION " build %d\n", OO_BUILD);	/* OO-2: which card this is (oobuild.h) */
 
     if (devparm)
 	printf(D_DEVSTR);

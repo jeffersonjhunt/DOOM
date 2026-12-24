@@ -891,8 +891,10 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   host's), so neither loads the other's.
 - **A save's time** (a record, `-oosaveat`'s `ms`): on the card E1M2's at tic 500 took 2,771 ms. Numbering each
   thing by a walk of the thinkers was a part of it; numbered once, sorted, and found by a binary search, it takes
-  2,085 ms. The rest is not yet split between building the save and writing its 61 KB to `SYSTEM:`; that is timed
-  before D11 (the owner, 2026-12-23). id's DOOM pauses for a save too: this is one pause, when a slot is chosen.
+  2,085 ms. Split on the card (2026-12-23, E1M2 at tic 500, 61,276 bytes, by `I_GetTime` in 1/35 s steps, in a
+  one-off build that is not committed): **building the save about 1,086 ms (52%), `M_Write` 685 ms (33%, about
+  89 KB/s), opening and closing the file 314 ms (15%).** The write is a third of it, so nothing is asked of OODOS
+  now. id's DOOM pauses for a save too: this is one pause, when a slot is chosen.
 - **`remove` is the port's:** the save code's `remove` first came from the SDK's library, whose `remove` calls its
   `unlink` and brings in its `close`, beside `src/oo2/posix.c`'s: a duplicate, and the link failed. `posix.c` now has
   `remove` too, over `fs_delete`. The library builds only `close` and `unlink` of the POSIX file calls, so
@@ -903,3 +905,19 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   - a `wait` halts the machine where its text ends, so the debugger's lines can split a line DOOM is printing. A
     test waits for a line of its own after the one it reads (`oosettings: done`).
 
+## 28. The software baseline (D11, #16)
+
+- **Slow motion stays** (the owner, 2026-12-23, choice (a)): DOOM runs one tic a frame, id's `singletics`, paced to
+  35 tics a second at most, as since D7 (§20). On the card a drawn frame takes 1 to 2 seconds (0.49 frames a second
+  at view size 10, 0.70 at 8, 1.00 at 6, in low detail: §24), and game logic alone runs at about 9 tics a second
+  (8.9 in DEMO1: §22). id's catch-up to real time (`-oorealtime`) would run seconds of game between two pictures, and
+  a key held for one frame would carry the player far. So the game plays exactly, slowly: every tic is seen. Nothing
+  changed in the code for it. The frame rate is the requirements' work (Phase B), not this unit's.
+- **What the owner is given:** a card image for their own use (it carries the WAD, so it is never published), to play
+  E1M1-E1M3 in the Mac app with sound and music (spec, "Verification", 5), with how to play it in docs/BUILD.md,
+  "Playing it". Saves and `DOOM.CFG` go to `SYSTEM:/Data/DOOM/` (§27).
+- **The build number,** the oocs way (oocs `docs/releases.md`, "Pre-release versions"): DOOM prints `One Off Doom
+  baseline beta build 1` after id's banner, on the card and the host, from `doom/oobuild.h`. Every card handed to
+  anyone has a build of its own, so two cards with one number are the same card; a later card raises the build
+  first, by a one-line commit. `title.test` checks that the card prints the host's line. Once accepted, the baseline
+  is tagged `baseline-1`.
