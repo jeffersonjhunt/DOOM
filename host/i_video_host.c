@@ -247,10 +247,8 @@ void I_StartFrame(void)
         printf("oolevel: loaded\n");
         levelmark = 0;
     }
-    if (quitafter && frames++ >= quitafter) {
-        PROF_END();	/* the profile's frames not yet printed (P1) */
-        exit(0);
-    }
+    if (quitafter && frames++ >= quitafter)
+        { PROF_END(); exit(0); }	/* the profile's frames not yet printed first (P1) */
 #ifndef OO_REF
     if (gamestate == GS_LEVEL && thinkercap.next)
         I_SettingsTest();	/* -oosettings (host/i_savetest.c, D10) */
@@ -262,9 +260,8 @@ void I_StartFrame(void)
         printf("page fb %08lx\n", (unsigned long)frame);
         return;
     }
-    PROF_PUSH(PR_TEST);	/* the checksums, a save and a load are the profile's test part (P1) */
 #ifndef OO_REF
-    I_SaveTest(&tic);	/* the save test's options (host/i_savetest.c, D10): saves, a load, a dump at a tic line */
+    PROF_PUSH(PR_TEST); I_SaveTest(&tic);	/* the profile's test part from here to the tic line (P1): the checksums, a save, a load; and the save test's options (host/i_savetest.c, D10): saves, a load, a dump at a tic line */
 #endif
     for (th = thinkercap.next; th != &thinkercap; th = th->next)
         if (th->function.acp1 == (actionf_p1)P_MobjThinker) {
@@ -317,8 +314,7 @@ void I_StartFrame(void)
         sum(&h, (uint32_t)sectors[i].special);
     }
     printf("tic %lu gt %ld rnd %d prnd %d mobjs %d sum %08lx fb %08lx\n", tic++, (long)gametic, rndindex, prndindex, n,
-           (unsigned long)done(&h), (unsigned long)frame);
-    PROF_POP();
+           (unsigned long)done(&h), (unsigned long)frame); PROF_POP();
 }
 
 /* The frame just drawn, before it is shown: its checksum, with the palette, for the next tic line */
@@ -328,11 +324,9 @@ void I_SumFrame(void)
 
     if (summing <= 0)	/* only with -oosum or DOOMSUM */
         return;
-    PROF_PUSH(PR_TEST);
-    words(&f, screens[0], (int32_t)SCREENWIDTH * SCREENHEIGHT);
+    PROF_PUSH(PR_TEST); words(&f, screens[0], (int32_t)SCREENWIDTH * SCREENHEIGHT);	/* the profile's test part (P1) */
     words(&f, Shown(), 768);
-    frame = done(&f);
-    PROF_POP();
+    frame = done(&f); PROF_POP();
 }
 
 /* The palette id asked for, as id gave it (before any gamma): the checksum's */

@@ -110,12 +110,11 @@ R_RenderMaskedSegRange
     int		lightnum;
     int		texnum;
     
-    PROF_PUSH(PR_WALL);	/* OO-2: a masked wall's set-up is a wall's (P1) */
     // Calculate light table.
     // Use different light tables
     //   for horizontal / vertical / diagonal. Diagonal?
     // OPTIMIZE: get rid of LIGHTSEGSHIFT globally
-    curline = ds->curline;
+    PROF_PUSH(PR_WALL); curline = ds->curline;	/* OO-2: a masked wall's set-up is a wall's (P1) */
     frontsector = curline->frontsector;
     backsector = curline->backsector;
     texnum = texturetranslation[curline->sidedef->midtexture];
@@ -188,8 +187,7 @@ R_RenderMaskedSegRange
 	spryscale += rw_scalestep;
     }
 	
-    PROF_POP();
-}
+    PROF_POP(); }
 
 
 
@@ -392,9 +390,8 @@ R_StoreWallRange
     if (start >=viewwidth || start > stop)
 	I_Error ("Bad R_RenderWallRange: %i to %i", start , stop);
 #endif
-    PROF_PUSH(PR_WALL);	/* OO-2: wall set-up (P1) */
     
-    sidedef = curline->sidedef;
+    PROF_PUSH(PR_WALL); sidedef = curline->sidedef;	/* OO-2: wall set-up (P1) */
     linedef = curline->linedef;
 
     // mark the segment as visible for auto map
@@ -744,7 +741,6 @@ R_StoreWallRange
 	ds_p->silhouette |= SIL_BOTTOM;
 	ds_p->bsilheight = MAXINT;
     }
-    ds_p++;
-    PROF_POP();
+    ds_p++; PROF_POP();
 }
 

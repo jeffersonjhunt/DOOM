@@ -499,8 +499,11 @@ savetest: $(B)/host/doom $(B)/host/doom-buf1k $(B)/OOE1M2.lmp $(OOWAD) $(WAD) to
 
 # Every game file compiled with oocc; fails on errors, on warnings that mean lost bits or a wrong printf format, and on
 # a port32 warning or a reviewed entry not accounted for (tools/oocheck.py, tools/oocheck/reviewed.txt).
+# And (P1) that no probe of the profile build has a line of its own, so the plain build stays the same, byte for byte.
+PROBESRC := $(filter-out src/port/ooprof.c,$(wildcard doom/*.c doom/*.h src/*/*.c src/*/*.h host/*.c host/*.h))
 oocheck: | $(B)
 	python3 -I tools/oocheck.py $(OO2SDK)/bin/cc65 $(B)/oo $(OOFLAGS) -I $(OO2SDK)/include -- $(GAMESRC)
+	@python3 -I tools/oocheck.py --probes $(PROBESRC)
 
 $(B):
 	mkdir -p $(B)

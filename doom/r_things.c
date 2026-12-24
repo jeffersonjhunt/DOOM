@@ -642,11 +642,9 @@ void R_AddSprites (sector_t* sec)
 	spritelights = scalelight[lightnum];
 
     // Handle all things in sector.
-    PROF_PUSH(PR_SPRITES);	/* OO-2: sprite projection, inside the BSP's walk (P1) */
-    for (thing = sec->thinglist ; thing ; thing = thing->snext)
+    PROF_PUSH(PR_SPRITES); for (thing = sec->thinglist ; thing ; thing = thing->snext)	/* OO-2: sprite projection, inside the BSP's walk (P1) */
 	R_ProjectSprite (thing);
-    PROF_POP();
-}
+    PROF_POP(); }
 
 
 //

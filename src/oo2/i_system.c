@@ -245,8 +245,7 @@ void I_Error (char *error, ...)
 {
     va_list	argptr;
 
-    PROF_END();	/* the profile's frames not yet printed (P1): -timedemo ends here */
-    I_ShutdownGraphics ();	/* the screen back to the console first, so the message shows there too (D5) */
+    PROF_END(); I_ShutdownGraphics ();	/* the profile's frames not yet printed (P1: -timedemo ends here); the screen back to the console first, so the message shows there too (D5) */
     va_start (argptr, error);
     printf ("Error: ");
     vprintf (error, argptr);
