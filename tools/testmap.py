@@ -76,7 +76,7 @@ PATHS = [
     # nothing to test: words, the plan, the spikes (built by hand), records
     ("docs/*", NONE), ("reference/*", NONE), ("spikes/*", NONE), (".gitea/*", NONE), (".sdlc/*", NONE),
     ("*.md", NONE), ("LICENSE", NONE), (".gitignore", NONE), (".gitattributes", NONE),
-    ("tools/ooprof.py", NONE), ("tools/bspdepth.py", NONE),
+    ("tools/ooprof.py", NONE), ("tools/bspdepth.py", NONE), ("tools/frameprof.py", NONE),
     ("tools/testmap.py", NONE),  # its self-test runs on every check
     ("Makefile", "makefile"),
     # the port's version and build (D11): d_main.c alone includes it, so it reaches what d_main.c does
@@ -136,8 +136,9 @@ RULES = [
     (r"\$\(B\)/SFX\.BNK", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/mkmusic|\$\(B\)/music/made|MKMUSICSRC", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
-    # run by the gate itself, or by hand: no test of theirs to choose
+    # run by the gate itself, or by hand: no test of theirs to choose; the profile build and its scenes (P1)
     (r"demotest-full|profile|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
+    (r"scene-.*|\$\(P\)/.*", NONE),
     # what every test builds on
     (r"all|card|host|goldens|\$\(WAD\)|\$\(B\)(/.*)?|\$\(OOWAD\)|\$\(GEN\)/actions\.h|\.DELETE_ON_ERROR", ALL),
 ]

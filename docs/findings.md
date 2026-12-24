@@ -921,3 +921,25 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   anyone has a build of its own, so two cards with one number are the same card; a later card raises the build
   first, by a one-line commit. `title.test` checks that the card prints the host's line. Once accepted, the baseline
   is tagged `baseline-1`.
+
+## 29. The profile build (P1, part 1, #17)
+
+- **The counting** is [profile.md](profile.md)'s method: `make PROFILE=1`, each part of requirements.md's table
+  timed by OODOS's `TM_MS`, the timebase's milliseconds. `TM_TICKS` was the plan's word, but its tick is 10 ms, for
+  the same call. Each tick of the clock goes to the part running, so the parts add up to the frame by construction;
+  the check that they do (`tools/frameprof.py`) guards the printing and the reading, and B, the frames that end inside
+  a part, guards the nesting. Planted faults, each caught: a part's time dropped (the parts added up to 4,796 of
+  6,316), a fill's exit left out (B 4,888), a part missing from a line, and a log with no frames lines.
+- **Byte for byte:** without `PROFILE=1` the macros are empty and `DOOM.816` is main's. The first try wasn't: id's
+  `Z_ChangeTag` checks its block and names its line by `__LINE__` (`z_zone.h`), so a line added above a call in
+  `g_game.c` or `r_plane.c` changed a constant in the code. Those two files' changes now keep every line where it
+  was, and the include is in `doomdef.h`.
+- **The counting's cost** (measured, SDK 0.3.0): about 1,120 cycles an entry or exit, `TM_MS`'s system call; 1,000
+  to 1,600 a frame, 4-5% of a frame. Most are the fill's, two for each column or span.
+- **The E3 scene** is E3M6's start: run from each E3 map's start on the host's profile build, turning a circle, it
+  had 20 monsters and 89 sprites in view where the next had 8 and 34 (profile.md, "The scenes").
+- **The build hosts can't build the card yet:** `tools/gate.sh --host` ran the profile card's build on a host, with an
+  x86_64 SDK 0.3.0 and the kit 0.15 overlay (the same files as this machine's, by their sums) and the WAD synced. It
+  compiled and linked, the code banks the same sizes as here, then stopped at the music: the gate's image has no
+  `lame`. That is oocs's image or `tools/gate-host.Dockerfile` to change, not DOOM (docs/BUILD.md, "On a build
+  host").

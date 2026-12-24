@@ -183,6 +183,7 @@ void I_Error (char *error, ...)
 {
     va_list	argptr;
 
+    PROF_END();	/* OO-2: the profile's frames not yet printed (P1): -timedemo ends here */
     // Message first.
     va_start (argptr,error);
     fprintf (stderr, "Error: ");

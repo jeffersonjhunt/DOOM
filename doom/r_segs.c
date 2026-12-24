@@ -110,6 +110,7 @@ R_RenderMaskedSegRange
     int		lightnum;
     int		texnum;
     
+    PROF_PUSH(PR_WALL);	/* OO-2: a masked wall's set-up is a wall's (P1) */
     // Calculate light table.
     // Use different light tables
     //   for horizontal / vertical / diagonal. Diagonal?
@@ -187,6 +188,7 @@ R_RenderMaskedSegRange
 	spryscale += rw_scalestep;
     }
 	
+    PROF_POP();
 }
 
 
@@ -284,7 +286,7 @@ void R_RenderSegLoop (void)
 	    dc_yh = yh;
 	    dc_texturemid = rw_midtexturemid;
 	    dc_source = R_GetColumn(midtexture,texturecolumn);
-	    colfunc ();
+	    PROF_COLUMN(); colfunc (); PROF_POP();	/* OO-2: the fill (P1) */
 	    ceilingclip[rw_x] = viewheight;
 	    floorclip[rw_x] = -1;
 	}
@@ -306,7 +308,7 @@ void R_RenderSegLoop (void)
 		    dc_yh = mid;
 		    dc_texturemid = rw_toptexturemid;
 		    dc_source = R_GetColumn(toptexture,texturecolumn);
-		    colfunc ();
+		    PROF_COLUMN(); colfunc (); PROF_POP();	/* OO-2: the fill (P1) */
 		    ceilingclip[rw_x] = mid;
 		}
 		else
@@ -336,7 +338,7 @@ void R_RenderSegLoop (void)
 		    dc_texturemid = rw_bottomtexturemid;
 		    dc_source = R_GetColumn(bottomtexture,
 					    texturecolumn);
-		    colfunc ();
+		    PROF_COLUMN(); colfunc (); PROF_POP();	/* OO-2: the fill (P1) */
 		    floorclip[rw_x] = mid;
 		}
 		else
@@ -390,6 +392,7 @@ R_StoreWallRange
     if (start >=viewwidth || start > stop)
 	I_Error ("Bad R_RenderWallRange: %i to %i", start , stop);
 #endif
+    PROF_PUSH(PR_WALL);	/* OO-2: wall set-up (P1) */
     
     sidedef = curline->sidedef;
     linedef = curline->linedef;
@@ -742,5 +745,6 @@ R_StoreWallRange
 	ds_p->bsilheight = MAXINT;
     }
     ds_p++;
+    PROF_POP();
 }
 

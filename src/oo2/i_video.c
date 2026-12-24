@@ -196,6 +196,7 @@ void I_FinishUpdate (void)
     uint16_t copy[8];
     unsigned e;
 
+    PROF_PUSH(PR_FLIP);	/* the flip (P1, src/port/ooprof.h) */
     I_SumFrame ();
     Show (VLW_MAP, surf[hidden]);
     vid_vsync ();
@@ -212,6 +213,7 @@ void I_FinishUpdate (void)
 	I_Error ("I_FinishUpdate: the card's COPY: error %u", e);
     hidden ^= 1;
     Map (surf[hidden]);
+    PROF_POP();
 }
 
 void I_SetPalette (byte *palette)

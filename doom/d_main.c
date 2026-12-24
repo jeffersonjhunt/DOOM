@@ -212,6 +212,7 @@ void D_Display (void)
     if (nodrawers)
 	return;                    // for comparative timing / profiling
 		
+    PROF_PUSH(PR_2D);	/* OO-2: the frame but the view and the flip is 2D (P1) */
     redrawsbar = false;
     
     // change the view size if needed
@@ -323,10 +324,12 @@ void D_Display (void)
     if (!wipe)
     {
 	I_FinishUpdate ();              // page flip or blit buffer
+	PROF_POP();
 	return;
     }
     
     // wipe update
+    PROF_PUSH(PR_OTHER);	/* OO-2: the melt is no part of the table (P1) */
     wipe_EndScreen(0, 0, SCREENWIDTH, SCREENHEIGHT);
 
     wipestart = I_GetTime () - 1;
@@ -345,6 +348,8 @@ void D_Display (void)
 	M_Drawer ();                            // menu is drawn even on top of wipes
 	I_FinishUpdate ();                      // page flip or blit buffer
     } while (!done);
+    PROF_POP();
+    PROF_POP();
 }
 
 
@@ -371,6 +376,7 @@ void D_DoomLoop (void)
 
     while (1)
     {
+	PROF_FRAME();	/* OO-2: a frame ends, and the next starts (P1) */
 	// frame syncronous IO operations
 	I_StartFrame ();                
 	

@@ -196,7 +196,7 @@ R_MapPlane
     ds_x2 = x2;
 
     // high or low detail
-    spanfunc ();	
+    PROF_SPAN(); spanfunc (); PROF_POP();	/* OO-2: the fill (P1) */
 }
 
 
@@ -442,7 +442,7 @@ void R_DrawPlanes (void)
 		    angle = (viewangle + xtoviewangle[x])>>ANGLETOSKYSHIFT;
 		    dc_x = x;
 		    dc_source = R_GetColumn(skytexture, angle);
-		    colfunc ();
+		    PROF_COLUMN(); colfunc (); PROF_POP();	/* OO-2: the sky's fill is the planes' (P1) */
 		}
 	    }
 	    continue;

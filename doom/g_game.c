@@ -607,7 +607,7 @@ void G_Ticker (void)
     int		i;
     int		buf; 
     ticcmd_t*	cmd;
-    
+    PROF_PUSH(PR_LOGIC);	/* OO-2: a tic of game logic (P1); on a line of its own, as Z_ChangeTag's line counts */
     // do player reborns if needed
     for (i=0 ; i<MAXPLAYERS ; i++) 
 	if (playeringame[i] && players[i].playerstate == PST_REBORN) 
@@ -745,7 +745,7 @@ void G_Ticker (void)
 	D_PageTicker (); 
 	break; 
     }        
-} 
+    PROF_POP(); } 
  
  
 //

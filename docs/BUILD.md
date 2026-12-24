@@ -92,6 +92,13 @@ make clean
   the same run again.
 - `make profile-draw BLOCKS=N` (D6) does the same with DEMO1 drawn in full, in low detail at view size N
   (`screenblocks`, 3-11; 10 if not given), into `build/profile-drawN.txt`. Each run takes a while: run it alone.
+- **`make PROFILE=1`** (P1) builds `build/prof/DOOM.816`, DOOM counting the time of each part of the frame by the
+  card's clock (`src/port/ooprof.h`), and `make build/prof/doom.img` its card: the plain card with that DOOM in
+  `DOOM.APP`, and the E3 scene's run beside it. Without `PROFILE=1` the build is unchanged, byte for byte. The
+  three scenes, `make scene-e1m1`, `make scene-demo1` and `make scene-e3`, run on it and write their tables into
+  [profile.md](profile.md), which says what each is and how the counting works (`tools/frameprof.py`). Records,
+  not tests: no category runs them. `-ooprof N [S]` (the profile build only) prints the parts every N frames from a
+  level's frame S on.
 - **The tests are in categories** (#45, the owner, 2026-12-20 and 2026-12-21), each run when a change can reach it:
 
   | Category | `make` | What | Time (#45's gate) |
@@ -182,6 +189,33 @@ make clean
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
   library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, types DOOM on the USB keyboard, and ends on the stack report's last word.
 - **Done for a unit** means `make gate` passes, from clean, at the branch's end.
+
+## On a build host
+
+Heavy runs (the gate, the demos drawn, the profile's scenes) go to a build host through oocs's `tools/gate.sh --host
+NAME` (the owner, 2026-12-24; oocs `tools/README.md`, "Running a gate on a host"). The host's name and login are in
+the private settings `gate.sh` reads, never here. It copies this worktree and its repository's `.git` to the host,
+without `build/`, and runs the command there in a container of the session's image, with the root folder's copy of
+`$HOME` as `$HOME`. DOOM needs, besides that:
+
+- **An SDK for the host's CPU** (x86_64) under the host's copy of `$HOME`, with the overlay above, named by
+  `OO2SDK` in the command: there is no path to it in the repo.
+- **The WAD,** by `--sync` of the folder `private` links to; it stays on the host, private, as here.
+- **`lame` in the gate's image,** for the card's music (D9). **The gate's image has none yet** (2026-12-24: the
+  card's build stops at `mkmusic: the LAME encoder, lame, isn't on the PATH`), so until oocs's image or
+  `tools/gate-host.Dockerfile` adds it, nothing that builds a card runs on a host, and those runs stay on this
+  machine.
+
+The command, from the worktree (with the paths of this machine's checkout and the host's SDK):
+
+```
+G=<oocs checkout>/tools
+$G/gate.sh --host NAME --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
+    sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
+```
+
+A scene runs the same way (`make scene-e3`); its table is in the log, and its transcript in the host's copy of
+`build/prof/`, for `tools/frameprof.py --doc` here.
 
 ## The host build and the demos
 

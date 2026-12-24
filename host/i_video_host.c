@@ -74,6 +74,11 @@
 #include "d_event.h"
 #include "d_main.h"
 #include "i_video_host.h"
+#ifdef OO_REF	/* id's doomdef.h, without the profile build's counting (src/port/ooprof.h) */
+#define PROF_PUSH(p)
+#define PROF_POP()
+#define PROF_END()
+#endif
 
 extern int prndindex;
 extern boolean singletics;	/* d_main.c's: -timedemo's one tic a frame */
@@ -242,8 +247,10 @@ void I_StartFrame(void)
         printf("oolevel: loaded\n");
         levelmark = 0;
     }
-    if (quitafter && frames++ >= quitafter)
+    if (quitafter && frames++ >= quitafter) {
+        PROF_END();	/* the profile's frames not yet printed (P1) */
         exit(0);
+    }
 #ifndef OO_REF
     if (gamestate == GS_LEVEL && thinkercap.next)
         I_SettingsTest();	/* -oosettings (host/i_savetest.c, D10) */
@@ -255,6 +262,7 @@ void I_StartFrame(void)
         printf("page fb %08lx\n", (unsigned long)frame);
         return;
     }
+    PROF_PUSH(PR_TEST);	/* the checksums, a save and a load are the profile's test part (P1) */
 #ifndef OO_REF
     I_SaveTest(&tic);	/* the save test's options (host/i_savetest.c, D10): saves, a load, a dump at a tic line */
 #endif
@@ -310,6 +318,7 @@ void I_StartFrame(void)
     }
     printf("tic %lu gt %ld rnd %d prnd %d mobjs %d sum %08lx fb %08lx\n", tic++, (long)gametic, rndindex, prndindex, n,
            (unsigned long)done(&h), (unsigned long)frame);
+    PROF_POP();
 }
 
 /* The frame just drawn, before it is shown: its checksum, with the palette, for the next tic line */
@@ -319,9 +328,11 @@ void I_SumFrame(void)
 
     if (summing <= 0)	/* only with -oosum or DOOMSUM */
         return;
+    PROF_PUSH(PR_TEST);
     words(&f, screens[0], (int32_t)SCREENWIDTH * SCREENHEIGHT);
     words(&f, Shown(), 768);
     frame = done(&f);
+    PROF_POP();
 }
 
 /* The palette id asked for, as id gave it (before any gamma): the checksum's */

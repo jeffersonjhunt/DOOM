@@ -1,11 +1,17 @@
-"""mkdemo: a scripted run of E1M2 as a DOOM 1.9 demo, for the save test (D10, #15).
+"""mkdemo: a scripted run of E1M2 as a DOOM 1.9 demo, for the save test (D10, #15); and the profile's E3 scene (P1).
 
     python3 -I tools/mkdemo.py OUT.lmp [TICS]
+    python3 -I tools/mkdemo.py --e3 OUT.lmp
 
 The WAD has no demo of E1M2, so this writes one: TICS (default 1,000) of the player running, turning, strafing,
 pressing use and firing, chosen by a fixed seed, so the file is the same each time. It is the port's own data, made by
 code, not from the WAD. It is played like id's demos (-timedemo NAME, with NAME.lmp in the current folder), and only
 has to be the same run each time, on the host and the card: what it bumps into on the way is its test.
+
+With --e3 it writes the profile's busy E3 room (P1, #17, docs/profile.md): E3M6, Mount Erebus, on ultra-violence,
+from its start, where the view takes in more monsters and sprites than any other E3 map's start: the player turns a
+little to the right (11 tics), fires the pistol twice, which wakes the monsters, and stands while they come on. The
+scene saves at tic line E3SAVE and draws the E3FRAMES tics after it, and the demo ends there.
 
 The format is id's (g_game.c, G_DoPlayDemo and G_ReadDemoTiccmd): 13 bytes of header (version 109, skill, episode,
 map, deathmatch, respawn, fast, nomonsters, the console player, four players in game), then 4 bytes a tic (forward,
@@ -15,6 +21,16 @@ import sys
 
 SKILL = 3                   # ultra-violence: the most monsters, for targets to chase
 BT_ATTACK, BT_USE = 1, 2
+E3SAVE, E3FRAMES = 150, 35  # the profile's E3 scene (P1): the Makefile's E3SAVE is this
+
+
+def e3scene():
+    out = []
+    for t in range(E3SAVE + E3FRAMES):
+        turn = -2 & 0xFF if t < 11 else 0                       # about 31 degrees right: the most monsters in view
+        buttons = BT_ATTACK if 11 <= t < 19 and t % 4 < 2 else 0  # two shots
+        out.append(bytes((0, 0, turn, buttons)))
+    return b"".join(out)
 
 
 def ticcmds(tics):
@@ -40,7 +56,11 @@ def ticcmds(tics):
 
 
 def main(argv):
-    if len(argv) not in (2, 3):
+    if len(argv) == 3 and argv[1] == "--e3":
+        with open(argv[2], "wb") as f:
+            f.write(bytes((109, SKILL, 3, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0)) + e3scene() + b"\x80")
+        return 0
+    if len(argv) not in (2, 3) or argv[1].startswith("-"):
         sys.exit(__doc__)
     tics = int(argv[2]) if len(argv) == 3 else 1000
     head = bytes((109, SKILL, 1, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0))
