@@ -60,5 +60,16 @@
       "coordinator": "claude-coord",
       "builder": "claude-builder"
     }
+  },
+  "units": {
+    "D11": {
+      "text": "D11, the software baseline (#16): accepted by the owner 2026-12-24; merged as 67c53c1 (pull request #57); tagged baseline-1",
+      "issue": "16",
+      "pr": "57",
+      "merge_commit": "67c53c1",
+      "tag": "baseline-1",
+      "accepted": "by the owner, 2026-12-24",
+      "at": "2026-12-24T02:38:21Z"
+    }
   }
 }
