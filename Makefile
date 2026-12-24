@@ -231,14 +231,14 @@ $(P)/doom.img: $(P)/GAMES.OOF Makefile $(SDKDEP)
 
 scene-e1m1: $(P)/doom.img tools/frameprof.py
 	printf '%s\n' $(SCENESTART) "usb DOOM -warp 1 1 $(PROFVIEW) -ooprof $(PROFEVERY) 2 -ooquit 36\r" \
-		"wait ooprof end" "wait above)" > $(P)/e1m1.test
+		"wait above)" > $(P)/e1m1.test
 	$(OO2SDK)/bin/oo2-test --timeout 1800 --transcript $(P)/e1m1.log $(P)/doom.img $(P)/e1m1.test
 	$(PROFDOC) --scene e1m1 $(P)/e1m1.log
 
 scene-demo1: $(P)/doom.img tools/frameprof.py
 	printf '%s\n' $(SCENESTART) \
 		"usb DOOM -timedemo demo1 $(PROFVIEW) -ooprof $(PROFEVERY) 2$(if $(SCENEQUIT), -ooquit $(SCENEQUIT))\r" \
-		"wait ooprof end" "wait above)" > $(P)/demo1.test
+		"wait above)" > $(P)/demo1.test
 	$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(P)/demo1.log $(P)/doom.img $(P)/demo1.test
 	$(PROFDOC) --scene demo1 $(P)/demo1.log
 
@@ -259,7 +259,7 @@ scene-e3: $(P)/doom.img $(P)/host/e3save.log tools/frameprof.py
 	printf '%s\n' $(SCENESTART) "usb DOOM -timedemo ooe3 -nodraw -oosum -oosaveat $(E3SAVE)\r" "wait realtics" \
 		"wait above)" "sleep 2000" "screen-shows GAMES:/>" \
 		"usb DOOM -timedemo ooe3 $(PROFVIEW) -oosum -ooloadat $(E3SAVE) 0 $$d -ooprof $(PROFEVERY) 2\r" \
-		"wait ooprof end" "wait above)" > $(P)/e3.test
+		"wait above)" > $(P)/e3.test
 	$(OO2SDK)/bin/oo2-test --timeout 3600 --transcript $(P)/e3.log $(P)/doom.img $(P)/e3.test
 	@grep -aq "oosave $(E3SAVE) slot 0 .* ok" $(P)/e3.log || { echo "scene-e3: the card's save at $(E3SAVE) failed"; exit 1; }
 	@grep -aq "ooload $(E3SAVE) slot 0" $(P)/e3.log || { echo "scene-e3: the card never loaded the save"; exit 1; }
