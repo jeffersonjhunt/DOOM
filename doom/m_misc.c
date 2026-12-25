@@ -121,7 +121,7 @@ static unsigned OO_Piece (void* buf, int32_t done, int32_t length)
 int32_t M_Read (int handle, void* buf, int32_t length)
 {
     int32_t	done;
-    int		n;
+    ssize_t	n;	/* OO-2: read's count, 32 bits from oocc 1.13 */
 
     for (done = 0; done < length; done += n)
     {
@@ -135,7 +135,7 @@ int32_t M_Read (int handle, void* buf, int32_t length)
 int32_t M_Write (int handle, void* buf, int32_t length)
 {
     int32_t	done;
-    int		n;
+    ssize_t	n;	/* OO-2: write's count, 32 bits from oocc 1.13 */
 
     for (done = 0; done < length; done += n)
     {
