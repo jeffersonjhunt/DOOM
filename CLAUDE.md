@@ -1,5 +1,7 @@
 # One Off Doom: working here
 
+## What this is
+
 This is a port of id Software's linuxdoom-1.10 to the OO-2 under OODOS 2.x, in C and 65816 assembly, built with the
 OO-2 SDK. It is also the OO-2's **requirements engine**: the port runs in software first, then moves onto each new
 capability of the machine as it lands ([docs/requirements.md](docs/requirements.md)).
@@ -7,6 +9,14 @@ capability of the machine as it lands ([docs/requirements.md](docs/requirements.
 The spec is [spec.md](spec.md), and the units are in [PLAN.md](PLAN.md). The research is in
 [docs/findings.md](docs/findings.md). Start with the spec, then oocs's `docs/oo2-development.md` and the OODOS 2.x
 Programmer's Guide.
+
+- **Done** is One Off Doom 1.0: the game on the OO-2 with sound and music, at 30 frames a second, on the machine's
+  own capabilities (PLAN.md, phase C).
+- **Out of scope:** publishing the WAD or anything made from it; changing an OOCS repository from here.
+- **Stage:** open for extension, closed for change, as in oocs. Nothing of One Off Doom has been published: the
+  software baseline (the tag `baseline-1`) was a private card for the owner. So anything here may still change.
+- **Source of truth:** [spec.md](spec.md) for what the port must do, id's reference build for what DOOM does (the
+  demos must sync), and the DOOM board for what is planned and decided.
 
 ## Where things are
 
@@ -63,12 +73,15 @@ Programmer's Guide.
 - **A pixel test that compares nothing fails.** Check that the sampled points differ in colour.
 - **Test by category** (#45): `make check` as you go, the categories the diff selects; `make gate`, every category
   from clean, once at the branch's end, before claiming a unit ([docs/BUILD.md](docs/BUILD.md)).
+- **What the gate takes:** `make gate` from clean took 34 minutes at #45 and 45.5 minutes at D11 (#16);
+  `make demotest-full`, for a milestone only, 73 minutes as three emulators side by side on a build host. Reported,
+  not pinned. A run well past these is said to the owner, with what it waited on.
 - **A missing WAD fails the test.** It never skips. A worktree has no `private/`, so link it with one directory
   symlink.
 - **On any test failure: stop,** write down what failed and the fix you propose, and ask before changing code or
   tests.
 
-## SDLC
+## How work is run, and how it reaches the owner
 
 The lifecycle is the **`sdlc` skill**. The port as a whole is a campaign: its record is `.sdlc/campaign.json`.
 Each unit is tier `undeployed`: it builds files that are verified in the emulator, and ships nothing to a runtime.
@@ -87,4 +100,23 @@ roles.coordinator: claude-coord
 roles.builder: claude-builder
 release.merge_by: host
 verify.require_negative: true
+skill.min_version: 1.6.1
+setup.roles: coordinated
+setup.model: oocs
+milestone.current: Requirements
+setup.accepted: 2026-12-25
 <!-- sdlc:end -->
+
+### What is copied from the model, oocs
+
+- **Modelled on oocs** (`setup.model`). Copied from it: tracking on a Gitea board with issues, templates and the
+  owner's decisions quoted; the two agents' accounts and the coordinator and builder roles; the owner merging pull
+  requests into a protected `main`; heavy runs through oocs's `tools/gate.sh --host`; acceptance cards with a beta
+  build number. Left out: release trains (a unit merges by itself; there is one campaign), the assets site (nothing
+  is published), and the family's pins. Not copied at first, and corrected on 2026-12-24 (#16): the builders.
+- **Where it stands** (`milestone.current`): the board's milestones are Software baseline (done, accepted
+  2026-12-24), **Requirements** (P1 and P2, now) and One Off Doom 1.0 (X1 to X7). Move the setting, and harvest
+  (the skill's `references/harvest.md`), when a milestone closes.
+- **How a build reaches the owner:** a card image in the workspace's `images/` folder for each pull request and
+  milestone (above), and for a milestone an acceptance card with its build number and a list of what to try, on
+  the unit's issue. The owner merges; that is the acceptance of a pull request.
