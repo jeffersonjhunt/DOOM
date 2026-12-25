@@ -22,13 +22,22 @@ plan gets fixed. Facts about the machine are in [docs/findings.md](docs/findings
 
 ## The screen
 
-- **Default:** the tile layer at 320×240 with 8 bits per pixel, doubled to 640×480. The 16×16 tiles are numbered
-  column-major, so a screen column is a stride-16 run ([findings §5](docs/findings.md#5-video-the-video-card-93)).
-  DOOM's 320×200 sits inside it, letterboxed, with 20 rows of the border colour above and below. Two frame buffers
-  are flipped at vertical blank.
-- **The palette:** `PLAYPAL`'s 14 palettes, quantised to 12 bits at build time. A flash is one `vid_palset`.
+As built at D5 (issue 10; `src/oo2/i_video.c`). It replaces the tile layer of spike S2 that this section described
+until 2026-12-25, which the port never used.
+
+- **Default:** two 320×240 surfaces on the video card, 8 bits per pixel, each mapped at the start of a 64 KB bank
+  with a pitch of exactly 320. Layer 0 shows one of them as bitmap 256 with the WIDE bit: 320 pixels across,
+  doubled, on the card's 640×480 screen (requirement V1; OODOS 2.15 and kit `oo2/0.15`). DOOM's 320×200 is the
+  surface's rows 0-199, centred by the layer's vertical scroll, with 20 black rows above and below.
+- **The flip:** DOOM draws straight into the hidden surface, which `screens[0]` points at, so none of id's drawing
+  changes. `I_FinishUpdate` shows it at vertical blank, and the card then copies it into the other surface (COPY):
+  id expects the screen to keep the last frame.
+- **The palette:** id's `PLAYPAL` palette in use, through id's gamma table, written as the card's 12-bit entries
+  when the game sets it. A flash is one `vid_palset`.
 - **The 2D screens** (title, menus, status bar, intermission, finale, automap) are drawn by DOOM's `V_` routines into
-  the same buffer. Card commands (FILL, COPY) may replace the copies where they measure faster.
+  the same surface. A full-screen picture with a file of its own in `DOOM.APP` is loaded by the card from that
+  file (`vid_fload`, by DMA) and copied onto the screen by the card; the others are decoded from the WAD. The melt
+  wipe is drawn by the card's COPY ([PLAN.md](PLAN.md), D5).
 
 ## Rules of the platform
 
