@@ -8,7 +8,9 @@ that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
   - a signed constant overflowing;
   - a pointer converted to an int, which loses its bank, or an int to a pointer;
   - a pointer converted to a pointer of another type ("Incompatible pointer conversion"): where an int is 16 bits
-    and id's was 32, an int* given for a fixed_t* (dirtybox, #64) reads and writes twice the int's bytes;
+    and id's was 32, an int* given for a fixed_t* (dirtybox, #64) reads and writes twice the int's bytes. Like every
+    rule here it covers id's game code only (doom/*.c but doom/i_*.c), not the port's own C (doom/i_*.c, src/oo2,
+    src/port): extending it is issue 68;
   - a comparison oocc finds always true or always false: under oocc an enum (id's boolean too, doomtype.h) is a byte
     where its values fit one, so a test such as animdefs' istexture != -1 can never end;
   - a printf or I_Error format that doesn't fit its argument, or lacks one: %i given a long prints the wrong number (#50).

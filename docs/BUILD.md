@@ -227,7 +227,8 @@ make oocheck    # every game file compiled with oocc (-W +port32): no error, no 
 - Each tic's line hashes the game state and the last frame drawn with its palette, so the renderer is compared too.
 - `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
   to or from an `int`, a pointer given where one of another type is wanted ("Incompatible pointer conversion": an
-  `int*` for a `fixed_t*` reads and writes twice the `int`'s bytes, findings §31), a comparison oocc finds always
+  `int*` for a `fixed_t*` reads and writes twice the `int`'s bytes, findings §31; like the rest, only in id's game
+  code, not the port's own C in `doom/i_*.c`, `src/oo2` and `src/port`, which is issue 68), a comparison oocc finds always
   true or false, and a printf or `I_Error` format that doesn't fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
   fits; an entry no warning matches fails too. A reviewed line covers the lines after it in the same statement, up
   to three, but not past a whole `if`, `while`, `for` or `else` head. From oocc 1.13 port32 warns too of a value

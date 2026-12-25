@@ -978,7 +978,7 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **The bug:** `v_video.c` declared `int dirtybox[4]`, and `V_MarkRect` passes it to `M_AddToBox`, which takes a
   `fixed_t*`. Under oocc that is 8 bytes written as four 32-bit values, so every `V_MarkRect` wrote the box's left
   and right edges into the 8 bytes after it. id's `int` was 32 bits, so id never saw it. Since D1; found by #61's
-  review. Now `fixed_t dirtybox[4]`; the data bank has 8 bytes less.
+  review. Now `fixed_t dirtybox[4]`; the array is 16 bytes now, 8 more of the data bank.
 - **What lay there:** the labels (`build/DOOM.lbl`) and `v_video.s`'s BSS put `usegamma` (2 bytes) right after
   `dirtybox`, then `oopages[0]` (its `lump`, 2 bytes, and `data`, 4). The left edge, the smallest x marked, went
   into `usegamma` and `oopages[0].lump`; the right edge, the largest, into `oopages[0].data`.
@@ -991,4 +991,5 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   the card is never cached there): no visible effect. The demos and goldens run at gamma 0, so no test saw it.
 - **The check:** oocc warned of it, "Incompatible pointer conversion to 'long *' from 'int *'", and `make oocheck`
   only counted it. It fails on that warning now. The two at `V_MarkRect` were the only ones in the game code, and in
-  all of `DOOM.816`'s 71 files.
+  all of `DOOM.816`'s 71 files. The rule covers id's game code only (`doom/*.c` but `doom/i_*.c`), not the port's
+  own C (`doom/i_*.c`, `src/oo2`, `src/port`): extending it is issue 68.

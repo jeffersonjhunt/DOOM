@@ -12,7 +12,8 @@
 #   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
 #   make hosttest   the host build's demos against the goldens, tic for tic
 #   make savetest   games saved and loaded on the host build play on exactly as they would have (D10)
-#   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits or a wrong format
+#   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits, a wrong format or a pointer
+#                   of the wrong type
 #   make proftest   the profile build links, and tools/frameprof.py passes its self-test (P1)
 #   make PROFILE=1  build/prof/DOOM.816: DOOM counting the time of each part of the frame (P1, docs/profile.md);
 #                   make scene-e1m1, scene-demo1, scene-e3: the profile's three scenes on its card
@@ -508,8 +509,9 @@ savetest: $(B)/host/doom $(B)/host/doom-buf1k $(B)/OOE1M2.lmp $(OOWAD) $(WAD) to
 	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
 	python3 -I tools/savetest.py $(B)/host/savetest $(B)/host/wad $(B)/OOE1M2.lmp $(B)/host/doom $(B)/host/doom-buf1k
 
-# Every game file compiled with oocc; fails on errors, on warnings that mean lost bits or a wrong printf format, and on
-# a port32 warning or a reviewed entry not accounted for (tools/oocheck.py, tools/oocheck/reviewed.txt).
+# Every game file compiled with oocc; fails on errors, on warnings that mean lost bits, a wrong printf format or a
+# pointer of the wrong type, and on a port32 warning or a reviewed entry not accounted for (tools/oocheck.py,
+# tools/oocheck/reviewed.txt).
 # And (P1) that no probe of the profile build has a line of its own, so the plain build stays the same, byte for byte.
 PROBESRC := $(filter-out src/port/ooprof.c,$(wildcard doom/*.c doom/*.h src/*/*.c src/*/*.h host/*.c host/*.h))
 oocheck: | $(B)
