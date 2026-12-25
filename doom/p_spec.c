@@ -183,6 +183,8 @@ void P_InitPicAnims (void)
 	lastanim->speed = animdefs[i].speed;
 	lastanim++;
     }
+    if (M_CheckParm ("-ooanims"))	/* OO-2: a test option: how many it set up (make hosttest, tools/animcount.py) */
+	printf ("ooanims %i\n", (int)(lastanim - anims));
 	
 }
 

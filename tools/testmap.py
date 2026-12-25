@@ -111,6 +111,7 @@ PATHS = [
     ("tools/mkpages.py", cats("screen", "cards")),
     ("tools/mkcardtests.py", cats("cards")), ("test/sight.test", cats("cards")),
     ("tools/smoke.py", cats("logic")), ("tools/sfxsum.py", cats("logic")), ("tools/demosum.py", cats("logic", "host")),
+    ("tools/animcount.py", cats("host")),
     ("tools/oocheck.py", cats("static")), ("tools/oocheck/*", cats("static")),
     # the profile (P1): its tool's self-test and fixture, and the profile build's link, in proftest
     ("tools/frameprof.py", cats("static")), ("test/frameprof.log", cats("static")),

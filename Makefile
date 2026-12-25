@@ -466,8 +466,9 @@ goldens: $(B)/goldens/demo1.sum
 $(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) host/i_video_host.h $(WAD) | $(B)
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
-# The three demos on the host build, each compared with the goldens on every tic.
-hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
+# The three demos on the host build, each compared with the goldens on every tic. And (#61) the animated textures and
+# flats: as many set up as id's animdefs table and the WAD give (tools/animcount.py).
+hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log tools/animcount.py
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
 	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
@@ -486,6 +487,9 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 	@echo "== the ten pages"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
 		-oopage $(PAGES) 2>&1 | grep '^oopage ' > $(B)/host/pages.sum; \
 		diff $(B)/goldens/pages.sum $(B)/host/pages.sum && echo "$$(wc -l < $(B)/host/pages.sum) pages match"
+	@echo "== the animations"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
+		-ooanims -ooquit 1 > $(B)/host/anims.log 2>&1; \
+		python3 -I tools/animcount.py doom/p_spec.c $(B)/host/anims.log $(WAD) $(OOWAD)
 
 # Saves (D10, #15): a game saved and loaded plays on exactly as it would have, tic for tic, on the host build and on
 # it built with a 1 KB save buffer, so each save is written and read in many pieces (tools/savetest.py): E1M2 by
