@@ -957,3 +957,19 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   compiled and linked, the code banks the same sizes as here, then stopped at the music: the gate's image has no
   `lame`. That is oocs's image or `tools/gate-host.Dockerfile` to change, not DOOM (docs/BUILD.md, "On a build
   host").
+
+## 30. SDK 0.6.0: oocc 1.13, and `boolean` a `_Bool` (#61)
+
+- **The library's file calls** (requirement C6) replace `src/oo2/posix.c`; `read` and `write` give a 32-bit `ssize_t`,
+  kept in one (`m_misc.c`, `m_menu.c`).
+- **port32's new warning** (C5) found eleven stores into a one-byte enum in id's code, each fitting (reviewed in
+  `tools/oocheck/reviewed.txt`), and one in the port's (`src/port/oodata.c`, a sprite number from the port's PWAD).
+- **`typedef _Bool boolean`** (C3, the owner, 2026-12-25): each store is 0 or 1, so none can lose a flag in its low
+  byte. Three of id's fields held a third value, which a `_Bool` makes 1:
+  - `spriteframe_t.rotate`: -1, from `R_InitSprites`' memset, for a frame with no patches; now a `signed char`;
+  - `animdef_t.istexture`: -1 ends the animations' table. As a `_Bool` the walk stops at the first texture, and only
+    the flats animate. Now a `signed char`, and the host category checks the count (`tools/animcount.py`: 13 on the
+    registered WAD);
+  - `deathmatch`: 2 for `-altdeath`, in a demo's header and the net game's start too. Now an `int`, as
+    `weaponowned` is.
+

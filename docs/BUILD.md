@@ -103,7 +103,7 @@ make clean
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
-  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; games saved and loaded play on exactly | 36 s, 1 min |
+  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; the animated textures and flats, as many as id's table and the WAD give (`tools/animcount.py`, #61); games saved and loaded play on exactly | 36 s, 1 min |
   | logic | `demotest`, `cardsavetest` | the smoke test: the three demos on the card, tic for tic, drawn in windows; an E1M2 save on the card loads and plays on exactly | 26 min, 4.3 min |
   | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | hours |
 
@@ -170,6 +170,7 @@ make clean
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
+  `-ooanims` prints how many animations `P_InitPicAnims` set up (`ooanims N`, #61);
   `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`; `-oohold N [FILE]`
   stops at frame N + 1's start: the host writes frame N and its palette as shown to FILE, and the card keeps it on
   the screen; `-ookey F K` posts key K down at frame F and up at F + 1. `-oodetail D` and `-ooblocks N` (the port only,
