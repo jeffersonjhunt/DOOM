@@ -188,25 +188,26 @@ make clean
 
 ## On a build host
 
-Heavy runs (the gate, the demos drawn, the profile's scenes) go to a build host through oocs's `tools/gate.sh --host
-NAME` (the owner, 2026-12-24; oocs `tools/README.md`, "Running a gate on a host"). The host's name and login are in
-the private settings `gate.sh` reads, never here. It copies this worktree and its repository's `.git` to the host,
-without `build/`, and runs the command there in a container of the session's image, with the root folder's copy of
-`$HOME` as `$HOME`. DOOM needs, besides that:
+Heavy runs (the gate, the demos drawn, the profile's scenes) go to a build host through the fleet's gate tool,
+`~/.config/sdlc/tools/gate.sh --host NAME` (the owner, 2026-12-24; the `README.md` beside it, "Running a gate on a
+host"). It is installed on every machine with the skills, and was oocs's `tools/gate.sh` until 2026-12-25: no clone
+of oocs is needed to run it. The host's name and login are in the private settings `gate.sh` reads, never here. It
+copies this worktree and its repository's `.git` to the host, without `build/`, and runs the command there in a
+container of the session's image, with the root folder's copy of `$HOME` as `$HOME`. DOOM needs, besides that:
 
 - **An SDK for the host's CPU** (x86_64, the version pinned above) under the host's copy of `$HOME`, named by
   `OO2SDK` in the command: there is no path to it in the repo.
 - **The WAD,** by `--sync` of the folder `private` links to; it stays on the host, private, as here.
 - **`lame` in the gate's image,** for the card's music (D9). **The gate's image has none yet** (2026-12-24: the
-  card's build stops at `mkmusic: the LAME encoder, lame, isn't on the PATH`), so until oocs's image or
-  `tools/gate-host.Dockerfile` adds it, nothing that builds a card runs on a host, and those runs stay on this
-  machine.
+  card's build stops at `mkmusic: the LAME encoder, lame, isn't on the PATH`). The image is built from the
+  `gate-host.Dockerfile` beside the installed tool (code-monkeys `007/fleet/tools/gate-host.Dockerfile`), so this
+  is now a need for the fleet's gate tool, not for oocs. Until that file or the session's image adds `lame`,
+  nothing that builds a card runs on a host, and those runs stay on this machine.
 
-The command, from the worktree (with the paths of this machine's checkout and the host's SDK):
+The command, from the worktree (with the path of the host's SDK):
 
 ```
-G=<oocs checkout>/tools
-$G/gate.sh --host NAME --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
+~/.config/sdlc/tools/gate.sh --host NAME --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
     sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
 ```
 
