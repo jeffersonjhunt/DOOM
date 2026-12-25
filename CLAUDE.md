@@ -7,8 +7,8 @@ OO-2 SDK. It is also the OO-2's **requirements engine**: the port runs in softwa
 capability of the machine as it lands ([docs/requirements.md](docs/requirements.md)).
 
 The spec is [spec.md](spec.md), and the units are in [PLAN.md](PLAN.md). The research is in
-[docs/findings.md](docs/findings.md). Start with the spec, then oocs's `docs/oo2-development.md` and the OODOS 2.x
-Programmer's Guide.
+[docs/findings.md](docs/findings.md). Start with the spec, then the SDK's development guide (its `README.txt` names
+it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
 
 - **Done** is One Off Doom 1.0: the game on the OO-2 with sound and music, at 30 frames a second, on the machine's
   own capabilities (PLAN.md, phase C).
@@ -31,10 +31,13 @@ Programmer's Guide.
     avaialbe on the website or in a "release" version." So tests and local cards use it freely, but neither it nor a
     card that carries it goes on a website or into a release.
 - **The SDK:** `OO2SDK`, at the version pinned in the README ([docs/BUILD.md](docs/BUILD.md)).
-- **The OOCS repos** (`oocs`, `oodos`, `oo-2`, `oocc`, `ooap`, `ooe-6502`) are for reading only, at `origin/main`.
-  Never commit to them from here. When the port needs something from them, it goes on this repo's issue for the
-  need, with a link to [docs/requirements.md](docs/requirements.md). Then stop for the owner, who files it in the
-  other repo.
+- **The OOCS repos** (`oocs`, `oodos`, `oo-2`, `oocc`, `ooap`, `ooe-6502`) are the platform's own projects. **No
+  clone of them is kept beside this one** (the owner, 2026-12-25): the port's dependency is the SDK, and it builds
+  and tests with the SDK only. What the port needs to know about the platform comes from the SDK (its development
+  guide, headers and README); a file of theirs can still be read from the forge when a question needs it. Never
+  commit to them from here. When the port needs something from them, it goes on this repo's issue for the need,
+  written ready to file, with a link to [docs/requirements.md](docs/requirements.md). Then stop for the owner, who
+  files it in the other repo.
 
 ## Where work is tracked
 
@@ -106,9 +109,12 @@ release (X7) go to the owner for acceptance before they are called done.
 **The coordinator only coordinates; builders build** (the owner, 2026-12-24). `claude-coord` plans, briefs and
 checks the builders and talks to the owner; a unit's code, tests and docs are built by a builder (`claude-builder`)
 from the coordinator's brief; reviews are done by read-only reviewers, who change nothing. Heavy runs (the gate, the
-demos drawn, the profile's scenes) go to a build host through oocs's `tools/gate.sh --host` (the owner, 2026-12-24;
-[docs/BUILD.md](docs/BUILD.md#on-a-build-host)). Nothing that builds a card can run that way yet: the gate's image
-has no `lame`, an open need on issue 1's list, so until it has, those runs stay on this machine.
+demos drawn, the profile's scenes) go to a build host through the fleet's gate tool, installed on every machine:
+`~/.config/sdlc/tools/gate.sh --host` (the owner, 2026-12-24; [docs/BUILD.md](docs/BUILD.md#on-a-build-host)). It
+was oocs's `tools/gate.sh` until 2026-12-25; no clone of oocs is needed to run it. Nothing that builds a card can
+run that way yet: the gate's image has no `lame`, an open need on issue 1's list (now a need for the fleet's gate
+tool, whose `gate-host.Dockerfile` the image is built from, not for oocs), so until it has, those runs stay on this
+machine.
 
 <!-- sdlc:begin -->
 tracker: gitea
@@ -120,6 +126,7 @@ skill.min_version: 1.6.1
 setup.roles: coordinated
 setup.model: oocs
 milestone.current: Requirements
+harvest.last: Software baseline
 setup.accepted: 2026-12-25
 <!-- sdlc:end -->
 
@@ -127,9 +134,10 @@ setup.accepted: 2026-12-25
 
 - **Modelled on oocs** (`setup.model`). Copied from it: tracking on a Gitea board with issues, templates and the
   owner's decisions quoted; the two agents' accounts and the coordinator and builder roles; the owner merging pull
-  requests into a protected `main`; heavy runs through oocs's `tools/gate.sh --host`; acceptance cards with a beta
-  build number. Left out: release trains (a unit merges by itself; there is one campaign), the assets site (nothing
-  is published), and the family's pins. Not copied at first, and corrected on 2026-12-24 (#16): the builders.
+  requests into a protected `main`; heavy runs through `gate.sh --host` (oocs's `tools/gate.sh` then, the fleet's
+  `~/.config/sdlc/tools/gate.sh` since 2026-12-25); acceptance cards with a beta build number. Left out: release
+  trains (a unit merges by itself; there is one campaign), the assets site (nothing is published), and the
+  family's pins. Not copied at first, and corrected on 2026-12-24 (#16): the builders.
 - **Where it stands** (`milestone.current`): the board's milestones are Software baseline (done, accepted
   2026-12-24), **Requirements** (P1 and P2, now) and One Off Doom 1.0 (X1 to X7). Move the setting, and harvest
   (the skill's `references/harvest.md`), when a milestone closes.
