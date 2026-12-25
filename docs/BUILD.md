@@ -227,9 +227,13 @@ make oocheck    # every game file compiled with oocc (-W +port32): no error, no 
 - `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
   to or from an `int`, a comparison oocc finds always true or false, and a printf or `I_Error` format that doesn't
   fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
-  fits; an entry no warning matches fails too. From oocc 1.13 port32 warns too of a value stored into a one-byte enum
-  (requirement C5): an `int`'s store is a port32 warning, and a constant out of range is counted. A value stored
-  into a `boolean` still has no check. The game code was checked by clang too, `make audit16`, until #50.
+  fits; an entry no warning matches fails too. A reviewed line covers the lines after it in the same statement, up
+  to three, but not past a whole `if`, `while`, `for` or `else` head. From oocc 1.13 port32 warns too of a value
+  stored into a one-byte enum (requirement C5), an `int` or a constant out of range, and each fails like the rest.
+  Under `_Bool` (C3, #61) a `boolean` store loses no flag, but the risk runs the other way: a field meant to hold a
+  third value (-1 or 2) is made 1, and no check finds it; the three such fields were found by review (findings
+  §30). It reads only id's game code (`doom/*.c` except the platform's `i_*.c`): the port's own C (`src/`, `host/`)
+  isn't checked for port32. The game code was checked by clang too, `make audit16`, until #50.
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with

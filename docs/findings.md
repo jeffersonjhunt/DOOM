@@ -730,8 +730,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   into a one-byte enum (an `int` or a constant out of range): seven such lines when audit16 was retired, each fixed
   or reviewed. And a narrowing cast not widened again (four): the cast says the narrowing is meant, but it still
   drops the high bits. port32 leaves both alone by design. The first is the port's own risk, as the host's enum is an
-  `int`: requirement C5 asks oocc for it. oocc 1.13 warns of the enum stores (#61); a `boolean` store still goes
-  unchecked.
+  `int`: requirement C5 asks oocc for it. oocc 1.13 warns of the enum stores (#61). Under `_Bool` a
+  `boolean` store loses nothing, but a field meant to hold a third value is made 1, and no check finds that (§30).
 - **Docker** is still needed by `make goldens`, which builds the reference in an i386 image.
 
 ## 24. The renderer: column drawers in assembly, low detail (D6, #11)
@@ -829,7 +829,7 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **Lost events** (D9's review, D9-1): a lost TRACK would have left DOOM holding a stream the card had closed, and
   the song would have stopped looping. After any loss DOOM asks each stream's state (`STREAM_STATUS`), lets go of
   one closed or played out, and queues the next pass if none is.
-- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (0.6.0's too) (its `osl_ptr` gets no place for A), so `i_sound.c` makes
+- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (0.6.0's too: its `osl_ptr` gets no place for A), so `i_sound.c` makes
   that call with `os_call` (F4).
 - **The counters:** the songs started, and a sum of their numbers, match the host's on all three demos (one song
   each, its number the sum: E1M5's, E2M2's and E3M5's). On the card each song played, and looped as it should: DEMO1

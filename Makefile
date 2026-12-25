@@ -360,7 +360,8 @@ SMOKEWIN := 35
 COM1PROMPT := SYSTEM:/>
 # A test waits for COM1's prompt, then checks the screen's shell is at its own (GAMES:/>, where DOOM.APP is)
 # before it types: COM1's terminal and the screen's start apart, and the screen's shows its prompt between 200 and
-# 500 ms after COM1's (SDK 0.3.0), so each test sleeps 1 s.
+# 500 ms after COM1's (measured on SDK 0.3.0), so each test sleeps 1 s; the sleep holds on 0.6.0, where every card test
+# passes with it (#61).
 # I_Error's messages, as fail lines: not "fail Error:", which -timedemo's end matches ("Error: timed N gametics")
 DOOMERRORS := "fail Error: Z_" "fail Error: W_" "fail Error: R_" "fail Error: P_" "fail Error: V_" "fail Error: I_" \
 	"fail Error: G_" "fail Error: M_" "fail Error: S_"
