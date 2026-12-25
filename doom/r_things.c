@@ -250,7 +250,7 @@ void R_InitSpriteDefs (char** namelist)
 	{
 	    switch ((int)sprtemp[frame].rotate)
 	    {
-	      case (boolean)-1:	/* OO-2: memset's -1 as a boolean holds it (doomtype.h) */
+	      case -1:	/* OO-2: memset's -1, which rotate holds as a signed char (r_defs.h) */
 		// no rotations were found for that frame at all
 		I_Error ("R_InitSprites: No patches found "
 			 "for %s frame %c", namelist[i], frame+'A');

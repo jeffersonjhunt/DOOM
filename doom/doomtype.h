@@ -31,11 +31,11 @@
 #ifdef __cplusplus
 typedef bool boolean;
 #else
-/* OO-2: a byte, holding 0 or 1, on both builds. oocc makes id's enum {false, true} a byte anyway, and its bool (like
- * any typedef) can't turn a non-zero value into 1 as C99's _Bool does: so each store of a value that may be neither
- * is written (x) != 0. No check finds one that isn't (requirement C5, #50). When oocc has a C99 _Bool: typedef _Bool
- * boolean. */
-typedef unsigned char boolean;
+/* OO-2: C99's _Bool, a byte on both builds (oocc 1.13, requirement C3, #61): any value stored into it becomes 0 or
+ * 1, as id's int-sized enum kept a non-zero value non-zero, so a store can't lose a flag in its low byte. The
+ * (x) != 0 the port wrote at each store that might hold neither (#50) stay: they say what is meant, and cost no
+ * more than _Bool's own test. */
+typedef _Bool boolean;
 enum {false, true};
 #endif
 typedef unsigned char byte;

@@ -93,7 +93,7 @@ extern  boolean	netgame;
 
 // Flag: true only if started as net deathmatch.
 // An enum might handle altdeath/cooperative better.
-extern  boolean	deathmatch;	
+extern  int	deathmatch;	/* OO-2: int, as id's boolean was: 0, 1, or 2 for -altdeath */
 	
 // -------------------------
 // Internal parameters for sound rendering.

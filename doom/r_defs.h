@@ -430,7 +430,7 @@ typedef struct
     // If false use 0 for any position.
     // Note: as eight entries are available,
     //  we might as well insert the same name eight times.
-    boolean	rotate;
+    signed char	rotate;	/* OO-2: -1 (R_InitSprites' memset), false or true: three values, which a _Bool can't hold */
 
     // Lump to use for view angles 0-7.
     short	lump[8];
