@@ -16,10 +16,10 @@ The port runs in software first, and is measured. Then the measurements say whic
 should get next. Each feature is modelled in the emulator, used by the port behind its feature bit, and measured
 again before anything goes to hardware.
 
-- **Phase A: software baseline (S1-S3, D0-D10).** A faithful port, playable, with sound, using only what the OO-2
+- **Phase A: software baseline (S1-S3, D0-D11).** A faithful port, playable, with sound, using only what the OO-2
   has today. Its target is the demos syncing and the game playable at a reduced view. Its other product is the
-  per-frame profile.
-- **Phase B: requirements (R-units).** The measurements turn requirements.md's model into numbers. The owner picks
+  per-frame profile. Built, and accepted by the owner on 2026-12-24 (D11; the tag `baseline-1`).
+- **Phase B: requirements (P1 and P2).** The measurements turn requirements.md's model into numbers. The owner picks
   the features to pursue, and each becomes an issue in its own repo.
 - **Phase C: accelerated (X-units).** The chosen features, modelled in ooe-6502 and used by the port. The target is
   **30 frames a second at full view on E1M1** (the owner, 2026-12-18), with the demos still syncing.
@@ -30,8 +30,8 @@ hot loops in assembly.
 
 ```
 Phase A   S1 S2 S3 ─> D0 ─> D1 ─> D2 ─> D3 ─> D4 (demos sync, headless; logic measured)
-                                           ├─> D5 video ─> D6 renderer + profile ─> D7 input ─> playable
-                                           └─> D8 effects ─> D9 music ─> D10 menus/saves
+                                           ├─> D7 input ─> D5 video ─> D6 renderer + profile ─> playable
+                                           └─> D8 effects ─> D9 music ─> D10 menus/saves ─> D11 accepted
 Phase B   P1 (profile the scenes) ─> P2 (requirements with numbers) ─> the owner picks
 Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 video ─> X5 sound ─> release
 ```
@@ -169,7 +169,7 @@ In three pull requests (the owner, 2026-12-18, on #7):
 - **As built** (the owner, 2026-12-19 and 2026-12-20, #9):
   - **The checksums** are Fletcher's over 16-bit words, with no multiply. FNV-1a's 32-bit multiply a byte cost about
     107 M cycles a drawn frame on the card, four times the frame's drawing.
-  - `make demotest` (part of `make test`, about 34 minutes) is a **smoke test**:
+  - `make demotest` (the logic category: 26 minutes of the 34 that issue 45's gate took) is a **smoke test**:
     - each demo runs headless (`-nodraw`) and is drawn only in windows of 35 tics (`-oodraw`): from tic line 0, with
       the screen wipe, and at 3 random tic lines from a seed it prints (`tools/smoke.py`; `SEED=` runs it again);
     - DEMO1's last window is drawn with a cold cache (`-oopurge`), which reads every picture from the WAD again;
@@ -178,10 +178,12 @@ In three pull requests (the owner, 2026-12-18, on #7):
     - `tools/demosum.py --draw` compares every field of every tic, and the frames in the windows, with the host
       build's run with the same windows. The fuzz effect's position (`r_draw.c`'s `fuzzpos`) carries from frame to
       frame, so a window after frames not drawn can't match the reference's frames; `make hosttest` checks the host
-      build against the reference in full, every frame;
-    - **pages:** the ten full-screen pictures, each drawn alone (`-oopage`), against the reference.
-  - `make demotest-full` draws the whole demos, every frame against the reference, about 2.5 to 3 hours: before
-    the software baseline (D11) and the release (X7) are accepted (the owner, 2026-12-20).
+      build against the reference in full, every frame.
+  - **Pages:** the ten full-screen pictures, each drawn alone (`-oopage`), against the reference. It was part of
+    `make demotest` until issue 45 moved it to the screen category, as `make pagetest`.
+  - `make demotest-full` draws the whole demos, every frame against the reference, about 2.5 to 3 hours (73 minutes
+    at D11, as three emulators side by side): before the software baseline (D11) and the release (X7) are accepted
+    (the owner, 2026-12-20).
   - **The one full check for D4,** with the old checksums: DEMO1 and DEMO2 drawn in full matched on every tic and
     frame, and DEMO3 its first 2,845 of 3,863 tics before the 4-hour limit then.
   - **Speed:** game logic can't hold 35 Hz (6.0 tics a second, D3). The owner chose (4a, revised): keep the game
@@ -242,7 +244,16 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - Tics from `tm_ms`, at 35 Hz, with DOOM's own catch-up.
 - **Done:** an `oo2-test` script walks forward from E1M1's start, opens the first door, and checks the player's
   position, which the game prints.
-- **The game is playable** at this point. Make an image for the owner (CLAUDE.md, "At the end of each unit").
+- **The game is playable** at this point. Make an image for the owner (CLAUDE.md, "How to work").
+- **As built** (the owner, 2026-12-20, issue 12):
+  - Built before D5 and D6, while D5 waited on OODOS 2.15.
+  - **One tic a frame on the card by default** (id's `singletics`), not the catch-up above: while the machine is
+    slower than 35 tics a second, the catch-up would run seconds of game between two pictures. `-oorealtime` gives
+    DOOM's own catch-up, for when the hardware is fast enough.
+  - Gamepads, simply: the D-pad as the arrows, and four buttons as fire, use, run and strafe. The mouse is on, as
+    id's default.
+  - The Done line is `make walktest`. The input driver is checked in DOOMTEST with scripted events
+    (`src/test/inputtest.c`); a tap test on the emulator was built and removed, as it depended on a frame's time.
 
 ## D8 — Sound effects
 

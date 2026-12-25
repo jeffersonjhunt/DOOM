@@ -46,7 +46,8 @@ Programmer's Guide.
 - A branch names its issue (`feat/12-d0-scaffold`), and its pull request says `Closes #12`. **The owner merges.**
 - Agents push and comment as their own Gitea accounts (`claude-coord`, `claude-builder`), never with the owner's
   key. Tokens come from the private env file, never printed.
-- New issues use the templates in `.gitea/ISSUE_TEMPLATE/`.
+- New issues use the templates in `.gitea/ISSUE_TEMPLATE/`. A pull request's body follows
+  `.gitea/PULL_REQUEST_TEMPLATE.md`, also when it is opened by a tool: its "Documents checked" line is required.
 
 ## How to work
 
@@ -62,6 +63,16 @@ Programmer's Guide.
   carries the WAD: it is private, so never upload or share it.
 - **DOOM is an OODOS bundle,** `DOOM.APP`, with everything it needs inside it: `COMMAND.816` and its data (the
   owner, 2026-12-19).
+- **Bulk data goes from its file straight to the card by DMA** (`vid_fload`, `snd_fload`), never through the CPU or
+  the program's RAM. The owner has said it three times (issues 2, 7 and 14; dates UTC): 2026-12-19, "use the DMA
+  file load to load the 512kb from a file"; 2026-12-19, "put the directly into the video card with dma load from
+  disk"; 2026-12-23, "why would the CPU be envolve at all in feeding music? That should be done via DMA and cached
+  in teh Sound Card." Each was on its own unit's issue, and D5's first plan recommended against the second.
+- **A unit's plan says what the hardware will replace:** for each piece, whether the OO-AP, the video card, OOGS or
+  the next SDK is expected to take it over. A platform limit that would cost a workaround goes to the owner first,
+  as a numbered question with its requirement's number: ask the platform to change, or work around it. This port is
+  the requirements engine, yet D5's first plan worked around the missing 320-wide layer (requirement V1) until the
+  owner asked (2026-12-20, issue 10: "how much of this work gets repalced later on by OOAP or the Video Card?").
 
 ## What verify means here
 
@@ -76,6 +87,10 @@ Programmer's Guide.
 - **What the gate takes:** `make gate` from clean took 34 minutes at #45 and 45.5 minutes at D11 (#16);
   `make demotest-full`, for a milestone only, 73 minutes as three emulators side by side on a build host. Reported,
   not pinned. A run well past these is said to the owner, with what it waited on.
+- **Say where a slow test's time goes.** Before a test that takes more than a few minutes is kept, or its time
+  limit raised, show the split between the port's code and the test's own, from a run with the test's
+  instrumentation on and off. At D4 the test's own checksum cost four times the frame's drawing, and the first
+  answer was a longer limit (the owner, 2026-12-20, issue 9: "don't raise the limit, the testing is far too long").
 - **A missing WAD fails the test.** It never skips. A worktree has no `private/`, so link it with one directory
   symlink.
 - **On any test failure: stop,** write down what failed and the fix you propose, and ask before changing code or
@@ -92,7 +107,8 @@ release (X7) go to the owner for acceptance before they are called done.
 checks the builders and talks to the owner; a unit's code, tests and docs are built by a builder (`claude-builder`)
 from the coordinator's brief; reviews are done by read-only reviewers, who change nothing. Heavy runs (the gate, the
 demos drawn, the profile's scenes) go to a build host through oocs's `tools/gate.sh --host` (the owner, 2026-12-24;
-[docs/BUILD.md](docs/BUILD.md#on-a-build-host)).
+[docs/BUILD.md](docs/BUILD.md#on-a-build-host)). Nothing that builds a card can run that way yet: the gate's image
+has no `lame`, an open need on issue 1's list, so until it has, those runs stay on this machine.
 
 <!-- sdlc:begin -->
 tracker: gitea

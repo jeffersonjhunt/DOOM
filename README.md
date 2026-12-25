@@ -4,7 +4,9 @@ A port of id Software's DOOM to the OO-2, built from the 1997 linuxdoom-1.10 sou
 and music. The OO-2 is a W65C816S at 10.23 MHz with 16 MB of RAM, running OODOS 2.x. The port is written in C,
 with assembly for the hot loops, and built with the OO-2 SDK.
 
-**Status:** planning. No code has been ported yet.
+**Status:** the software baseline is built (PLAN.md, Phase A): the game plays on the OO-2 with sound, music and
+saves, in slow motion, a picture every second or two. The owner accepted it on 2026-12-24, and it is tagged
+`baseline-1`. Now: the requirements (Phase B), the profile and what it asks of the machine.
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.

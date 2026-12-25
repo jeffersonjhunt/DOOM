@@ -105,7 +105,7 @@ make clean
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
   | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; the animated textures and flats, as many as id's table and the WAD give (`tools/animcount.py`, #61); games saved and loaded play on exactly | 36 s, 1 min |
   | logic | `demotest`, `cardsavetest` | the smoke test: the three demos on the card, tic for tic, drawn in windows; an E1M2 save on the card loads and plays on exactly | 26 min, 4.3 min |
-  | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | hours |
+  | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | not in the gate; 73 min at D11, as three emulators side by side (about 3 hours one after another: [PLAN.md](../PLAN.md), D11) |
 
   - **`make check`** runs the categories the branch's diff (from `origin/main`, committed or not) selects, fastest
     first, and stops at the first failure. `tools/testmap.py` maps each path to its categories; `python3 -I
