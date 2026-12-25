@@ -15,7 +15,8 @@ done in 16 bits and then widened; from oocc 1.13, a wider value or a constant ou
 enum, #61) at a line the reviewed list (tools/oocheck/reviewed.txt) doesn't account for: each
 conversion there was checked to fit (#41). A warning counts as reviewed when its line is a reviewed line of the file
 the warning names (a header's, for a warning in a header), or, for a statement over several lines, one of up to three
-lines before it in the same statement: none ending in ;, { or }. An entry for a file checked, or for a header, that no
+lines before it in the same statement: none ending in ;, { or }, nor a whole if, while, for or else head, whose
+braceless body is the next line and not the head's statement. An entry for a file checked, or for a header, that no
 warning matches fails too (stale): the list says only what is true now.
 It fails too on a source line that indexes the map's lines or segs directly (lines[i], segs + i, ld - lines): each is
 one block over 64 KB on some maps, reached only through LINE, SEG, LINENUM and SEGNUM (r_state.h).
@@ -67,6 +68,20 @@ def code(line):
     return " ".join(re.sub(r"\s*(/\*.*?\*/|//.*)\s*$", "", line).split())
 
 
+def head(t):
+    """True if t is a whole control head with no body on it: else, or if, while or for (after an else or a }) whose
+    parentheses close at the line's end"""
+    m = re.match(r"(?:\}\s*)?(?:else\b\s*)?(?:(if|while|for)\s*\()?", t)
+    if not m.group(1):
+        return re.fullmatch(r"(?:\}\s*)?else", t) is not None
+    depth = 1
+    for i in range(m.end(), len(t)):
+        depth += {"(": 1, ")": -1}.get(t[i], 0)
+        if depth == 0:
+            return i == len(t) - 1
+    return False
+
+
 def unreviewed(lines, known, matched, sources):
     """The port32 warnings whose line is not on the reviewed list; the entries matched go into matched"""
     out = []
@@ -78,11 +93,12 @@ def unreviewed(lines, known, matched, sources):
         if w not in sources:
             sources[w] = open(w, encoding="latin-1").read().split("\n")
         src = sources[w]
-        # the warning's line, then up to three before it while they continue its statement
+        # the warning's line, then up to three before it while they continue its statement: not past a line that
+        # ends one (;, { or }), nor a whole if, while, for or else head, whose body without braces is the next line
         near = [code(src[n - 1])] if n <= len(src) else []
         for k in range(n - 2, max(-1, n - 5), -1):
             t = code(src[k])
-            if not t or t.endswith((";", "{", "}")):
+            if not t or t.endswith((";", "{", "}")) or head(t):
                 break
             near.append(t)
         hit = [t for t in near if t in known.get(w, ())][:1]
