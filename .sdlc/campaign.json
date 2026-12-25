@@ -41,7 +41,7 @@
   },
   "started": "2026-12-19T02:03:55Z",
   "config": {
-    "claude_md": "/home/codemonkey/workspace/Edda/games/DOOM.worktrees/chore-1-campaign/CLAUDE.md",
+    "claude_md": "CLAUDE.md",
     "overrides": {
       "tracker": "gitea",
       "roles.coordinator": "claude-coord",
