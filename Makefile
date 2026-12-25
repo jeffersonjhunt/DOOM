@@ -67,7 +67,7 @@ all: $(if $(filter 1,$(PROFILE)),$(P),$(B))/$(NAME).816
 # the test options (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
-OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
+OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/fxtab.c \
 	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c host/i_savetest.c \
 	src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with

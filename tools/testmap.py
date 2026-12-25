@@ -83,7 +83,7 @@ PATHS = [
     ("doom/oobuild.h", lambda p: gamefile("doom/d_main.c")),
     # shared by everything on the card, or by every test: every category
     ("doom/*.h", ALL), ("src/port/*", ALL), ("src/compat/*", ALL), ("src/oo2/*.h", ALL), ("host/*", ALL),
-    ("doom/i_main.c", ALL), ("src/oo2/i_system.c", ALL), ("src/oo2/posix.c", ALL), ("src/oo2/oosay.c", ALL),
+    ("doom/i_main.c", ALL), ("src/oo2/i_system.c", ALL), ("src/oo2/oosay.c", ALL),
     ("src/oo2/i_net.c", ALL), ("tools/oo2link.py", ALL), ("tools/wadcheck.py", ALL), ("tools/mkoowad.c", ALL),
     ("tools/ref/*", ALL),  # the goldens, which the card's tests compare with
     # id's platform files: the host build's (i_system, i_net), which makes the expected results for cards, screen and
