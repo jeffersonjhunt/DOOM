@@ -46,7 +46,7 @@
 
 extern	byte*		screens[5];
 
-extern  int	dirtybox[4];
+extern  fixed_t	dirtybox[4];	/* OO-2: M_AddToBox's fixed_t, not int (#64; m_fixed.h through r_data.h) */
 
 extern	byte	gammatable[5][256];
 extern	int	usegamma;
