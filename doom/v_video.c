@@ -45,7 +45,7 @@ rcsid[] = "$Id: v_video.c,v 1.5 1997/02/03 22:45:13 b1 Exp $";
 // Each screen is [SCREENWIDTH*SCREENHEIGHT]; 
 byte*				screens[5];	
  
-int				dirtybox[4]; 
+fixed_t				dirtybox[4];	/* OO-2: M_AddToBox's fixed_t; as an int, 8 bytes, it wrote 8 past its end (#64) */
 
 
 
