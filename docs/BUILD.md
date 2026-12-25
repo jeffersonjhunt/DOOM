@@ -2,12 +2,12 @@
 
 ## The OO-2 SDK
 
-- **Version 0.3.0** (OODOS 2.13's card, oocc 1.10), pinned in [../README.md](../README.md). Nothing is built from the
-  OOCS repos' sources.
+- **Version 0.6.0** (OODOS 2.14's card, oocc 1.13, kit `oo2/0.15`), pinned in [../README.md](../README.md).
+  Nothing is built from the OOCS repos' sources.
 - Install it outside the repo, as stax does:
   ```
   mkdir -p ~/oo2-sdk && cd ~/oo2-sdk
-  V=0.3.0 P=linux-arm64          # or linux-x86_64, macos-universal
+  V=0.6.0 P=linux-arm64          # or linux-x86_64, macos-universal
   U=https://assets.oneoffendeavors.com/oo-2/sdk/$V
   curl -fLO $U/oo2-sdk-$V-$P.tar.gz && curl -fLO $U/oo2-sdk-$V-$P.tar.gz.sha256
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz
@@ -17,17 +17,11 @@
   `brew install lame`. `tools/mkmusic.py` stops and says so without it.
 - The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
-- **From D5 (#10), until an SDK release carries them:** the screen needs OODOS 2.15 (`VSF_BANK`, the pitch promised,
-  `VCF_WIDE`) and kit `oo2/0.15` (the video card's firmware 1.1). Use a copy of SDK 0.3.0 with:
-  - `bin/ooe-emulator`: ooe-6502's `emulator` target, built at d134edb (its main, with kit 0.15);
-  - `share/oo2/kit/oo2/0.15/`: that tree's `oo2/0.15/`, held to its MANIFEST's sums;
-  - `share/oo2/card/oodos2-2.15.img`: oodos's `make -C oodos2 card` at 704752a (OODOS 2.15);
-  - `include/os.h`, `asminc/os.inc`: that tree's `oodos2/include/`; `lib/os.lib`: its `oodos2/lib`, built with
-    `make oslib OOCC=$OO2SDK` (this SDK's own oocc);
-  - in `share/oo2/sdk.conf`: `KIT=oo2/0.15`, `MACHINE=share/oo2/kit/oo2/0.15/oo-2.machine`,
-    `CARD=share/oo2/card/oodos2-2.15.img`.
-
-  On kit 0.15 the headless emulator starts with Caps Lock off (the USB card's firmware 1.2), so the tests no longer
+- **0.6.0 carries all the port needs** (#61): OODOS 2.14 has the screen's `VSF_BANK`, the pitch promised and
+  `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's library POSIX's file
+  calls, so the port has no file layer of its own (requirement C6). Before #61 the port built with a copy of SDK
+  0.3.0 with that OODOS work (oodos 704752a, then called 2.15) and kit 0.15 put in by hand; it is no longer needed.
+  On kit 0.15 the headless emulator starts with Caps Lock off (the USB card's firmware 1.2), so the tests don't
   press it.
 
 ## The WAD
@@ -199,7 +193,7 @@ the private settings `gate.sh` reads, never here. It copies this worktree and it
 without `build/`, and runs the command there in a container of the session's image, with the root folder's copy of
 `$HOME` as `$HOME`. DOOM needs, besides that:
 
-- **An SDK for the host's CPU** (x86_64) under the host's copy of `$HOME`, with the overlay above, named by
+- **An SDK for the host's CPU** (x86_64, the version pinned above) under the host's copy of `$HOME`, named by
   `OO2SDK` in the command: there is no path to it in the repo.
 - **The WAD,** by `--sync` of the folder `private` links to; it stays on the host, private, as here.
 - **`lame` in the gate's image,** for the card's music (D9). **The gate's image has none yet** (2026-12-24: the
@@ -232,8 +226,9 @@ make oocheck    # every game file compiled with oocc (-W +port32): no error, no 
 - `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
   to or from an `int`, a comparison oocc finds always true or false, and a printf or `I_Error` format that doesn't
   fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
-  fits; an entry no warning matches fails too. One kind of narrowing has no check: a value stored into a `boolean`
-  or a one-byte enum (requirement C5). The game code was checked by clang too, `make audit16`, until #50.
+  fits; an entry no warning matches fails too. From oocc 1.13 port32 warns too of a value stored into a one-byte enum
+  (requirement C5): an `int`'s store is a port32 warning, and a constant out of range is counted. A value stored
+  into a `boolean` still has no check. The game code was checked by clang too, `make audit16`, until #50.
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with

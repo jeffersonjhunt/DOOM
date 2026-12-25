@@ -191,7 +191,7 @@ In three pull requests (the owner, 2026-12-18, on #7):
 
 ## D5 — Video and the 2D screens
 
-On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doubled), a pitch of exactly 320 and
+On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doubled), a pitch of exactly 320 and
 `VSF_BANK` surfaces (the owner, 2026-12-20 and 2026-12-21, #10; requirement V1). Two pull requests (the owner,
 2026-12-21): the driver and the pixel checks, then the pages and the wipe.
 
@@ -295,7 +295,7 @@ On OODOS 2.15 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     starts the music before the level loads. A loop is a second stream on the same file, queued with
     `STREAM_NEXT`.
   - The whole song held on the card, loaded once and looped there, waits on requirement A5 (looping on the card, the
-    32 MB store). SDK 0.3.0's `snd_cmd` loses `STREAM_OPEN`'s handle, so that call is raw (F4).
+    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.6.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4).
   - In `make demotest`, the songs started (and a sum of their numbers) match the host's, and the card must play as
     many and load at least one chunk.
 

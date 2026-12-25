@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 BANK = 0x10000
-STARTUP = 0x100  # crt0's STARTUP, 43 bytes in SDK 0.2.0, shares the first bank
+STARTUP = 0x100  # crt0's STARTUP, 73 bytes in SDK 0.6.0, shares the first bank
 BANKS = ["CODE"] + ["CODE%d" % n for n in range(2, 15)]
 SEG = re.compile(r'^(\s*\.segment\s+)"CODE"', re.M)
 RCSID = re.compile(r'^_rcsid:\n(?:\t\.byte\t[^\n]*\n)+', re.M)
