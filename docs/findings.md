@@ -973,3 +973,22 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   - `deathmatch`: 2 for `-altdeath`, in a demo's header and the net game's start too. Now an `int`, as
     `weaponowned` is.
 
+## 31. `dirtybox` was 8 bytes, and `M_AddToBox` wrote 16 (#64)
+
+- **The bug:** `v_video.c` declared `int dirtybox[4]`, and `V_MarkRect` passes it to `M_AddToBox`, which takes a
+  `fixed_t*`. Under oocc that is 8 bytes written as four 32-bit values, so every `V_MarkRect` wrote the box's left
+  and right edges into the 8 bytes after it. id's `int` was 32 bits, so id never saw it. Since D1; found by #61's
+  review. Now `fixed_t dirtybox[4]`; the data bank has 8 bytes less.
+- **What lay there:** the labels (`build/DOOM.lbl`) and `v_video.s`'s BSS put `usegamma` (2 bytes) right after
+  `dirtybox`, then `oopages[0]` (its `lump`, 2 bytes, and `data`, 4). The left edge, the smallest x marked, went
+  into `usegamma` and `oopages[0].lump`; the right edge, the largest, into `oopages[0].data`.
+- **What it did,** read from the running card with the emulator's debugger (`fetch`): `oopages[0].data` became 319
+  at the first frame, and `usegamma`, raised to 2 by F11, went back to 0 at the next mark left of x = 2 (here the
+  view's border, redrawn under the quit menu; the automap, a page and the wipe mark from x = 0 too). So the gamma
+  setting didn't hold on the card: a visible effect. A gamma read from `DOOM.CFG` would go the same way at the first
+  mark (read from the code, not run). With the fix, the same run keeps it (2, then 3). `oopages[0]` looked taken by
+  lump 0, which no page is, so the cache had 15 slots for its pages (10 in `DOOM.WAD`, and a page from DOOM.APP on
+  the card is never cached there): no visible effect. The demos and goldens run at gamma 0, so no test saw it.
+- **The check:** oocc warned of it, "Incompatible pointer conversion to 'long *' from 'int *'", and `make oocheck`
+  only counted it. It fails on that warning now. The two at `V_MarkRect` were the only ones in the game code, and in
+  all of `DOOM.816`'s 71 files.

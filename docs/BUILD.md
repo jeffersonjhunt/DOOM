@@ -221,13 +221,14 @@ make host       # build/host/doom: doom/ built here, headless (host/), with -fun
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
 make savetest   # games saved and loaded on the host build play on exactly (D10)
-make oocheck    # every game file compiled with oocc (-W +port32): no error, no wrong printf format, no warning of lost bits unless reviewed
+make oocheck    # every game file compiled with oocc (-W +port32): no error, no wrong printf format, no pointer of the wrong type, no warning of lost bits unless reviewed
 ```
 
 - Each tic's line hashes the game state and the last frame drawn with its palette, so the renderer is compared too.
 - `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
-  to or from an `int`, a comparison oocc finds always true or false, and a printf or `I_Error` format that doesn't
-  fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
+  to or from an `int`, a pointer given where one of another type is wanted ("Incompatible pointer conversion": an
+  `int*` for a `fixed_t*` reads and writes twice the `int`'s bytes, findings §31), a comparison oocc finds always
+  true or false, and a printf or `I_Error` format that doesn't fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
   fits; an entry no warning matches fails too. A reviewed line covers the lines after it in the same statement, up
   to three, but not past a whole `if`, `while`, `for` or `else` head. From oocc 1.13 port32 warns too of a value
   stored into a one-byte enum (requirement C5), an `int` or a constant out of range, and each fails like the rest.
