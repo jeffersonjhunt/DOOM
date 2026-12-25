@@ -11,10 +11,12 @@ that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
     where its values fit one, so a test such as animdefs' istexture != -1 can never end;
   - a printf or I_Error format that doesn't fit its argument, or lacks one: %i given a long prints the wrong number (#50).
 It fails too on oocc's port32 warnings (-W +port32, from oocc 1.9: a 32-bit value narrowed to 16 bits, or arithmetic
-done in 16 bits and then widened) at a line the reviewed list (tools/oocheck/reviewed.txt) doesn't account for: each
+done in 16 bits and then widened; from oocc 1.13, a wider value or a constant out of range stored into a one-byte
+enum, #61) at a line the reviewed list (tools/oocheck/reviewed.txt) doesn't account for: each
 conversion there was checked to fit (#41). A warning counts as reviewed when its line is a reviewed line of the file
 the warning names (a header's, for a warning in a header), or, for a statement over several lines, one of up to three
-lines before it in the same statement: none ending in ;, { or }. An entry for a file checked, or for a header, that no
+lines before it in the same statement: none ending in ;, { or }, nor a whole if, while, for or else head, whose
+braceless body is the next line and not the head's statement. An entry for a file checked, or for a header, that no
 warning matches fails too (stale): the list says only what is true now.
 It fails too on a source line that indexes the map's lines or segs directly (lines[i], segs + i, ld - lines): each is
 one block over 64 KB on some maps, reached only through LINE, SEG, LINENUM and SEGNUM (r_state.h).
@@ -45,7 +47,7 @@ FATAL = [
     ("format", re.compile(r"Format '[^']*' expects|arguments for format")),
 ]
 
-PORT32 = re.compile(r"may lose bits|then widened to|to 16-bit .* changes it to")
+PORT32 = re.compile(r"may lose bits|then widened to|to (?:8|16)-bit .* changes it to")
 REVIEWED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oocheck", "reviewed.txt")
 
 
@@ -56,13 +58,28 @@ def reviewed():
         if l.startswith("#") or "\t" not in l:
             continue
         f, text = l.split("\t")[:2]
-        r.setdefault(f, set()).add(text.strip())
+        r.setdefault(f, set()).add(" ".join(text.split()))
     return r
 
 
 def code(line):
-    """A line's code, a trailing comment left out, as the reviewed list keeps it"""
-    return re.sub(r"\s*(/\*.*?\*/|//.*)\s*$", "", line).strip()
+    """A line's code, a trailing comment left out and each run of spaces and tabs one space, as the reviewed list
+    keeps it (a tab separates the list's fields)"""
+    return " ".join(re.sub(r"\s*(/\*.*?\*/|//.*)\s*$", "", line).split())
+
+
+def head(t):
+    """True if t is a whole control head with no body on it: else, or if, while or for (after an else or a }) whose
+    parentheses close at the line's end"""
+    m = re.match(r"(?:\}\s*)?(?:else\b\s*)?(?:(if|while|for)\s*\()?", t)
+    if not m.group(1):
+        return re.fullmatch(r"(?:\}\s*)?else", t) is not None
+    depth = 1
+    for i in range(m.end(), len(t)):
+        depth += {"(": 1, ")": -1}.get(t[i], 0)
+        if depth == 0:
+            return i == len(t) - 1
+    return False
 
 
 def unreviewed(lines, known, matched, sources):
@@ -76,11 +93,12 @@ def unreviewed(lines, known, matched, sources):
         if w not in sources:
             sources[w] = open(w, encoding="latin-1").read().split("\n")
         src = sources[w]
-        # the warning's line, then up to three before it while they continue its statement
+        # the warning's line, then up to three before it while they continue its statement: not past a line that
+        # ends one (;, { or }), nor a whole if, while, for or else head, whose body without braces is the next line
         near = [code(src[n - 1])] if n <= len(src) else []
         for k in range(n - 2, max(-1, n - 5), -1):
             t = code(src[k])
-            if not t or t.endswith((";", "{", "}")):
+            if not t or t.endswith((";", "{", "}")) or head(t):
                 break
             near.append(t)
         hit = [t for t in near if t in known.get(w, ())][:1]

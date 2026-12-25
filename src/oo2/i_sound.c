@@ -269,7 +269,7 @@ static unsigned OpenStream (int i)
     b.args = a;
     b.res = 0;
     b.reslen = 0;
-    /* OO-2: SDK 0.3.0's snd_cmd doesn't give back STREAM_OPEN's handle (A), so the call is made raw */
+    /* OO-2: the SDK's snd_cmd (0.6.0 too) doesn't give back STREAM_OPEN's handle (A), so the call is made raw */
     p = (unsigned long)&b;
     if ((e = os_call (SND_CMD, (unsigned)p, (unsigned)(p >> 16), &r)) != 0)
 	return e;

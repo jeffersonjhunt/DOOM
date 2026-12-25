@@ -1,5 +1,5 @@
 # oocheck's reviewed port32 warnings (tools/oocheck.py, #50): FILE, the line's code (a trailing comment left out),
-# then "#" and why the value always fits, tab-separated. A port32 warning passes when its line, or an earlier line of
+# then "#" and why the value always fits, tab-separated; in the code each run of spaces and tabs is one space. A port32 warning passes when its line, or an earlier line of
 # the same statement (up to three), is a reviewed line of the file it names. An entry no warning matches fails
 # oocheck: delete it.
 # From audit16's list (tools/audit16/reviewed.txt, retired in #50), the entries port32 matches.
@@ -74,3 +74,14 @@ doom/r_data.c	numtextures2 = LONG(*maptex2);	# fits: TEXTURE2's count, 161 in DO
 doom/r_main.c	memset (p, 0, size);	# fits: Z_Malloc has refused a size over a bank's room
 doom/g_game.c	mousex = (int)((int32_t)ev->data2*(mouseSensitivity+5)/10);	# fits: mouseSensitivity is 0 to 9 (the menu's slider), so the sum is 5 to 14
 doom/g_game.c	mousey = (int)((int32_t)ev->data3*(mouseSensitivity+5)/10);	# fits: mouseSensitivity is 0 to 9 (the menu's slider), so the sum is 5 to 14
+# From oocc 1.13's warning of a store into a one-byte enum (requirement C5, #61; the owner, 2026-12-25)
+doom/m_menu.c	G_DeferedInitNew(choice,epi+1,1);	# fits: choice is the skill menu's item, 0 to 4, sk_baby to sk_nightmare
+doom/p_enemy.c	olddir = actor->movedir;	# fits: movedir is only set from dirtype_t's values, 0 to 8 (DI_NODIR)
+doom/p_enemy.c	d[2]=tdir;	# fits: tdir was copied from d[1], a dirtype_t, just above
+doom/p_inter.c	P_GiveAmmo (player, i, 1);	# fits: i counts up to NUMAMMO, 4
+doom/p_mobj.c	mo = P_SpawnMobj (x,y,z, i);	# fits: i is at most NUMMOBJTYPES, 137 (the search above), and a queued thing's type was found when the level spawned it
+doom/p_mobj.c	mobj = P_SpawnMobj (x,y,z, i);	# fits: i is below NUMMOBJTYPES, 137: the search's end is an I_Error just above
+doom/d_main.c	static gamestate_t oldgamestate = -1;	# fits: id's redraw marker; 255 is compared only with the GS_ states, 0 to 3, never with -1
+doom/d_main.c	oldgamestate = -1;	# fits: id's redraw marker; 255 is compared only with the GS_ states, 0 to 3, never with -1
+doom/f_finale.c	wipegamestate = -1;	# fits: id's wipe marker (lines 245 and 379); 255 is compared only with the GS_ states, never with -1
+doom/g_game.c	wipegamestate = -1;	# fits: id's wipe marker; 255 is compared only with the GS_ states, 0 to 3, never with -1

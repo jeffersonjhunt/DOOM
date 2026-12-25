@@ -1,9 +1,9 @@
 /* One Off Doom: the OO-2's video (D5, #10).
  *
  * DOOM draws straight into the video card. Two 320 x 240 I8 surfaces in the card's memory, each mapped at a 64 KB
- * bank's start (VSF_BANK, OODOS 2.15), so DOOM's 200 rows, 64,000 bytes, lie in one bank: oocc's pointer arithmetic
+ * bank's start (VSF_BANK, OODOS 2.14), so DOOM's 200 rows, 64,000 bytes, lie in one bank: oocc's pointer arithmetic
  * stays within a bank, and id's drawing addresses the screen as screens[0] + y * 320 + x (a 320-wide I8 surface's
- * pitch is exactly 320, OODOS 2.15). Layer 0 shows one of them as bitmap 256 with VCF_WIDE: 320 across, doubled to
+ * pitch is exactly 320, OODOS 2.14). Layer 0 shows one of them as bitmap 256 with VCF_WIDE: 320 across, doubled to
  * 640. Its vertical scroll is 220, so the surface's rows 0-199 show in the middle of the screen's 240, with its rows
  * 200-239, which stay 0 (black), as the bars above and below. Nothing of id's drawing changes.
  *
@@ -50,7 +50,7 @@ static void Check (unsigned e, const char *what)
 	I_Error ("%s: error %u", what, e);
 }
 
-/* Surface s mapped, at a bank's start with a pitch of 320 (VSF_BANK, OODOS 2.15): screens[0] */
+/* Surface s mapped, at a bank's start with a pitch of 320 (VSF_BANK, OODOS 2.14): screens[0] */
 static void Map (unsigned s)
 {
     void *a;

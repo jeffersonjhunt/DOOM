@@ -1,6 +1,6 @@
 # One Off Doom's build, card, run and test, by the OO-2 SDK. After oocs's examples/starter and stax.
 #
-#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.2.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
+#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.6.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
 #   make            build/DOOM.816, its map and its labels
 #   make wad        fetch the WAD from where DOOM_WAD_URI says into private/, and check it
 #   make card       build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot and made the
@@ -67,7 +67,7 @@ all: $(if $(filter 1,$(PROFILE)),$(P),$(B))/$(NAME).816
 # the test options (host/), and the port's data reader (src/port/). Each file is compiled to assembly here; then
 # tools/oo2link.py packs the files' code into code banks, assembles and links (-m the map, -Ln the labels). The
 # stack is STACK bytes in bank 0 (doc: oodos.cfg).
-OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/posix.c src/oo2/fxtab.c \
+OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/fxtab.c \
 	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c host/i_savetest.c \
 	src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
@@ -360,7 +360,8 @@ SMOKEWIN := 35
 COM1PROMPT := SYSTEM:/>
 # A test waits for COM1's prompt, then checks the screen's shell is at its own (GAMES:/>, where DOOM.APP is)
 # before it types: COM1's terminal and the screen's start apart, and the screen's shows its prompt between 200 and
-# 500 ms after COM1's (SDK 0.3.0), so each test sleeps 1 s.
+# 500 ms after COM1's (measured on SDK 0.3.0), so each test sleeps 1 s; the sleep holds on 0.6.0, where every card test
+# passes with it (#61).
 # I_Error's messages, as fail lines: not "fail Error:", which -timedemo's end matches ("Error: timed N gametics")
 DOOMERRORS := "fail Error: Z_" "fail Error: W_" "fail Error: R_" "fail Error: P_" "fail Error: V_" "fail Error: I_" \
 	"fail Error: G_" "fail Error: M_" "fail Error: S_"
@@ -466,8 +467,9 @@ goldens: $(B)/goldens/demo1.sum
 $(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch tools/ref/Dockerfile $(HOSTSRC) host/i_video_host.h $(WAD) | $(B)
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
-# The three demos on the host build, each compared with the goldens on every tic.
-hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
+# The three demos on the host build, each compared with the goldens on every tic. And (#61) the animated textures and
+# flats: as many set up as id's animdefs table and the WAD give (tools/animcount.py).
+hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log tools/animcount.py
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
 	@ln -sf $(abspath $(OOWAD)) $(B)/host/wad/oodoom.wad
@@ -486,6 +488,9 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log
 	@echo "== the ten pages"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
 		-oopage $(PAGES) 2>&1 | grep '^oopage ' > $(B)/host/pages.sum; \
 		diff $(B)/goldens/pages.sum $(B)/host/pages.sum && echo "$$(wc -l < $(B)/host/pages.sum) pages match"
+	@echo "== the animations"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
+		-ooanims -ooquit 1 > $(B)/host/anims.log 2>&1; \
+		python3 -I tools/animcount.py doom/p_spec.c $(B)/host/anims.log $(WAD) $(OOWAD)
 
 # Saves (D10, #15): a game saved and loaded plays on exactly as it would have, tic for tic, on the host build and on
 # it built with a 1 KB save buffer, so each save is written and read in many pieces (tools/savetest.py): E1M2 by

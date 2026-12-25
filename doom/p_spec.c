@@ -72,7 +72,7 @@ typedef struct
 //
 typedef struct
 {
-    boolean	istexture;	// if false, it is a flat
+    signed char	istexture;	// if false, it is a flat	/* OO-2: or -1, the end, which a _Bool can't hold */
     char	endname[9];
     char	startname[9];
     int		speed;
@@ -152,7 +152,7 @@ void P_InitPicAnims (void)
     
     //	Init animation
     lastanim = anims;
-    for (i=0 ; animdefs[i].istexture != (boolean)-1 ; i++)	/* OO-2: the end's -1, as a boolean holds it (doomtype.h) */
+    for (i=0 ; animdefs[i].istexture != -1 ; i++)	/* OO-2: the end's -1, which istexture holds as a signed char */
     {
 	if (animdefs[i].istexture)
 	{
@@ -183,6 +183,8 @@ void P_InitPicAnims (void)
 	lastanim->speed = animdefs[i].speed;
 	lastanim++;
     }
+    if (M_CheckParm ("-ooanims"))	/* OO-2: a test option: how many it set up (make hosttest, tools/animcount.py) */
+	printf ("ooanims %i\n", (int)(lastanim - anims));
 	
 }
 

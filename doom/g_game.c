@@ -113,7 +113,7 @@ int32_t             starttime;          	// for comparative timing purposes	/* O
  
 boolean         viewactive; 
  
-boolean         deathmatch;           	// only if started as net death 
+int             deathmatch;           	// only if started as net death 	/* OO-2: int: 2 is -altdeath */
 boolean         netgame;                // only true if packets are broadcast 
 boolean         playeringame[MAXPLAYERS]; 
 player_t        players[MAXPLAYERS]; 

@@ -511,7 +511,7 @@ menu_t  SaveDef =
 void M_ReadSaveStrings(void)
 {
     int             handle;
-    int             count;
+    ssize_t         count;	/* OO-2: read's count, 32 bits from oocc 1.13 */
     int             i;
     char    name[256];
 	

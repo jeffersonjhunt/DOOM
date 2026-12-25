@@ -613,8 +613,9 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 
 ## 21. The screen (D5, #10)
 
-- **On OODOS 2.15 and kit `oo2/0.15`,** which no SDK release carries yet: a copy of SDK 0.3.0 with them in place
-  ([BUILD.md](BUILD.md#the-oo-2-sdk)). OODOS 2.13 passes any CONFIG byte through, so WIDE works on it with kit 0.15,
+- **On OODOS 2.15 and kit `oo2/0.15`,** which no SDK release carried then: a copy of SDK 0.3.0 with them in place.
+  That work (oodos 704752a) was released as OODOS 2.14, and SDK 0.6.0 carries it and the kit (#61,
+  [BUILD.md](BUILD.md#the-oo-2-sdk)). OODOS 2.13 passes any CONFIG byte through, so WIDE works on it with kit 0.15,
   but it refuses `VSF_BANK`. Its surfaces then land wherever they fit (a probe's at `$F0C800` and `$F1C200`), and a
   frame drawn by pointer stopped on the screen exactly where its surface crossed a bank. On 2.15 both frames map at a
   bank's start (`$F10000` and `$F30000`), pitch 320.
@@ -729,7 +730,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   into a one-byte enum (an `int` or a constant out of range): seven such lines when audit16 was retired, each fixed
   or reviewed. And a narrowing cast not widened again (four): the cast says the narrowing is meant, but it still
   drops the high bits. port32 leaves both alone by design. The first is the port's own risk, as the host's enum is an
-  `int`: requirement C5 asks oocc for it.
+  `int`: requirement C5 asks oocc for it. oocc 1.13 warns of the enum stores (#61). Under `_Bool` a
+  `boolean` store loses nothing, but a field meant to hold a third value is made 1, and no check finds that (§30).
 - **Docker** is still needed by `make goldens`, which builds the reference in an i386 image.
 
 ## 24. The renderer: column drawers in assembly, low detail (D6, #11)
@@ -827,7 +829,7 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **Lost events** (D9's review, D9-1): a lost TRACK would have left DOOM holding a stream the card had closed, and
   the song would have stopped looping. After any loss DOOM asks each stream's state (`STREAM_STATUS`), lets go of
   one closed or played out, and queues the next pass if none is.
-- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (its `osl_ptr` gets no place for A), so `i_sound.c` makes
+- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (0.6.0's too: its `osl_ptr` gets no place for A), so `i_sound.c` makes
   that call with `os_call` (F4).
 - **The counters:** the songs started, and a sum of their numbers, match the host's on all three demos (one song
   each, its number the sum: E1M5's, E2M2's and E3M5's). On the card each song played, and looped as it should: DEMO1
@@ -898,7 +900,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **`remove` is the port's:** the save code's `remove` first came from the SDK's library, whose `remove` calls its
   `unlink` and brings in its `close`, beside `src/oo2/posix.c`'s: a duplicate, and the link failed. `posix.c` now has
   `remove` too, over `fs_delete`. The library builds only `close` and `unlink` of the POSIX file calls, so
-  `posix.c` stays until it builds the rest (requirement C6, the owner, 2026-12-23).
+  `posix.c` stays until it builds the rest (requirement C6, the owner, 2026-12-23). oocc 1.13 (SDK 0.6.0) builds
+  them all, each a module of its own, and `posix.c` went (#61).
 - **Two things learnt about the card's tests:**
   - in `oo2-test`, `key down X` and `key up X` hold and release X, so `key down` alone presses nothing: the down
     arrow is `key down down`, then `key up down`;
@@ -954,3 +957,19 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   compiled and linked, the code banks the same sizes as here, then stopped at the music: the gate's image has no
   `lame`. That is oocs's image or `tools/gate-host.Dockerfile` to change, not DOOM (docs/BUILD.md, "On a build
   host").
+
+## 30. SDK 0.6.0: oocc 1.13, and `boolean` a `_Bool` (#61)
+
+- **The library's file calls** (requirement C6) replace `src/oo2/posix.c`; `read` and `write` give a 32-bit `ssize_t`,
+  kept in one (`m_misc.c`, `m_menu.c`).
+- **port32's new warning** (C5) found eleven stores into a one-byte enum in id's code, each fitting (reviewed in
+  `tools/oocheck/reviewed.txt`), and one in the port's (`src/port/oodata.c`, a sprite number from the port's PWAD).
+- **`typedef _Bool boolean`** (C3, the owner, 2026-12-25): each store is 0 or 1, so none can lose a flag in its low
+  byte. Three of id's fields held a third value, which a `_Bool` makes 1:
+  - `spriteframe_t.rotate`: -1, from `R_InitSprites`' memset, for a frame with no patches; now a `signed char`;
+  - `animdef_t.istexture`: -1 ends the animations' table. As a `_Bool` the walk stops at the first texture, and only
+    the flats animate. Now a `signed char`, and the host category checks the count (`tools/animcount.py`: 13 on the
+    registered WAD);
+  - `deathmatch`: 2 for `-altdeath`, in a demo's header and the net game's start too. Now an `int`, as
+    `weaponowned` is.
+
