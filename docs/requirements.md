@@ -47,8 +47,8 @@ What it changes against the model it replaces (estimates for E1M1 at full detail
 rendering, 1.8 frames a second, with the spans taken at the column loop's 58-60 cycles a pixel):
 
 - **The rendering is 20-28 M cycles a frame at low detail,** where the model had about 3.6 M (5.6 M at full detail):
-  five to eight times, and most of it is the spans. `R_DrawSpanLow`, still C, costs 981-984 cycles a pixel, about
-  17 times the model's figure, and is 45-70% of the frame. The column drawers, in assembly, are
+  five to eight times, and most of it is the spans. `R_DrawSpanLow`, then still C, cost 981-984 cycles a pixel, about
+  17 times the model's figure, and was 45-70% of the frame (5-17% after P3a). The column drawers, in assembly, are
   79-159 cycles a pixel, 1.4 to 2.7 times S1's 58 a pixel; P1 doesn't split out the rest (presumably the set-up a
   column).
 - **The game logic,** the model's biggest unknown, is 0.14 M cycles a tic with the player standing in E1M1, 1.15 M in
@@ -186,7 +186,8 @@ assembly work after P2".
   30 frames a second, the measure this ranking's "At the target" and "What 30 frames a second takes" use, is a later
   release's target.
 - **The next unit after P2 is the port's own assembly work** (PLAN.md, P3): the span drawer first, then the logic's
-  hot paths, the first two rows of the stack below.
+  hot paths, the first two rows of the stack below. The span drawer is done (P3a, #73): 0.95 / 1.00 / 0.66 frames a
+  second, measured ("The port's own work", below).
 
 **How to read it:**
 
@@ -247,11 +248,11 @@ are measured again once kit oo2/0.16 is out.
 | Rank | # | What it takes off (M a frame) | Alone (frames a second) | Stacked | The logic at 35 tics a second, stacked (× the CPU) | At the target, DEMO1 (M a second) | Cost (the row's) | OOGS | Gain over cost |
 | ---: | --- | --- | --- | --- | --- | ---: | --- | --- | --- |
 | | P1 | | 0.35 / 0.48 / 0.39 | | 0.48 / 3.93 / 3.48 | | | | the frame as measured |
-| port | **The span drawer in assembly** | 17.22 / 10.35 / 9.92, *an estimate* | 0.85 / 0.93 / 0.63 | 0.85 / 0.93 / 0.63 | 0.48 / 3.93 / 3.48 | 311 | the port's own: `R_DrawSpanLow` in assembly, with its C reference and a compare test | – | Nearly the frame rate twice over, on today's machine. V8 makes it unneeded once it lands; until then it is the largest gain open to the port. |
+| port | **The span drawer in assembly**, *done, P3a* | 18.44 / 11.11 / 10.47, *measured* (estimate 17.22 / 10.35 / 9.92) | 0.95 / 1.00 / 0.66 | 0.95 / 1.00 / 0.66 | 0.48 / 3.93 / 3.48 | 333 (estimate 311) | the port's own: `R_DrawSpan` and `R_DrawSpanLow` in assembly, with their C references and a compare test, and low detail's count fixed (findings §32-33) | – | The frame rate twice over and more, on today's machine (profile.md, "P3a's figures"). V8 makes it unneeded once it lands. |
 | port | **The logic's hot paths in assembly** | 0.02 / 0.19 / 0.17, *an estimate* (4×: 0.03 / 0.28 / 0.25) | 0.35 / 0.48 / 0.39 | 0.86 / 0.95 / 0.64 | 0.40 / 3.28 / 2.91 | 6.6 (4×: 9.9) | the port's own: `P_MobjThinker`, `P_RunThinkers`, the blockmap iterators, `P_CheckPosition`, `PIT_CheckLine`, `PIT_CheckThing`, `R_PointInSubsector` and `R_PointOnSide`, each with its C reference and a compare test | – | A sixth of the tic at twice the C's speed, a quarter at four times, with no one else's work; the demos check it. |
 | 1 | **M3** a second 65816, also at 10.23 MHz: picked second, after P3 | the logic, onto the other CPU | – | 0.86 / 1.04 / 0.68, on the port's work | 0.40 / 3.28 / 2.91, of its own CPU | 33.5 moved to the other CPU after the port's work (13.8 at the end of the stack) | oo-2 issue 11, and the dual-816 card (oo-2 issues 55 and 56: kit oo2/0.16, OODOS 2.16) | – | The frame becomes the larger of the two CPUs' shares. The owner's picks put it second, after P3, as the dual-816 card is coming (above, "Two CPUs"). The rows below stack on one CPU, as before; with M3, the full stack's figures are in "What 30 frames a second takes". After every row the logic on a CPU of its own is still a third more than one 65816 runs at 35 tics a second in DEMO1. |
 | 2 | **V6** textures resident | 0, alone | 0.35 / 0.48 / 0.39 | 0.86 / 0.95 / 0.64 | 0.40 / 3.28 / 2.91 | 0 | memory only; the cooking is a build tool's | **has it:** `gss_alloc`'s surfaces, loaded from the file by `gst_fload` (DMA) | No gain alone, at almost no cost: V7, V8 and V10-V12 stand on it. |
-| 3 | **V8** DRAWSPANS | 20.27 / 12.17 / 11.66 | 1.15 / 1.12 / 0.71 | 1.15 / 1.14 / 0.72 | 0.40 / 3.28 / 2.91 | 365 | V7's loop, stepping in two directions | **new:** a draw list's spans (say `gsl_spans`) | The largest gain here, 45-70% of every frame (`R_DrawSpanLow`, C, 981-984 cycles a pixel), for one draw-engine loop. Stacked on the port's span drawer it takes what that leaves, 1.8-3.1 M a frame. |
+| 3 | **V8** DRAWSPANS | 20.27 / 12.17 / 11.66 | 1.15 / 1.12 / 0.71 | 1.15 / 1.14 / 0.72 | 0.40 / 3.28 / 2.91 | 365 | V7's loop, stepping in two directions | **new:** a draw list's spans (say `gsl_spans`) | The largest gain here, 45-70% of every frame (`R_DrawSpanLow`, C, 981-984 cycles a pixel), for one draw-engine loop. Stacked on the port's span drawer it takes what that leaves, 1.8-3.1 M a frame by the estimate, 1.2-2.2 M as P3a measured it. |
 | 4 | **V7** DRAWCOLS | 0.82 / 1.52 / 1.70 | 0.36 / 0.52 / 0.42 | 1.27 / 1.37 / 0.82 | 0.40 / 3.28 / 2.91 | 46 | a texture-mapping loop in the draw engine | **new:** a draw list's columns, masked, fuzz and translated (say `gsl_columns`) | Small alone, as the column drawers are assembly already (79-159 cycles a pixel), but its loop is V8's, and V10 and V12 build on it. |
 | 5 | **M1** fast multiply and divide (with **M2**, the OO-AP fitted) | 0.89 / 0.79 / 1.43, *an estimate*, the range's low end (high: 1.50 / 1.30 / 2.38) | 0.36 / 0.50 / 0.42 | 1.42 / 1.54 / 0.92 | 0.37 / 3.07 / 2.72 | 24 (high 39) | the OO-AP's register path. SDK 0.6.0 has most of it: the card's register map with FXMUL, FXDIV and FXRECIP as scalar commands (`ooap/ooap.h`), oocc's `ooap.h` taking the card by OODOS's group $15, and the emulator's OO-AP behind its switch (kit oo2/0.15). oocc's `ooap.h` has no 16.16 FixedMul of its own: the port would drive the registers. The card itself is M2's (oo-2 issue 1). | not OOGS's: `ooap/ooap.h` | 24-39 M a second at the target for a path mostly in the SDK, which X3 can try in the emulator now, and which measures the rendering's part. The tic's part is derived, from measured samples at an assumed cycle count: 5.4% of a tic at the requirement's target of about 30 cycles a FixedMul; today's protocol path, about 11 µs (about 110 cycles), gives about 5.0%. What the port would ask of the path: [ooap-requests.md](ooap-requests.md), M1. |
 | 6 | **V10** DRAWSEG | 3.02 / 2.17 / 2.54, *a bound* | 0.39 / 0.53 / 0.43 | 2.24 / 2.14 / 1.15 | 0.37 / 3.07 / 2.72 | 65 | the soft core, or a fixed-point pipeline; a divide a column | **new:** a seg's command, with the clip arrays kept between commands (say `gsl_seg`) | The largest set-up part, for the costliest command of Tier 3: a 32-bit divide a column in hardware. Stacked after M1, it takes the 87% of wall set-up M1 leaves. |
@@ -411,11 +412,17 @@ from #61), **C5** (oocc 1.13), **C6** (oocc 1.13, used from #61).
 The port's code, with no cost to the platform. The first two are in the stack above, as its first rows; the rest
 are not counted. Each is for the owner to take or leave.
 
-- **The span drawer in assembly.** `R_DrawSpanLow` is id's C, at 981-984 cycles a pixel; the column drawers in
-  assembly are 79-159. At about 150 a pixel (**an estimate**: the columns' upper end, as a span steps in two
-  directions) it takes 17.22 / 10.35 / 9.92 M off the frames: **0.85 / 0.93 / 0.63 frames a second** alone, most of
-  what V8 gives, on today's machine. V8 makes it unneeded once it lands; until then it is the step before the cards
-  (findings §24).
+- **The span drawer in assembly: done (P3a, #73), measured.** `R_DrawSpanLow` was id's C, at 981-984 cycles a
+  pixel; the column drawers in assembly are 79-159. The estimate was about 150 a pixel (the columns' upper end, as a
+  span steps in two directions), 17.22 / 10.35 / 9.92 M off the frames, 0.85 / 0.93 / 0.63 frames a second. **As
+  measured** (profile.md, "P3a's figures"): 104-105 cycles a pixel, 18.44 / 11.11 / 10.47 M off the frames, **0.95 /
+  1.00 / 0.66 frames a second**. It beats the estimate because P3a also fixed linuxdoom's low-detail count, which
+  drew each span twice as wide (findings §33): the assembly alone is about 210 a pixel at that count, worse than the
+  estimate, and the fix halves it. V8 makes it unneeded once it lands (findings §32).
+  - **The rest of the stack:** each row below was stacked on the estimate's frame. The measured frame is 0.06-0.13 s
+    shorter in each scene (1.05 / 1.00 / 1.52 s against 1.18 / 1.08 / 1.59), so the rows below would each stack a
+    little higher; nothing they take off changes, and their order stands (not re-ranked here). V8 has less left to
+    take: the spans' fill is now 2.17 / 1.31 / 1.24 M a frame, against the 3.10 / 1.87 / 1.79 M the estimate left.
 - **The logic's hot paths in assembly:** `P_MobjThinker` and `P_RunThinkers` (288 samples), `R_PointInSubsector`
   with its `R_PointOnSide` and its 16-bit multiply (151), and the blockmap's iterators, `P_CheckPosition`,
   `PIT_CheckLine` and `PIT_CheckThing` (221): 660 of the tic's 2,002 samples, 33%. **An estimate, at 2× (the stack's)

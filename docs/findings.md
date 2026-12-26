@@ -773,7 +773,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **The spans are next.** `R_DrawSpanLow`, id's C, is 1.2 s of each frame at size 10: its texel index takes 32-bit
   shifts of 10 and 16 bits for every pixel, which oocc does a bit at a time. It is the one routine worth more than all
   the rest. The owner's ruling (2026-12-22) left it to C for D6, with the cards and the OO-AP to take it over; an
-  assembly span loop, as S1's column loop, is the step before them.
+  assembly span loop, as S1's column loop, is the step before them. P3a made it (§32), and found linuxdoom's low
+  detail drew each span twice as wide (§33).
 
 ## 25. Sound effects (D8, #13)
 
@@ -1004,3 +1005,76 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   only counted it. It fails on that warning now. The two at `V_MarkRect` were the only ones in the game code, and in
   all of `DOOM.816`'s 71 files. The rule covers id's game code only (`doom/*.c` but `doom/i_*.c`), not the port's
   own C (`doom/i_*.c`, `src/oo2`, `src/port`): extending it is issue 68.
+
+## 32. The span drawers in assembly (P3a, #73)
+
+- **`R_DrawSpan` and `R_DrawSpanLow` are assembly** (`src/oo2/draw.s`, beside the column drawers), id's step for
+  step: the texel `((yfrac >> 10) & (63 * 64)) + ((xfrac >> 16) & 63)`, `ds_colormap[ds_source[spot]]`, both
+  fractions stepped by `ds_xstep` and `ds_ystep`. id's C stays in `r_draw.c` as `R_DrawSpanC` and `R_DrawSpanLowC`,
+  the reference, and draws a span id's RANGECHECK refuses, which stops DOOM with id's message, as the columns do.
+- **What is stepped:** only bits 0-21 of each fraction decide the texel, and a carry runs only upwards, so each is
+  stepped as far as that and no further (S1's rule for the columns):
+  - x in two words, its high word masked to its 6 bits after every step;
+  - y shifted left by 6, so its 6 bits are already where the texel's index wants them, bits 6-11 of its high word:
+    the index is one AND and one OR. Its high word isn't masked, as its low 6 bits are y's fraction's bits 10-15.
+  - The masked high word leaves the accumulator's high byte 0, so the 8-bit texel goes straight to an index.
+- **The loop:** 16 pixels unrolled, entered at the pixel that leaves whole blocks, by a table of entries. The screen
+  is reached through DBR set to the bank below dest's and offsets $FFF0 + i, as the 65816's absolute,X carries into
+  the next bank: so X never goes below 0, whatever the span's start. About 91 cycles a step in the loop (96 in low
+  detail, which stores each pixel twice), by the instruction count.
+- **How exact:** DOOMTEST draws 1,000 random spans of each detail both ways, every length at every place on any
+  row, steps of every size and sign, any starting fraction, random flats and colour maps, and compares the span's
+  row, the row above and the two below, byte for byte, then the ds_ globals, then the two screens whole. They are
+  the same. A flat is kept inside one bank, at the data bank or a bank's last 4,096 bytes: no object crosses a bank
+  (§4), and id's C indexes within the bank, so a flat across one would read differently in the two (the first run
+  of the test put one there, and failed on it).
+- **The cost,** DOOMTEST's timing at 10,227 cycles a ms, 200 spans each, from passing runs: the gate's for the first
+  two rows, and for the third a run before the fix (§33) with the flat in the data bank:
+
+  | Drawer | The assembly | id's C | Cycles a pixel, assembly | id's C |
+  | --- | ---: | ---: | ---: | ---: |
+  | `R_DrawSpan`, 320 pixels | 626 ms | 2,369 ms | 100 | 379 |
+  | `R_DrawSpanLow`, 160 pixels (each drawn twice) | 351 ms | 1,585 ms | 112 | 507 |
+  | `R_DrawSpanLow` with linuxdoom's count (§33) | 656 ms | 3,115 ms | 210 | 996 |
+
+  A low-detail pixel is counted as the profile counts it, once for its two bytes. P1's 981-984 cycles a pixel was
+  the last row's C. The assembly with the count fixed is 8.8 times faster than P1's 981-984 (8.9 against this
+  test's 996): the two factors multiply, 2.0 from the count (996 to 507 in C) and 4.5 from the assembly (507 to
+  112).
+- **What the hardware will replace:** V8 (DRAWSPANS) takes the spans to the video card once it lands.
+
+## 33. linuxdoom's low detail drew each span twice as wide (P3a, #73)
+
+- **The bug:** linuxdoom's `R_DrawSpanLow` doubles `ds_x1` and `ds_x2` and takes its count after, so it draws
+  2 × (ds_x2 − ds_x1) + 1 steps of two pixels from 2 × ds_x1: 4n − 2 bytes for a span of n, where 2n are its own.
+  The floors and ceilings are drawn after the walls (`R_DrawPlanes` after the BSP's walk), so the extra bytes paint
+  the plane over the walls to its right: 2n − 2 bytes past its own 2n, up to 318 (638 drawn in all), into the next
+  row at the widest. DOS DOOM's assembly and
+  Chocolate Doom take the count before the doubling.
+- **Where it showed:** the OO-2 draws in low detail by default (D6), so every frame the owner played had it: in
+  E1M1's first frame the pillars and walls left of the view's middle were covered by the ceiling and the water. No
+  test saw it: the low-detail pixel test compares the card with the host build, which runs the same C, and the
+  demos and the reference are drawn at full detail.
+- **The fix:** `R_DrawSpanLowC` and the assembly take the count before the doubling (`/* OO-2 */` in `r_draw.c`).
+  `ds_x1` and `ds_x2` are still left doubled, as id leaves them: `R_MapPlane` sets both before every span and
+  nothing reads them after (the profile's count reads them before the call). Nothing committed changed: the
+  low-detail pixel test is made from the host build at build time.
+- **Only planes' pixels changed.** The host build was run in a scratch copy that records, for every pixel, which
+  part drew it last (a wall's column, a sprite's or the weapon's, the sky's, or a plane's span), at low detail, on
+  the first frame of seven levels, before the fix and after:
+
+  | Level | Pixels changed | Their writer before | Their writer after: wall | plane |
+  | --- | ---: | --- | ---: | ---: |
+  | E1M1 | 2,222 | plane, every one | 2,010 | 212 |
+  | E1M3 | 3,900 | plane, every one | 102 | 3,798 |
+  | E1M7 | 992 | plane, every one | 992 | 0 |
+  | E2M2 | 5,990 | plane, every one | 5,634 | 356 |
+  | E2M7 | 7,008 | plane, every one | 3,222 | 3,786 |
+  | E3M1 | 0 | (no plane in view) | 0 | 0 |
+  | E3M6 | 384 | plane, every one | 308 | 76 |
+
+  Every changed pixel was a plane's overrun before: after, it is the wall that was there (shown again), or the
+  plane's own texel where one span had run over another's. No pixel a wall, sprite or the sky drew last changed,
+  and none drawn by anything else. The frame before the fix was the uninstrumented build's, byte for byte.
+- **What it gains:** low detail's spans draw half the steps: 996 cycles a pixel to 507 in C, and 210 to 112 in the
+  assembly (§32).
