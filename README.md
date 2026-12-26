@@ -9,7 +9,9 @@ saves, in slow motion, a picture every second or two. The owner accepted it on 2
 `baseline-1`. Now: the requirements (Phase B). The profile is measured on SDK 0.6.0 (P1,
 [docs/profile.md](docs/profile.md)): 0.35 to 0.48 frames a second on its three scenes, about 45-70% of it the
 floors' and ceilings' spans. Under way, what that asks of the machine (P2): the requirements ranked by those figures,
-for the owner to pick from ([docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked)).
+the port's own work on them first, for the owner to pick from
+([docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked)); then a spike, the sight check on the OO-AP
+(S4).
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.

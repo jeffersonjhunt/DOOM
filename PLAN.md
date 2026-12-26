@@ -19,8 +19,8 @@ again before anything goes to hardware.
 - **Phase A: software baseline (S1-S3, D0-D11).** A faithful port, playable, with sound, using only what the OO-2
   has today. Its target is the demos syncing and the game playable at a reduced view. Its other product is the
   per-frame profile. Built, and accepted by the owner on 2026-12-24 (D11; the tag `baseline-1`).
-- **Phase B: requirements (P1 and P2).** The measurements turn requirements.md's model into numbers. The owner picks
-  the features to pursue, and each becomes an issue in its own repo.
+- **Phase B: requirements (P1, P2 and the spike S4).** The measurements turn requirements.md's model into numbers.
+  The owner picks the features to pursue, and each becomes an issue in its own repo.
 - **Phase C: accelerated (X-units).** The chosen features, modelled in ooe-6502 and used by the port. The target is
   **30 frames a second at full view on E1M1** (the owner, 2026-12-18), with the demos still syncing.
 
@@ -32,7 +32,7 @@ hot loops in assembly.
 Phase A   S1 S2 S3 ─> D0 ─> D1 ─> D2 ─> D3 ─> D4 (demos sync, headless; logic measured)
                                            ├─> D7 input ─> D5 video ─> D6 renderer + profile ─> playable
                                            └─> D8 effects ─> D9 music ─> D10 menus/saves ─> D11 accepted
-Phase B   P1 (profile the scenes) ─> P2 (requirements with numbers) ─> the owner picks
+Phase B   P1 (profile the scenes) ─> P2 (requirements with numbers) ─> the owner picks ─> S4 (sight on the OO-AP)
 Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 video ─> X5 sound ─> release
 ```
 
@@ -372,6 +372,19 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - *Ask:* the owner picks which to pursue and in what order. Each one picked becomes an issue in oo-2, oodos, ooap or
   ooe-6502, written by its template and linking requirements.md.
 - **Done:** the owner's picks are recorded in requirements.md, quoted and dated.
+
+## S4 — The sight check on the OO-AP (spike, #71)
+
+- A spike after P2: DOOM's sight check (`P_CheckSight`) on the emulator's OO-AP (kit oo2/0.15, behind its switch),
+  as a vector job over the candidate lines, or as a microcode overlay walking the BSP, with the level's geometry
+  held in the card's vector memory. P2 measured the sight check at 38% of DEMO1's tic, and the ranking's figure for
+  moving it (M5) is an estimate (the owner, 2026-12-25, #18: "I think we are missing a lot of potental with the
+  Array Processor part of the OOAP, specificly with sight checks and movement and collision.").
+- **Done:** the OO-AP's answer is checked against id's C on every sight check of the demos (as `-oosightcheck`
+  checks the assembly), bit for bit; the time per query is reported, split into the job's arithmetic and the cost
+  of getting it onto the card and back, with what a level's geometry takes in vector memory, the largest map
+  included; and what it finds about the OO-AP (latency, memory, overlay ops) is written as needs on #1, ready to
+  file with ooap.
 
 # Phase C: accelerated
 
