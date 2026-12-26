@@ -766,6 +766,11 @@ void R_DrawSpanLow (void)
     xfrac = ds_xfrac; 
     yfrac = ds_yfrac; 
 
+    /* OO-2: the count before the doubling, as DOS DOOM's and Chocolate Doom's. linuxdoom's, taken after it, drew
+       2 * (ds_x2 - ds_x1) + 1 steps of two pixels, 4n - 2 bytes for a span of n, and painted the floors and
+       ceilings over the walls to their right (findings §33). */
+    count = ds_x2 - ds_x1; 
+
     // Blocky mode, need to multiply by 2.
     ds_x1 <<= 1;
     ds_x2 <<= 1;
@@ -773,7 +778,6 @@ void R_DrawSpanLow (void)
     dest = ylookup[ds_y] + columnofs[ds_x1];
   
     
-    count = ds_x2 - ds_x1; 
     do 
     { 
 	spot = ((yfrac>>(16-6))&(63*64)) + ((xfrac>>16)&63);

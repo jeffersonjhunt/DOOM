@@ -15,8 +15,8 @@
  * view's width (low detail's half of it), on any row, steps of every size and sign, any starting fraction, a random
  * 64 x 64 flat and colour map. The flat is in the data bank, or ends where a bank of its own ends, case by case: a
  * flat never crosses a bank, by oocc's rule that no object does (findings §4), and id's C wraps within one.
- * Then the span's row is compared, whole, with the row above and the two below it (id's low detail draws past its
- * span, r_draw.c), and the ds_ globals after (low detail doubles ds_x1 and ds_x2 in place, as id's). The span's first
+ * Then the span's row is compared, whole, with the row above and the two below it (linuxdoom's low detail drew past
+ * its span, findings §33), and the ds_ globals after (low detail doubles ds_x1 and ds_x2 in place, as id's). The span's first
  * pixel is checked against the flat and the colour map, so a case that drew nothing fails. After them all, the two
  * screens are compared whole, for a stray write anywhere.
  *
@@ -422,7 +422,6 @@ unsigned long DrawTest (unsigned long* checks)
             else
                 ta = tm_ms () - t0;
         }
-        /* low detail's span of 160 is id's 319 steps of two pixels (r_draw.c) */
         printf ("doomtest: R_DrawSpan%s, %lu ms; its C, %lu ms (%u spans of %d each)\n", k ? "Low" : "", ta, tc,
                 NTIME, s.x2 + 1);
     }

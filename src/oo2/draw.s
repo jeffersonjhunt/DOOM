@@ -296,9 +296,10 @@ _R_DrawColumnLow:
 ; - A span out of range (id's RANGECHECK: ds_x2 < ds_x1, ds_x1 < 0, ds_x2 >= 320 or (unsigned)ds_y > 200) goes to
 ;   id's C, which stops DOOM with id's message. The check is on ds_x1 and ds_x2 as they come, in both details, as id's.
 ; - Low detail doubles ds_x1 and ds_x2 in place, as id's C does (r_plane.c's R_MapPlane sets both again before every
-;   span, and nothing reads them after). Its count is taken after the doubling, as id's: 2 * (ds_x2 - ds_x1) + 1
-;   steps of two pixels each, from 2 * ds_x1, which is twice the span's width and more (linuxdoom's own; DOS DOOM's
-;   assembly and later ports take the count before the doubling). Full detail draws ds_x2 - ds_x1 + 1 steps of one.
+;   span, and nothing reads them after). Its count is taken before the doubling, as DOS DOOM's and Chocolate Doom's:
+;   ds_x2 - ds_x1 + 1 steps of two pixels, from 2 * ds_x1. linuxdoom's, taken after it, drew 4n - 2 bytes for a
+;   span of n, over the walls to its right (findings §33); r_draw.c's C is fixed the same way. Full detail draws
+;   ds_x2 - ds_x1 + 1 steps of one.
 ; - dest = ylookup[ds_y] + columnofs[ds_x1], and from there one pixel a step, rightwards.
 ; - Each pixel is ds_colormap[ds_source[spot]], spot = ((yfrac >> 10) & (63 * 64)) + ((xfrac >> 16) & 63), and
 ;   then xfrac += ds_xstep, yfrac += ds_ystep. ds_xfrac and ds_yfrac are left as they were.
@@ -315,7 +316,7 @@ _R_DrawColumnLow:
 ; $FFE0 + 2i and + 1) with X, through DBR set to dest's bank less one: the 65816's absolute,X carries into the next
 ; bank, so X starts at dest's offset + 16 less the pixels skipped (low detail 2 a pixel), never below 0. So a span
 ; must not take X past $FFFF, which holds for DOOM's frames, each at a bank's start (VSF_BANK): the last row's span
-; writes no further than $FB3D even at low detail's widest, ds_x1 0 to ds_x2 159 on row 199.
+; writes no further than $F9FF, the last row's last byte.
 
 SSRC    = r0                    ; ds_source
 SCMAP   = r1                    ; ds_colormap
@@ -346,17 +347,17 @@ toc:    jml     c
 .endmacro
 
 ; SSETUP w: the steps into pix, dest, the sources and the fractions into the direct page; r4 and r5 on the stack.
-; w is the pixels a step, 1 or 2: 2 doubles ds_x1 and ds_x2 first, as id's R_DrawSpanLow.
+; w is the pixels a step, 1 or 2: 2 doubles ds_x1 and ds_x2 after the count, as r_draw.c's R_DrawSpanLowC.
 .macro  SSETUP  w
-        .if     w = 2
-        asl     _ds_x1          ; ds_x1 <<= 1, ds_x2 <<= 1: id's, in place
-        asl     _ds_x2
-        .endif
         sec
         lda     _ds_x2
         sbc     _ds_x1
         inc     a
-        sta     pix             ; count + 1, at least 1
+        sta     pix             ; count + 1, at least 1; low detail's before the doubling (findings §33)
+        .if     w = 2
+        asl     _ds_x1          ; ds_x1 <<= 1, ds_x2 <<= 1: id's, in place
+        asl     _ds_x2
+        .endif
         lda     _ylookup
         sta     r0
         lda     _ylookup+2
