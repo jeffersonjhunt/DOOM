@@ -11,7 +11,9 @@ frames a second on its three scenes, about 45-70% of it the floors' and ceilings
 those figures, and the owner picked the order ([docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked),
 "The owner's picks"): the port's own assembly work (P3) next, then two CPUs, the OO-AP's fast multiply, the video card's
 Tier 2, the OO-AP's array side ([docs/ooap-requests.md](docs/ooap-requests.md)), Tier 3 and the scene on the card.
-Beside P3, a spike: the sight check on the OO-AP (S4).
+Beside P3, a spike: the sight check on the OO-AP (S4). P3's first part, the span drawers in assembly (P3a), takes
+the three scenes to 0.95, 1.00 and 0.66 frames a second ([docs/profile.md](docs/profile.md), "P3a's figures"), and
+fixes linuxdoom's low detail, which drew the floors over the walls.
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.

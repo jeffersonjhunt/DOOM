@@ -99,7 +99,7 @@ make clean
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
   | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
-  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s |
+  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.8 min at P3a (#73), 4.9 min before its spans |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
@@ -126,7 +126,14 @@ make clean
   - `make test` runs the card's categories (unit, cards, input, screen, logic), without the map.
 - **unit:** `test/doomtest.test`, DOOMTEST (it also checks the input driver with scripted events,
   `src/test/inputtest.c`, and the renderer's column drawers, `src/oo2/draw.s`, against id's C on 1,500 random
-  columns each, and low detail's fuzz and translated columns against full detail's, `src/test/drawtest.c`).
+  columns each, low detail's fuzz and translated columns against full detail's, and the span drawers against id's
+  C on 1,000 random spans of each detail, `src/test/drawtest.c`).
+  - **Where its time goes** (P3a, the card's machine time, from a scratch run with each part timed): the column
+    cases 578 s, the span cases 100 s, of which the span drawers are 8 s (2 s the assembly, 6 s the C) and the
+    comparing 8 s; the other 84 s is the test's own set-up of each case: its random values, the flats and colour
+    maps made again every 256 cases, and the row and column tables rebuilt for each case's place on the screen
+    (`place`), which the column cases do too (not split further). The emulator runs faster than the card's clock,
+    so the whole is 5.8 minutes of wall time here.
 - **cards:** the card's tests made from the reference build's goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
     exact frame;

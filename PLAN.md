@@ -388,10 +388,11 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   - What the port would ask of the OO-AP is written out in [docs/ooap-requests.md](docs/ooap-requests.md), for the
     owner's review with its designer; the video card's requests go to #1 as text checked against oo-2's issues.
 
-## P3 — The port's own assembly work (no issue yet)
+## P3 — The port's own assembly work (#73)
 
 - **The next unit after P2,** before S4 runs or alongside it: the coordinator's recommendation, accepted by the
-  owner, 2026-12-26 (#18): "as recommended, start the assembly work after P2". The issue is filed when P2 merges.
+  owner, 2026-12-26 (#18): "as recommended, start the assembly work after P2". Two parts, each its own pull request
+  (the owner, 2026-12-26, #73: "as recommended"): P3a the span drawers, P3b the logic's hot paths.
 - **First the span drawer:** `R_DrawSpanLow` in assembly. id's C is 981-984 cycles a pixel; at about 150 (an
   estimate, the column drawers' upper end) it takes DEMO1 from 0.48 to about 0.93 frames a second
   ([docs/requirements.md](docs/requirements.md), "The port's own work").
@@ -403,6 +404,16 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   takes the subsector walk and the box tests to the OO-AP; the thinkers stay on the CPU.
 - **Done:** both in, each compared with its C reference, the demos syncing, and the profile before and after
   reported (P1's scenes and P2's split of a tic).
+- **As built, P3a** (#73):
+  - `R_DrawSpan` and `R_DrawSpanLow` in assembly (`src/oo2/draw.s`), id's C kept as `R_DrawSpanC` and
+    `R_DrawSpanLowC`, which draw a span out of range. Each fraction is stepped as far as it decides the texel, and
+    DOOMTEST shows the two the same, byte for byte, on 1,000 random spans of each detail (findings §32).
+  - linuxdoom's low-detail span drawer took its count after the doubling and drew each span twice as wide, over the
+    walls to its right, in every low-detail frame. Both drawers count first now, as DOS DOOM's (the owner,
+    2026-12-26, #73: "as recommended"; findings §33).
+  - **The figures** (profile.md, "P3a's figures"): the span drawer 104-105 cycles a pixel against id's 981-984;
+    E1M1's start 0.95 frames a second (P1 0.35), DEMO1 whole 1.00 (0.48), E3M6's fight 0.66 (0.39). The floors and
+    ceilings are 5-17% of the frame, from 33-66%.
 
 ## S4 — The sight check on the OO-AP (spike, #71)
 
