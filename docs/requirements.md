@@ -322,7 +322,7 @@ second in DEMO1 (36 M in E1M1, 50 M in E3M6): **3.8 times today's clock** (3.5, 
 taking the logic, about 22 M a second on each, 2.1 times (3.0 in E1M1 and E3M6, where the rendering left is the
 larger). Without V13 the clock needed is 8.6 times (7.6, 19.9). So the gap is the CPU itself: the logic, and the
 parts of the frame left to it, need a CPU about four times today's (M4, of which a 65816 at its rated 14 MHz gives
-1.4), or two at about twice it (M3 and M4), on top of every card requirement here. Most of the figures behind this
+1.4), or two at two to three times it (M3 and M4), on top of every card requirement here. Most of the figures behind this
 are estimates and bounds (above), and they favour the stack: the true gap is no smaller.
 
 ## What a requirement is not
