@@ -49,7 +49,8 @@ rendering, 1.8 frames a second, with the spans taken at the column loop's 58-60 
 - **The rendering is 20-28 M cycles a frame at low detail,** where the model had about 3.6 M (5.6 M at full detail):
   five to eight times, and most of it is the spans. `R_DrawSpanLow`, still C, costs 981-984 cycles a pixel, about
   17 times the model's figure, and is 45-70% of the frame. The column drawers, in assembly, are
-  79-159 cycles a pixel, close to S1's 58 plus their set-up a column.
+  79-159 cycles a pixel, 1.4 to 2.7 times S1's 58 a pixel; P1 doesn't split out the rest (presumably the set-up a
+  column).
 - **The game logic,** the model's biggest unknown, is 0.14 M cycles a tic with the player standing in E1M1, 1.15 M in
   DEMO1 and 1.02 M in E3M6's fight. At 35 tics a second DEMO1's is about 40 M cycles a second, four times the CPU,
   before any drawing: the model's case of 0.3 M a tic, "the whole machine", is passed nearly four times over.
@@ -85,15 +86,16 @@ The requirements are listed in tiers, cheapest first.
 | **V9** | **One command list per frame:** commands written into a card-memory buffer, run by one command (CALL), with VSYNC and the flip at its end. | It cuts the ring's per-command cost when there are 600+ columns and spans a frame, and the CPU builds the next frame while the card draws this one. | Firmware: the parser reads from SDRAM instead of the ring. |
 
 **Expected effect (P1's figures, [profile.md](profile.md)):** V6-V9 take the pixel fill off the CPU: 13.8 M cycles
-a frame in DEMO1, 21.2 M in E1M1's start and 13.5 M in E3M6, at low detail. The model had 3.3 M, at full detail:
-**the measurement moved it up four to six times** (4.2 in DEMO1, 6.4 in E1M1, 4.1 in E3M6), nearly all of it the
-spans. The record writing, about 530-740 records a frame, stays the model's estimate of about 0.1 M: P1 doesn't
+a frame in DEMO1, 21.2 M in E1M1's start and 13.5 M in E3M6, at low detail. The model had 3.3 M at full detail, and
+about 1.65 M at low detail (half of it, as the model's fill halves there): on the same basis, low detail, **the
+measurement moved it up about 8 to 13 times** (8.4 in DEMO1, 12.8 in E1M1, 8.2 in E3M6), nearly all of it the spans. The record writing, about 530-740 records a frame, stays the model's estimate of about 0.1 M: P1 doesn't
 measure it. The frame falls from 21.3 M to about 7.6 M in DEMO1 (29.2 to 8.1 M in E1M1, 26.1 to 12.7 M in E3M6): about
 **1.3 frames a second in DEMO1 and E1M1, and 0.8 in E3M6**, at view size 10, one tic a frame, the game logic in it.
 The model said 5.6 M of rendering falling to 2.4 M, about 4 frames a second at full view and full detail, without the
 game logic. The rendering left is measured at 6.1 M in DEMO1 (7.1 M in E1M1, 10.7 M in E3M6), 2.5 to 4.5 times the
-model's 2.4 M, as the set-up, the planes and sprite projection that the CPU keeps are larger than modelled: **the
-measurement moved the frame rate down,** from about 4 frames a second to about 1.3. M1's effect on the set-up and the
+model's 2.4 M, as the set-up, the planes and sprite projection that the CPU keeps are larger than modelled. On the
+model's basis, rendering only, that is about **1.7 frames a second in DEMO1** (1.4 in E1M1, 1.0 in E3M6) against the
+model's 4: **the measurement moved the frame rate down,** to about 1.7 rendering only, and 1.3 with the game logic. M1's effect on the set-up and the
 planes (the model's "about 1 M: 10 frames a second") is not measured: P1's parts don't split out FixedMul and the
 divides. The game logic is the floor below that: 1.15 M cycles a tic in DEMO1.
 
@@ -115,12 +117,14 @@ tests covers both, as the OO-AP's FXMUL and FXDIV already match `m_fixed.c` bit 
 frame in DEMO1 (3.0 M in E1M1, 2.5 M in E3M6; the model said 0.4 M), less the seg's own set-up, which stays on the CPU
 and which the part doesn't split out. V11 takes off the planes, 1.1 M (1.7 M, 1.0 M; the model said 0.5 M). V12 takes
 `R_DrawSprite`'s clipping, which the sprite projection part holds together with `R_ProjectSprite` and the sort, which
-stay. With all of sprite projection kept, the CPU keeps the BSP walk, sprite projection, the status bar and the flip:
-**2.7 M cycles a frame of rendering in DEMO1** (2.3 M in E1M1, 7.1 M in E3M6, where sprite projection alone is 4.4 M),
-where the model said about 0.8 M, so the measurement moved it up three to nine times. With the game logic and the
-loop it is 4.2 M a frame in DEMO1: about **2.4 frames a second** (3.1 in E1M1, 1.1 in E3M6), one tic a frame, where
-the model said **10-15 frames a second, set by the CPU**: **the measurement moved it down** by four to six times in
-DEMO1, and about ten in E3M6. In play the 35 tics a second come first: DEMO1's game logic, at 1.15 M a tic, is about
+stay. These figures are bounds: they take off all of wall set-up and all of the planes, though wall set-up also holds
+`R_StoreWallRange`'s set-up a seg and `R_RenderMaskedSegRange`'s masked walls, which stay on the CPU, and they add
+nothing for writing V10-V12's commands. So, with all of sprite projection kept, the CPU keeps the BSP walk, sprite
+projection, the status bar and the flip: **at least 2.7 M cycles a frame of rendering in DEMO1** (2.3 M in E1M1, 7.1 M
+in E3M6, where sprite projection alone is 4.4 M), where the model said about 0.8 M, so the measurement moved it up at
+least three to nine times. With the game logic and the loop it is at least 4.2 M a frame in DEMO1: **at most about
+2.4 frames a second** (3.1 in E1M1, 1.1 in E3M6), one tic a frame, where the model said **10-15 frames a second, set
+by the CPU**: **the measurement moved it down** by at least four to six times in DEMO1, and about ten in E3M6. In play the 35 tics a second come first: DEMO1's game logic, at 1.15 M a tic, is about
 40 M cycles a second, four times the CPU, whatever the card takes over. This is the SNES DOOM split, with the video
 card in the SuperFX's place. Beyond it, the BSP walk itself could move to the card. That would be a GPU in the sense
 of oo-2 issue 5, and it should wait until the measurements ask for it.

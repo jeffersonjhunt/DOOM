@@ -211,10 +211,14 @@ The command, from the worktree (with the path of the host's SDK):
     sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
 ```
 
-A scene runs there only from a profile card built on this machine, since building the card needs `lame`: make
-must not rebuild it there (`make -o build/prof/doom.img -o build/prof/host/e3save.log scene-e3`), as P1's figures were
-run (#17). Its table is in the log, and its transcript in the host's copy of `build/prof/`, for
-`tools/frameprof.py --doc` here.
+A scene runs there only from a profile card built on this machine, since building the card needs `lame`, and
+`gate.sh` doesn't copy `build/`. So, as P1's figures were run (#17): build the card here
+(`make PROFILE=1 build/prof/doom.img build/prof/host/e3save.log`), and put the two files the scenes read from
+`build/prof/` in `<a folder>` under `$HOME` whose name isn't `build`: the card, `build/prof/doom.img` (the E3 run,
+`OOE3.LMP`, is inside it), and the E3 save's host log, `build/prof/host/e3save.log`. Add `--sync <a folder>`, and in the
+command copy them into `build/prof/` (and `build/prof/host/`) before
+`make -o build/prof/doom.img -o build/prof/host/e3save.log scene-e3`, so make doesn't rebuild them. Its table is in
+the log, and its transcript in the host's copy of `build/prof/`, for `tools/frameprof.py --doc` here.
 
 ## The host build and the demos
 
