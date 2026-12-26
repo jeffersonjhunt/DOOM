@@ -354,6 +354,16 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   timebase (`tm_ticks`), printed on COM1 every N frames; `ooprof` gives the routine-level view.
 - Three fixed scenes: E1M1's start, a full `DEMO1` `-timedemo`, and a busy E3 room loaded from a save.
 - **Done:** the profile of each scene is in `docs/profile.md`, and requirements.md's model is replaced by it.
+- **As built** (#17):
+  - The clock is OODOS's `TM_MS`, the timebase's 1 ms, not `tm_ticks`, whose tick is 10 ms (the owner accepted it,
+    2026-12-24). The parts are nested, so they add up to the frame; the fill calls' own counting is timed at the
+    start and taken off; frames with a melt are left out. `tools/frameprof.py` writes each scene's table.
+  - Two parts: part 1 (PR #58) built the counting, the scenes and the tool, with a trial on SDK 0.3.0; part 2
+    measured on SDK 0.6.0 (oocc 1.13), once it carried oocc 1.13 (#61), and oocc 1.13 moved the frame under 1%.
+  - **The figures** (low detail, view size 10, one tic a frame): E1M1's start 0.35 frames a second, DEMO1 whole
+    0.48, E3M6's fight 0.39. The floors' and ceilings' spans (`R_DrawSpanLow`, C, about 980 cycles a pixel) are
+    45-70% of the frame; the game logic is 0.14 to 1.15 M cycles a tic. requirements.md's model of a frame is
+    replaced by them.
 
 ## P2 — Requirements with numbers
 

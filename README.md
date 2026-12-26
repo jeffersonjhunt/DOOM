@@ -6,7 +6,9 @@ with assembly for the hot loops, and built with the OO-2 SDK.
 
 **Status:** the software baseline is built (PLAN.md, Phase A): the game plays on the OO-2 with sound, music and
 saves, in slow motion, a picture every second or two. The owner accepted it on 2026-12-24, and it is tagged
-`baseline-1`. Now: the requirements (Phase B), the profile and what it asks of the machine.
+`baseline-1`. Now: the requirements (Phase B). The profile is measured on SDK 0.6.0 (P1,
+[docs/profile.md](docs/profile.md)): 0.35 to 0.48 frames a second on its three scenes, half to two thirds of it the
+floors' and ceilings' spans. Next, what that asks of the machine (P2).
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.

@@ -211,8 +211,10 @@ The command, from the worktree (with the path of the host's SDK):
     sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
 ```
 
-A scene runs the same way (`make scene-e3`); its table is in the log, and its transcript in the host's copy of
-`build/prof/`, for `tools/frameprof.py --doc` here.
+A scene runs there only from a profile card built on this machine, since building the card needs `lame`: make
+must not rebuild it there (`make -o build/prof/doom.img -o build/prof/host/e3save.log scene-e3`), as P1's figures were
+run (#17). Its table is in the log, and its transcript in the host's copy of `build/prof/`, for
+`tools/frameprof.py --doc` here.
 
 ## The host build and the demos
 
