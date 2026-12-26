@@ -3,11 +3,10 @@
 Where a frame's time goes on the card, part by part: the parts of [requirements.md](requirements.md)'s model of a
 frame, measured. P1 replaces that model with these figures, and P2 ranks the requirements by them.
 
-**Status: part 1 (#17).** The counting, the three scenes and the tool are built, and each scene has had a short
-trial run on SDK 0.3.0 to show that the counting works and the parts add up. **The trial's figures below are not
-P1's figures.** Those wait for the SDK that brings oocc 1.13, whose code generation changes them (the owner,
-2026-12-24, #17): part 2 measures the three scenes there, writes their figures here, and replaces requirements.md's
-model.
+**Status: P1's figures on SDK 0.6.0 (#17, part 2).** The three scenes ran in full on SDK 0.6.0 (oocc 1.13), and
+their tables ("P1's figures on SDK 0.6.0", below) are P1's figures: requirements.md's model of a frame is replaced by
+them. Part 1 built the counting, the scenes and the tool, and tried each scene briefly on SDK 0.3.0; that trial is
+kept at the end, marked as the trial, and "Against the trial" says what oocc 1.13 changed.
 
 ## The method
 
@@ -49,14 +48,14 @@ model.
   line of `g_game.c` or `r_plane.c` would change the plain build. `make oocheck` (the static category) fails on a
   probe with a line of its own (`tools/oocheck.py --probes`).
 - **Its own cost, taken off:** each entry and exit is a call of `TM_MS`. Most are the fill's, two for each column or
-  span drawn, 500 to 750 calls a frame in the trial, and each call's pair costs about 2,700 cycles, split between the
+  span drawn, 500 to 750 calls a frame in the scenes, and each call's pair costs about 2,700 cycles, split between the
   fill and the part it is called from. At the start the profile build times that cost as the draw code makes it, with the same macros:
   2,000 columns' fill entered and left inside wall set-up, as `R_RenderSegLoop` does, and 2,000 spans' inside
   planes, as `R_MapPlane` does, the clock's ticks that fall in the fill and in the part kept apart. It counts the
   calls of each fill, and the tool takes calls times cost off each fill and off the part it is called from (walls'
   off wall set-up, floors' and the sky's off planes, sprites' off sprite projection). What it took off is the row
   "the counting", so the rows still add up to the frame, and the cycles a pixel are net. The other entries and
-  exits, 50 to 130 a frame in the trial (the parts' own), are not taken off: the tables say about how much they are. The
+  exits, 50 to 130 a frame in the scenes (the parts' own), are not taken off: the tables say about how much they are. The
   timing loop's own few cycles a call are in the part's share, so the part's cost is a little high, and the net
   part a little low.
 - **Frames with a melt wipe are left out:** a level's load, its start, and a game loaded each melt the screen, and
@@ -114,9 +113,142 @@ detail at view size 10, as the owner plays (`-oodetail 1 -ooblocks 10`), one tic
   - `-ooloadat` needs `-oosum`, so this scene's frames carry the test options' checksums: they are its "test" part,
     outside the others.
 
+## P1's figures on SDK 0.6.0
+
+The three scenes in full on SDK 0.6.0 (oocc 1.13, OODOS 2.14, kit `oo2/0.15`), each table written by
+`tools/frameprof.py` from its scene's transcript. The card was built on this machine, which has `lame`, and the
+scenes run on a build host's emulator; the figures are the card's machine time, so the emulator's speed doesn't
+change them.
+
+- **The checks held in every scene:** every line's parts add up to its time and the lines to the end line, B 0 and
+  BF 0 on every line, and no counted frame was a melt's (0 left out in each). E3's 220 tic lines, the save's run and
+  the drawn one, match the host's.
+- **DEMO1 whole** is 1,710 tics: 1,708 frames counted, from the level's frame 2, about 63 minutes of the card's
+  time. Its own count, `timed 1710 gametics in 133536 realtics`, is 0.45 frames a second, as the table's.
+
+### Against the trial on SDK 0.3.0
+
+The trial (below) ran the same counting on SDK 0.3.0, with oocc 1.10. Between the two, besides the compiler, the
+library's file calls took the place of the port's `posix.c` and `boolean` became a `_Bool` (#61), and `dirtybox` was
+fixed (#64).
+
+- **oocc 1.13 hardly moved the frame.** E1M1's and E3M6's scenes are the same frames on both SDKs, and each frame is
+  0.4% faster: 3,038.0 to 3,026.6 ms, and 3,511.8 to 3,496.2. The big parts (the fill, wall set-up, BSP, sprite
+  projection, the game logic) are each within about 1% of the trial's.
+- **The span drawer is the same cost:** `R_DrawSpanLow`, in C, 981 to 984 cycles a pixel in all three scenes, on both
+  SDKs. The column drawers, in assembly, are within a few cycles a pixel (E1M1's walls 131 to 127, sprites 148 to 141;
+  E3M6's walls 111 to 109, sprites 160 to 159), which is inside the counting's own grain: the cost timed at the start
+  moves by up to 60 cycles a call between the fill and its part from run to run (a column's fill share 1,135 to 1,197).
+- **What moved most is "other",** the loop, input and sound: 10 to 12 ms a frame less in both scenes (95.6 to 85.4
+  ms, 104.5 to 92.8), about 0.1 M cycles, 11% of that part. The flip is 1 ms less. In E3M6 about 5 ms moved from
+  the planes to the sky's fill (82 cycles a pixel, against 76), which nets to nothing.
+- **DEMO1 whole is not the trial's 104 frames,** so it compares by share and by cycles a pixel. The floors' share falls
+  from 69.0% to 53.7% at the same cost a pixel, as the whole demo draws fewer floor pixels a frame (12,414 against
+  18,472) and more of walls (14,390 against 8,318) and sprites (2,961 against 543). Walls' cost a pixel falls from 94
+  to 79 and sprites' rises from 123 to 142. Sprite projection's share goes from 1.3% to 5.1%, and the game logic's
+  from 2.6% to 5.0% (0.69 to 1.15 M cycles a tic): the demo's start has 2.0 monsters in view, the whole demo 8.8.
+  That is the play changing, not the code.
+
+### E1M1's start
+
+<!-- frameprof e1m1 -->
+*35 frames, 35 tics, SDK 0.6.0, kit oo2/0.15.*
+
+| Part of the frame | What | ms a frame | M cycles a frame | Share |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column and span drawers (`src/oo2/draw.s`, `R_DrawSpanLow`) | 2,072.3 | 21.194 | 68.5% |
+| &nbsp;&nbsp;walls | the column drawer, from `R_RenderSegLoop` and masked walls | 76.8 | 0.785 | 2.5% |
+| &nbsp;&nbsp;floors and ceilings | the span drawer, from `R_MapPlane` | 1,986.8 | 20.319 | 65.6% |
+| &nbsp;&nbsp;sky | the column drawer, from `R_DrawPlanes`' sky | 0.0 | 0.000 | 0.0% |
+| &nbsp;&nbsp;sprites | the column drawer from `R_DrawMaskedColumn`: things and the weapon | 8.7 | 0.089 | 0.3% |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 295.6 | 3.023 | 9.8% |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 163.8 | 1.675 | 5.4% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 141.8 | 1.450 | 4.7% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 40.4 | 0.413 | 1.3% |
+| **Status bar, HUD** | `D_Display` but the view and the flip: status bar, HUD, menus, border | 29.8 | 0.305 | 1.0% |
+| **The flip** | `I_FinishUpdate`: the wait for the vertical blank, the card's copy | 10.9 | 0.112 | 0.4% |
+| **Game logic** | `G_Ticker` | 13.7 | 0.140 | 0.5% |
+| Other | the loop, input, sound | 85.4 | 0.873 | 2.8% |
+| Test options | `-oosum`'s checksums, a save's load; the profile's own counts of the view | 0.3 | 0.003 | 0.0% |
+| The counting | the fill calls' entries and exits, taken off the parts above | 172.7 | 1.766 | 5.7% |
+| **The frame** | the rows' sum: the frame's time | **3,026.6** | **30.954** | 100% |
+
+- **Frames a second:** 0.33; **game logic:** 13.7 ms a tic (0.140 M cycles). The frame's time is the profile build's, the counting in it.
+- **Without the test part and the counting:** 2,853.6 ms a frame, 0.35 frames a second.
+- **The counting's cost, taken off:** 661 fill calls a frame, each column's entry and exit 2,690 cycles (1,197 in the fill, 1,493 in its part) and each span's 2,644 (1,140, 1,503), timed at the start over 2,000 calls of each: 5.7% of the frame. **Not taken off:** the other 99 entries and exits a frame, about 0.4% of it, in the parts they enter and leave.
+- **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 6,199, 127 cycles each; floors and ceilings 20,681, 982 cycles each; sky 0; sprites 632, 141 cycles each. The cycles a pixel are net of the counting.
+- **The views held, a frame:** 7.0 sprites (0.0 of them monsters, live or dead), 34.0 wall segments drawn, 21.0 planes.
+- From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
+<!-- /frameprof e1m1 -->
+
+### DEMO1, whole
+
+<!-- frameprof demo1 -->
+*1,708 frames, 1,708 tics, SDK 0.6.0, kit oo2/0.15.*
+
+| Part of the frame | What | ms a frame | M cycles a frame | Share |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column and span drawers (`src/oo2/draw.s`, `R_DrawSpanLow`) | 1,347.5 | 13.781 | 60.6% |
+| &nbsp;&nbsp;walls | the column drawer, from `R_RenderSegLoop` and masked walls | 111.3 | 1.138 | 5.0% |
+| &nbsp;&nbsp;floors and ceilings | the span drawer, from `R_MapPlane` | 1,194.4 | 12.216 | 53.7% |
+| &nbsp;&nbsp;sky | the column drawer, from `R_DrawPlanes`' sky | 0.6 | 0.007 | 0.0% |
+| &nbsp;&nbsp;sprites | the column drawer from `R_DrawMaskedColumn`: things and the weapon | 41.2 | 0.421 | 1.9% |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 212.5 | 2.174 | 9.6% |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 110.4 | 1.129 | 5.0% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 96.1 | 0.983 | 4.3% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 112.5 | 1.151 | 5.1% |
+| **Status bar, HUD** | `D_Display` but the view and the flip: status bar, HUD, menus, border | 41.4 | 0.423 | 1.9% |
+| **The flip** | `I_FinishUpdate`: the wait for the vertical blank, the card's copy | 9.8 | 0.100 | 0.4% |
+| **Game logic** | `G_Ticker` | 112.1 | 1.147 | 5.0% |
+| Other | the loop, input, sound | 41.9 | 0.428 | 1.9% |
+| Test options | `-oosum`'s checksums, a save's load; the profile's own counts of the view | 0.5 | 0.005 | 0.0% |
+| The counting | the fill calls' entries and exits, taken off the parts above | 139.0 | 1.422 | 6.3% |
+| **The frame** | the rows' sum: the frame's time | **2,223.7** | **22.743** | 100% |
+
+- **Frames a second:** 0.45; **game logic:** 112.1 ms a tic (1.147 M cycles). The frame's time is the profile build's, the counting in it.
+- **Without the test part and the counting:** 2,084.2 ms a frame, 0.48 frames a second.
+- **The counting's cost, taken off:** 531 fill calls a frame, each column's entry and exit 2,690 cycles (1,135 in the fill, 1,555 in its part) and each span's 2,644 (1,161, 1,483), timed at the start over 2,000 calls of each: 6.3% of the frame. **Not taken off:** the other 79 entries and exits a frame, about 0.5% of it, in the parts they enter and leave.
+- **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 14,390, 79 cycles each; floors and ceilings 12,414, 984 cycles each; sky 50, 132 cycles each; sprites 2,961, 142 cycles each. The cycles a pixel are net of the counting.
+- **The views held, a frame:** 17.6 sprites (8.8 of them monsters, live or dead), 22.5 wall segments drawn, 11.8 planes.
+- From 49 lines (one every 35 frames, and one at the end), from the first level's frame 2 on.
+<!-- /frameprof demo1 -->
+
+### E3M6, from a save
+
+<!-- frameprof e3 -->
+*33 frames, 33 tics, SDK 0.6.0, kit oo2/0.15.*
+
+| Part of the frame | What | ms a frame | M cycles a frame | Share |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column and span drawers (`src/oo2/draw.s`, `R_DrawSpanLow`) | 1,316.3 | 13.462 | 37.6% |
+| &nbsp;&nbsp;walls | the column drawer, from `R_RenderSegLoop` and masked walls | 64.4 | 0.659 | 1.8% |
+| &nbsp;&nbsp;floors and ceilings | the span drawer, from `R_MapPlane` | 1,144.9 | 11.709 | 32.7% |
+| &nbsp;&nbsp;sky | the column drawer, from `R_DrawPlanes`' sky | 70.0 | 0.716 | 2.0% |
+| &nbsp;&nbsp;sprites | the column drawer from `R_DrawMaskedColumn`: things and the weapon | 37.0 | 0.378 | 1.1% |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 248.4 | 2.541 | 7.1% |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 98.8 | 1.010 | 2.8% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 225.4 | 2.305 | 6.4% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 429.0 | 4.388 | 12.3% |
+| **Status bar, HUD** | `D_Display` but the view and the flip: status bar, HUD, menus, border | 28.8 | 0.294 | 0.8% |
+| **The flip** | `I_FinishUpdate`: the wait for the vertical blank, the card's copy | 9.3 | 0.095 | 0.3% |
+| **Game logic** | `G_Ticker` | 99.6 | 1.018 | 2.8% |
+| Other | the loop, input, sound | 92.8 | 0.950 | 2.7% |
+| Test options | `-oosum`'s checksums, a save's load; the profile's own counts of the view | 753.9 | 7.710 | 21.6% |
+| The counting | the fill calls' entries and exits, taken off the parts above | 193.8 | 1.982 | 5.5% |
+| **The frame** | the rows' sum: the frame's time | **3,496.2** | **35.756** | 100% |
+
+- **Frames a second:** 0.29; **game logic:** 99.6 ms a tic (1.018 M cycles). The frame's time is the profile build's, the counting in it.
+- **Without the test part and the counting:** 2,548.4 ms a frame, 0.39 frames a second.
+- **The counting's cost, taken off:** 739 fill calls a frame, each column's entry and exit 2,690 cycles (1,191 in the fill, 1,498 in its part) and each span's 2,649 (1,161, 1,488), timed at the start over 2,000 calls of each: 5.5% of the frame. **Not taken off:** the other 133 entries and exits a frame, about 0.5% of it, in the parts they enter and leave.
+- **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 6,034, 109 cycles each; floors and ceilings 11,932, 981 cycles each; sky 8,760, 82 cycles each; sprites 2,385, 159 cycles each. The cycles a pixel are net of the counting.
+- **The views held, a frame:** 85.0 sprites (20.0 of them monsters, live or dead), 39.0 wall segments drawn, 22.0 planes.
+- From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
+<!-- /frameprof e3 -->
+
 ## The trial on SDK 0.3.0
 
-Run on this machine's emulator, not a build host: the build host's image has no `lame`, which the card's music
+**The trial, not P1's figures:** part 1's short runs, to show that the counting works and the parts add up. Run on
+this machine's emulator, not a build host: the build host's image has no `lame`, which the card's music
 needs (docs/BUILD.md, "On a build host"). The figures are the card's machine time, so the emulator's speed doesn't
 change them. DEMO1's trial is its first 104 frames (`SCENEQUIT=106`), not the whole demo.
 
@@ -139,9 +271,8 @@ The first trial's figures, before the review's fixes, for the change (cycles a p
 the floors'): E1M1 walls 196, floors 995, sprites 230; DEMO1 walls 128, floors 993, sprites 188; E3M6 walls 160,
 floors and sky 614, sprites 263.
 
-### E1M1's start
+### E1M1's start, the trial
 
-<!-- frameprof e1m1 -->
 *35 frames, 35 tics, SDK 0.3.0, kit oo2/0.15; **a trial, not P1's figures**.*
 
 | Part of the frame | What | ms a frame | M cycles a frame | Share |
@@ -169,11 +300,9 @@ floors and sky 614, sprites 263.
 - **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 6,199, 131 cycles each; floors and ceilings 20,681, 982 cycles each; sky 0; sprites 632, 148 cycles each. The cycles a pixel are net of the counting.
 - **The views held, a frame:** 7.0 sprites (0.0 of them monsters, live or dead), 34.0 wall segments drawn, 21.0 planes.
 - From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
-<!-- /frameprof e1m1 -->
 
-### DEMO1
+### DEMO1, the trial (its first 104 frames)
 
-<!-- frameprof demo1 -->
 *104 frames, 104 tics, SDK 0.3.0, kit oo2/0.15; **a trial, not P1's figures**.*
 
 | Part of the frame | What | ms a frame | M cycles a frame | Share |
@@ -201,11 +330,9 @@ floors and sky 614, sprites 263.
 - **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 8,318, 94 cycles each; floors and ceilings 18,472, 981 cycles each; sky 0; sprites 543, 123 cycles each. The cycles a pixel are net of the counting.
 - **The views held, a frame:** 6.9 sprites (2.0 of them monsters, live or dead), 12.6 wall segments drawn, 6.6 planes.
 - From 3 lines (one every 35 frames, and one at the end), from the first level's frame 2 on.
-<!-- /frameprof demo1 -->
 
-### E3M6, from a save
+### E3M6, from a save, the trial
 
-<!-- frameprof e3 -->
 *33 frames, 33 tics, SDK 0.3.0, kit oo2/0.15; **a trial, not P1's figures**.*
 
 | Part of the frame | What | ms a frame | M cycles a frame | Share |
@@ -233,4 +360,3 @@ floors and sky 614, sprites 263.
 - **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 6,034, 111 cycles each; floors and ceilings 11,932, 980 cycles each; sky 8,760, 76 cycles each; sprites 2,385, 160 cycles each. The cycles a pixel are net of the counting.
 - **The views held, a frame:** 85.0 sprites (20.0 of them monsters, live or dead), 39.0 wall segments drawn, 22.0 planes.
 - From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
-<!-- /frameprof e3 -->
