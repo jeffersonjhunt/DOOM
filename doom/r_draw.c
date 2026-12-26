@@ -50,6 +50,12 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #define R_DrawColumnLow	R_DrawColumnLowC
 void	R_DrawColumnC (void);
 void	R_DrawColumnLowC (void);
+/* OO-2: R_DrawSpan and R_DrawSpanLow are in assembly too (src/oo2/draw.s, P3a). id's below are their reference,
+   compared in DOOMTEST, and draw what the assembly hands back: a span out of range. */
+#define R_DrawSpan	R_DrawSpanC
+#define R_DrawSpanLow	R_DrawSpanLowC
+void	R_DrawSpanC (void);
+void	R_DrawSpanLowC (void);
 #endif
 
 

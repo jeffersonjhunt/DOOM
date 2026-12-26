@@ -1,5 +1,6 @@
-/* DOOMTEST's check of the renderer's column drawers (D6, #11): src/oo2/draw.s's R_DrawColumn and R_DrawColumnLow
- * against id's C, r_draw.c's R_DrawColumnC and R_DrawColumnLowC, on the card.
+/* DOOMTEST's check of the renderer's column drawers (D6, #11) and span drawers (P3a, #73): src/oo2/draw.s's
+ * R_DrawColumn, R_DrawColumnLow, R_DrawSpan and R_DrawSpanLow against id's C, r_draw.c's R_DrawColumnC,
+ * R_DrawColumnLowC, R_DrawSpanC and R_DrawSpanLowC, on the card.
  *
  * Two screens of 320 x 200, each at a bank's start as DOOM's frames are (VSF_BANK), with a row table each. Each case
  * sets r_draw.c's dc_ globals and centery at random: columns of every height, from 0 to 199 and none (dc_yl past
@@ -10,9 +11,20 @@
  * the assembly hands to the C. After each low-detail case, low detail's fuzz or translated column (C) is checked
  * against full detail's drawn at 2x and 2x + 1.
  *
- * Then, as a record, not a test: the time for full-height columns, the assembly against the C. */
+ * The spans the same way: each case sets the ds_ globals at random, spans of every length at every place in the
+ * view's width (low detail's half of it), on any row, steps of every size and sign, any starting fraction, a random
+ * 64 x 64 flat and colour map. The flat is in the data bank, or ends where a bank of its own ends, case by case: a
+ * flat never crosses a bank, by oocc's rule that no object does (findings §4), and id's C wraps within one.
+ * Then the span's row is compared, whole, with the row above and the two below it (id's low detail draws past its
+ * span, r_draw.c), and the ds_ globals after (low detail doubles ds_x1 and ds_x2 in place, as id's). The span's first
+ * pixel is checked against the flat and the colour map, so a case that drew nothing fails. After them all, the two
+ * screens are compared whole, for a stray write anywhere.
+ *
+ * Then, as a record, not a test: the time for full-height columns and full-width spans, the assembly against the
+ * C. */
 #include <stdio.h>
 #include <stdint.h>
+#include <string.h>
 #include <os.h>
 #include "doomdef.h"
 #include "r_local.h"
@@ -23,6 +35,8 @@
 
 void R_DrawColumnC (void);	/* r_draw.c's, id's */
 void R_DrawColumnLowC (void);
+void R_DrawSpanC (void);
+void R_DrawSpanLowC (void);
 
 extern byte**	ylookup;	/* r_draw.c's */
 extern int*	columnofs;
@@ -43,6 +57,7 @@ void V_MarkRect (int x, int y, int width, int height) { (void)x; (void)y; (void)
 
 #define NCASE	3000u
 #define NTIME	200u
+#define NSPAN	1000u		/* spans of each detail */
 #define ROWS	200
 
 static byte*	screen[2];
@@ -53,6 +68,8 @@ static byte	colormap[256];
 static byte	fuzzmaps[7 * 256];	/* colormaps for the fuzz column, which uses map 6 */
 static byte	translation[256];
 static int	offx, offy;		/* the view's place on the screen, a case's own (columnofs, ylookup) */
+static byte	flatdata[4096];
+static byte*	flats[2];		/* in the data bank, and at the end of a bank of its own */
 
 static uint32_t	seed = 20261222u;
 static uint32_t rnd (void)
@@ -121,6 +138,143 @@ static void draw (int which, void (*f) (void), int32_t yl, int32_t yh, int x, in
     dc_colormap = colormap;
     f ();
     *xafter = dc_x;
+}
+
+/* A span's ds_ globals, before a call and after */
+typedef struct
+{
+    int		y, x1, x2;
+    fixed_t	xfrac, yfrac, xstep, ystep;
+    byte*	source;
+    byte*	colormap;
+} span_t;
+
+static void spanset (const span_t* s)
+{
+    ds_y = s->y;
+    ds_x1 = s->x1;
+    ds_x2 = s->x2;
+    ds_xfrac = s->xfrac;
+    ds_yfrac = s->yfrac;
+    ds_xstep = s->xstep;
+    ds_ystep = s->ystep;
+    ds_source = s->source;
+    ds_colormap = s->colormap;
+}
+
+static void spanget (span_t* s)
+{
+    s->y = ds_y;
+    s->x1 = ds_x1;
+    s->x2 = ds_x2;
+    s->xfrac = ds_xfrac;
+    s->yfrac = ds_yfrac;
+    s->xstep = ds_xstep;
+    s->ystep = ds_ystep;
+    s->source = ds_source;
+    s->colormap = ds_colormap;
+}
+
+static int spansame (const span_t* a, const span_t* b)
+{
+    return a->y == b->y && a->x1 == b->x1 && a->x2 == b->x2 && a->xfrac == b->xfrac && a->yfrac == b->yfrac
+        && a->xstep == b->xstep && a->ystep == b->ystep && a->source == b->source && a->colormap == b->colormap;
+}
+
+static void span (int which, void (*f) (void), const span_t* s, span_t* after)
+{
+    ylookup = rows[which];
+    spanset (s);
+    f ();
+    spanget (after);
+}
+
+/* The two screens the same on rows from to to of the bank, whole, as far as the bank goes */
+static int samerows (long from, long to)
+{
+    unsigned long	i, end, n;
+
+    if (from < 0)
+        from = 0;
+    end = (unsigned long)(to + 1) * SCREENWIDTH;
+    if (end > 0x10000UL)
+        end = 0x10000UL;
+    for (i = (unsigned long)from * SCREENWIDTH; i < end; i += n)	/* memcmp's size_t is 16 bits */
+    {
+        n = end - i > 0x8000UL ? 0x8000UL : end - i;
+        if (memcmp (screen[0] + i, screen[1] + i, (size_t)n) != 0)
+            return 0;
+    }
+    return 1;
+}
+
+static unsigned long SpanTest (unsigned long* checks)
+{
+    unsigned long	failed = 0, i, at;
+    void*		addr;
+    unsigned		k;
+    int			low, w, good;
+    span_t		s, sa, sc, want;
+    byte		first;
+
+    if (mem_alloc (512u, MAF_CROSS | MAF_BANK, 0, &addr) != 0)
+    {
+        printf ("doomtest: FAIL no memory for the flat at a bank's end\n");
+        return 1;
+    }
+    flats[0] = flatdata;
+    flats[1] = (byte*)((unsigned long)addr + 0x10000UL - 4096UL);	/* a bank's last 4,096 bytes */
+    for (i = 0; i < 2u * NSPAN; ++i)
+    {
+        low = (int)(i & 1u);
+        w = low ? SCREENWIDTH / 2 : SCREENWIDTH;
+        if ((i & 255u) == 0u)
+            for (k = 0; k < 4096u; ++k)
+            {
+                flats[0][k] = (byte)rnd ();
+                flats[1][k] = (byte)rnd ();
+                if (k < 256u)
+                    colormap[k] = (byte)rnd ();
+            }
+        s.x1 = (int)(rnd () % (unsigned)w);
+        switch (rnd () & 7u)
+        {
+          case 0:	s.x2 = s.x1; break;			/* one step */
+          case 1:	s.x2 = w - 1; break;			/* to the view's right edge */
+          case 2:	s.x1 = 0; s.x2 = w - 1; break;		/* the view's width */
+          default:	s.x2 = s.x1 + (int)(rnd () % (unsigned)(w - s.x1));
+        }
+        s.y = (int)(rnd () % ROWS);
+        s.xfrac = rnd32 ();
+        s.yfrac = rnd32 ();
+        s.xstep = step ();
+        s.ystep = step ();
+        s.source = flats[(i >> 1) & 1u];
+        s.colormap = colormap;
+        place ();
+        span (0, low ? R_DrawSpanLow : R_DrawSpan, &s, &sa);
+        span (1, low ? R_DrawSpanLowC : R_DrawSpanC, &s, &sc);
+        ++*checks;
+        want = s;
+        if (low)
+        {
+            want.x1 = 2 * s.x1;
+            want.x2 = 2 * s.x2;
+        }
+        at = (unsigned long)(s.y + offy) * SCREENWIDTH + (unsigned long)(offx + want.x1);
+        first = colormap[s.source[((s.yfrac >> 10) & (63 * 64)) + ((s.xfrac >> 16) & 63)]];
+        good = spansame (&sa, &want) && spansame (&sc, &want)
+            && samerows ((long)(s.y + offy) - 1, (long)(s.y + offy) + 3)
+            && screen[1][at] == first && (!low || screen[1][at + 1] == first);
+        if (!good && failed++ < 5)
+            printf ("doomtest: R_DrawSpan%s(y %d, x %d to %d, x %ld step %ld, y %ld step %ld, flat %u) differs from "
+                    "its C\n", low ? "Low" : "", s.y, s.x1, s.x2, (long)s.xfrac, (long)s.xstep, (long)s.yfrac,
+                    (long)s.ystep, (unsigned)((i >> 1) & 1u));
+    }
+    ++*checks;
+    if (!samerows (0, 204) && failed++ < 5)
+        printf ("doomtest: the span drawers' screens differ, away from their spans\n");
+    return failed;
 }
 
 unsigned long DrawTest (unsigned long* checks)
@@ -213,6 +367,8 @@ unsigned long DrawTest (unsigned long* checks)
         }
     }
 
+    failed += SpanTest (checks);
+
     offx = offy = 0;
     for (k = 0; k < 2u; ++k)
         for (y = 0; y < ROWS; ++y)
@@ -237,6 +393,38 @@ unsigned long DrawTest (unsigned long* checks)
         }
         printf ("doomtest: R_DrawColumn%s, %lu ms; its C, %lu ms (%u columns of 200 each)\n", k ? "Low" : "", ta, tc,
                 NTIME);
+    }
+    for (k = 0; k < 2u; ++k)
+    {
+        void	(*f[2]) (void);
+        span_t	s, after;
+
+        f[0] = k ? R_DrawSpanLow : R_DrawSpan;
+        f[1] = k ? R_DrawSpanLowC : R_DrawSpanC;
+        s.x1 = 0;
+        s.x2 = k ? SCREENWIDTH / 2 - 1 : SCREENWIDTH - 1;
+        s.xfrac = 0x123456L;
+        s.yfrac = -0x345678L;
+        s.xstep = 0x9000L;
+        s.ystep = -0x4800L;
+        s.source = flats[0];
+        s.colormap = colormap;
+        for (c = 0; c < 2; ++c)
+        {
+            t0 = tm_ms ();
+            for (i = 0; i < NTIME; ++i)
+            {
+                s.y = (int)(i % (ROWS - 2));
+                span (c, f[c], &s, &after);
+            }
+            if (c)
+                tc = tm_ms () - t0;
+            else
+                ta = tm_ms () - t0;
+        }
+        /* low detail's span of 160 is id's 319 steps of two pixels (r_draw.c) */
+        printf ("doomtest: R_DrawSpan%s, %lu ms; its C, %lu ms (%u spans of %d each)\n", k ? "Low" : "", ta, tc,
+                NTIME, s.x2 + 1);
     }
     return failed;
 }

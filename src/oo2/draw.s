@@ -19,15 +19,20 @@
 ;
 ; The screen is reached through DBR, set to dest's bank, and X, its offset (S1): so the column must not take X past
 ; $FFFF, which holds for DOOM's frames, each at a bank's start (src/oo2/i_video.c, VSF_BANK).
+;
+; And the span drawers, R_DrawSpan and R_DrawSpanLow (P3a, #73), from r_draw.c's ds_ globals, each exactly what id's
+; C gives (R_DrawSpanC and R_DrawSpanLowC): DOOMTEST compares the two (src/test/drawtest.c). Each is id's, step for
+; step; the notes are at the span drawers, below the columns.
 
         .setcpu "65816"
         .a16
         .i16
         .smart  off
 
-        .export _R_DrawColumn, _R_DrawColumnLow
-        .import _R_DrawColumnC, _R_DrawColumnLowC, _FixedMul
+        .export _R_DrawColumn, _R_DrawColumnLow, _R_DrawSpan, _R_DrawSpanLow
+        .import _R_DrawColumnC, _R_DrawColumnLowC, _R_DrawSpanC, _R_DrawSpanLowC, _FixedMul
         .import _dc_x, _dc_yl, _dc_yh, _dc_iscale, _dc_texturemid, _dc_source, _dc_colormap
+        .import _ds_y, _ds_x1, _ds_x2, _ds_colormap, _ds_xfrac, _ds_yfrac, _ds_xstep, _ds_ystep, _ds_source
         .import _centery, _ylookup, _columnofs
 
         .include "oocc816.inc"
@@ -40,10 +45,12 @@ FR      = r2                    ; frac: FR+2 is its integer part's low byte, all
 ST      = r3                    ; dc_iscale
 
 SCREENWIDTH = 320
+SCREENHEIGHT = 200
 
         .segment "BSS"
 dest:   .res    4               ; the column's first pixel: its offset, then its bank
-pix:    .res    2               ; count + 1, the pixels to draw
+pix:    .res    2               ; count + 1, the pixels to draw (a span's: the steps it draws)
+skip:   .res    2               ; a span's: the pixels of its first block of 16 not drawn
 
         .segment "CODE"
 
@@ -280,3 +287,255 @@ _R_DrawColumnLow:
         inc     dest+2
 :       FRAC
         LOOP    PIXL
+
+
+; The span drawers (P3a, #73), id's R_DrawSpan and R_DrawSpanLow:
+;
+;   void R_DrawSpan(void);        void R_DrawSpanLow(void);       both from r_draw.c's ds_ globals, as id's
+;
+; - A span out of range (id's RANGECHECK: ds_x2 < ds_x1, ds_x1 < 0, ds_x2 >= 320 or (unsigned)ds_y > 200) goes to
+;   id's C, which stops DOOM with id's message. The check is on ds_x1 and ds_x2 as they come, in both details, as id's.
+; - Low detail doubles ds_x1 and ds_x2 in place, as id's C does (r_plane.c's R_MapPlane sets both again before every
+;   span, and nothing reads them after). Its count is taken after the doubling, as id's: 2 * (ds_x2 - ds_x1) + 1
+;   steps of two pixels each, from 2 * ds_x1, which is twice the span's width and more (linuxdoom's own; DOS DOOM's
+;   assembly and later ports take the count before the doubling). Full detail draws ds_x2 - ds_x1 + 1 steps of one.
+; - dest = ylookup[ds_y] + columnofs[ds_x1], and from there one pixel a step, rightwards.
+; - Each pixel is ds_colormap[ds_source[spot]], spot = ((yfrac >> 10) & (63 * 64)) + ((xfrac >> 16) & 63), and
+;   then xfrac += ds_xstep, yfrac += ds_ystep. ds_xfrac and ds_yfrac are left as they were.
+; - Only bits 0-21 of each fraction decide the texel, and a carry runs only upwards, so a fraction is stepped as far
+;   as it decides the texel and no further (S1):
+;   - x's in two words: its low word, and its high word masked to its 6 bits, (xfrac >> 16) & 63, after each step;
+;   - y's shifted left by 6 (yfrac << 6, and ds_ystep << 6), so its 6 bits are its high word's bits 6-11, already
+;     where spot wants them: spot = (y's high word & $0FC0) | x's high word. y's high word isn't masked, as its low
+;     6 bits are y's fraction's bits 10-15.
+;   DOOMTEST's random spans (src/test/drawtest.c) show it exact, byte for byte, against id's C.
+;
+; The loop is 16 pixels unrolled, entered at the pixel that leaves a whole number of blocks: a span of n steps runs
+; (n + 15) / 16 blocks, the first from its pixel (-n) & 15. The blocks address the screen as $FFF0 + i (low detail
+; $FFE0 + 2i and + 1) with X, through DBR set to dest's bank less one: the 65816's absolute,X carries into the next
+; bank, so X starts at dest's offset + 16 less the pixels skipped (low detail 2 a pixel), never below 0. So a span
+; must not take X past $FFFF, which holds for DOOM's frames, each at a bank's start (VSF_BANK): the last row's span
+; writes no further than $FB3D even at low detail's widest, ds_x1 0 to ds_x2 159 on row 199.
+
+SSRC    = r0                    ; ds_source
+SCMAP   = r1                    ; ds_colormap
+XF      = r2                    ; xfrac: its low word, and (xfrac >> 16) & 63 at XF+2
+YF      = r3                    ; yfrac << 6
+XS      = r4                    ; ds_xstep (r4 and r5 are callee-saved: kept on the stack)
+YS      = r5                    ; ds_ystep << 6
+
+; SCHECK c: id's RANGECHECK; out of range goes to c (id's C), before anything is changed.
+.macro  SCHECK  c
+        .local  toc
+        sec
+        lda     _ds_x2
+        sbc     _ds_x1
+        bvc     :+
+        eor     #$8000          ; the signed comparison, ds_x2 < ds_x1, when the subtraction overflows
+:       bmi     toc
+        lda     _ds_x1
+        bmi     toc             ; ds_x1 < 0
+        lda     _ds_x2
+        cmp     #SCREENWIDTH    ; ds_x2 >= ds_x1 >= 0 here, so unsigned
+        bcs     toc
+        lda     _ds_y
+        cmp     #SCREENHEIGHT + 1 ; (unsigned)ds_y > SCREENHEIGHT, as id's
+        bcc     :+
+toc:    jml     c
+:
+.endmacro
+
+; SSETUP w: the steps into pix, dest, the sources and the fractions into the direct page; r4 and r5 on the stack.
+; w is the pixels a step, 1 or 2: 2 doubles ds_x1 and ds_x2 first, as id's R_DrawSpanLow.
+.macro  SSETUP  w
+        .if     w = 2
+        asl     _ds_x1          ; ds_x1 <<= 1, ds_x2 <<= 1: id's, in place
+        asl     _ds_x2
+        .endif
+        sec
+        lda     _ds_x2
+        sbc     _ds_x1
+        inc     a
+        sta     pix             ; count + 1, at least 1
+        lda     _ylookup
+        sta     r0
+        lda     _ylookup+2
+        sta     r0+2
+        lda     _ds_y
+        asl     a
+        asl     a
+        tay
+        lda     [r0],y
+        sta     dest
+        iny
+        iny
+        lda     [r0],y
+        sta     dest+2
+        lda     _columnofs
+        sta     r0
+        lda     _columnofs+2
+        sta     r0+2
+        lda     _ds_x1
+        asl     a
+        tay
+        lda     [r0],y
+        clc
+        adc     dest
+        sta     dest
+        bcc     :+
+        inc     dest+2
+:       pei     (r4)
+        pei     (r4+2)
+        pei     (r5)
+        pei     (r5+2)
+        lda     _ds_source
+        sta     SSRC
+        lda     _ds_source+2
+        sta     SSRC+2
+        lda     _ds_colormap
+        sta     SCMAP
+        lda     _ds_colormap+2
+        sta     SCMAP+2
+        lda     _ds_xfrac
+        sta     XF
+        lda     _ds_xfrac+2
+        and     #63
+        sta     XF+2
+        lda     _ds_xstep
+        sta     XS
+        lda     _ds_xstep+2
+        sta     XS+2
+        lda     _ds_yfrac       ; yfrac << 6, as (yfrac << 8) >> 2: bits 24-31 of yfrac don't decide the texel
+        xba
+        and     #$FF00
+        sta     YF
+        lda     _ds_yfrac+1
+        lsr     a
+        ror     YF
+        lsr     a
+        ror     YF
+        sta     YF+2
+        lda     _ds_ystep       ; ds_ystep << 6, the same way
+        xba
+        and     #$FF00
+        sta     YS
+        lda     _ds_ystep+1
+        lsr     a
+        ror     YS
+        lsr     a
+        ror     YS
+        sta     YS+2
+.endmacro
+
+; SPIX off, w: one step at off from X: spot, the fractions stepped, then the pixel, w of them side by side. In with
+; the accumulator 16 bits and carry clear, and out the same.
+.macro  SPIX    off, w
+        lda     YF+2
+        and     #$0FC0
+        ora     XF+2
+        tay                     ; spot
+        lda     YF
+        adc     YS
+        sta     YF
+        lda     YF+2
+        adc     YS+2
+        sta     YF+2
+        clc
+        lda     XF
+        adc     XS
+        sta     XF
+        lda     XF+2
+        adc     XS+2
+        and     #63             ; so B is 0 below, for TAY
+        sta     XF+2
+        sep     #$20
+        .a8
+        lda     [SSRC],y        ; the texel
+        tay
+        lda     [SCMAP],y       ; lit
+        sta     a:off,x         ; a: absolute through DBR, never the direct page
+        .if     w = 2
+        sta     a:off+1,x
+        .endif
+        rep     #$21            ; 16 bits, carry clear
+        .a16
+.endmacro
+
+; SLOOP w: the blocks, entered at the pixel the first block starts from; then r4 and r5 back, and out.
+.macro  SLOOP   w
+        .local  blk, tbl
+        phb
+        lda     pix
+        clc
+        adc     #15
+        lsr     a
+        lsr     a
+        lsr     a
+        lsr     a
+        pha                     ; the blocks, at 1,s
+        lda     pix
+        eor     #$FFFF
+        inc     a
+        and     #15
+        sta     skip            ; the first block's pixels left out
+        asl     a
+        tax
+        lda     f:tbl,x
+        pha                     ; its entry, for RTS
+        lda     #16
+        sec
+        sbc     skip
+        .if     w = 2
+        asl     a
+        .endif
+        clc
+        adc     dest
+        tay                     ; X to be: dest's offset + (16 - skip) * w
+        lda     dest+2
+        dec     a               ; DBR: dest's bank less one (above)
+        sep     #$20
+        .a8
+        pha
+        plb
+        rep     #$21
+        .a16
+        tyx
+        rts                     ; into the block, carry clear
+blk:
+        .repeat 16, i
+        .ident(.sprintf("sp%d_%d", w, i)):
+        SPIX    $10000 - 16 * w + i * w, w
+        .endrepeat
+        txa
+        adc     #16 * w
+        tax
+        lda     1,s
+        dec     a
+        sta     1,s
+        jne     blk
+        pla
+        plb
+        pla
+        sta     r5+2
+        pla
+        sta     r5
+        pla
+        sta     r4+2
+        pla
+        sta     r4
+        rtl
+tbl:
+        .repeat 16, i
+        .word   .ident(.sprintf("sp%d_%d", w, i)) - 1
+        .endrepeat
+.endmacro
+
+_R_DrawSpan:
+        SCHECK  _R_DrawSpanC
+        SSETUP  1
+        SLOOP   1
+
+_R_DrawSpanLow:
+        SCHECK  _R_DrawSpanLowC
+        SSETUP  2
+        SLOOP   2
