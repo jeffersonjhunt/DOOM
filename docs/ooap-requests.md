@@ -13,20 +13,21 @@ the OO-AP's designer: the interfaces especially are for the designer to change.
 
 | Request | What DOOM gains (DEMO1) | Depends on | Priority |
 | --- | --- | --- | --- |
-| [M1: FixedMul and FixedDiv by the scalar registers](#m1-fixedmul-and-fixeddiv-by-the-scalar-registers) | 0.79 M cycles a frame (*estimate*, the low end; 1.30 high), of which 0.062 M a tic (*measured* share, at the 30-cycle target); 0.48 to 0.50 frames a second alone; 10.26 to 10.52 at the end of the stack | the card fitted (M2); nearly all of it is in SDK 0.6.0 | 1: small, and mostly there |
-| [M8.1: exact 32-bit add, subtract and compare on vectors](#m81-exact-32-bit-add-subtract-and-compare) | makes form (a)'s box tests possible as jobs: 0.056 M a tic at 50 µs a question (*estimate*) | – | 2: needed by any exact job |
+| [M1: FixedMul and FixedDiv by the scalar registers](#m1-fixedmul-and-fixeddiv-by-the-scalar-registers) | 0.79 M cycles a frame (*estimate*, the low end; 1.30 high), of which 0.062 M a tic (*derived*: measured samples at the assumed 30 cycles a call); 0.48 to 0.50 frames a second alone (*estimate*); 10.26 to 10.52 at the end of the stack (*derived*: the stack with M1 left out) | the card fitted (M2); nearly all of it is in SDK 0.6.0 | 1: small, and mostly there |
+| [M8.1: exact 32-bit add, subtract and compare on vectors](#m81-exact-32-bit-add-subtract-and-compare) | none alone; every exact question on the card needs it, and the walks below are built on it | – | 2: needed by any exact job |
 | [M6: a low-latency path for a small job](#m6-a-low-latency-path-for-a-small-job) | sets every question's gain: M5 takes 0.49 / 0.56 / 0.58 M off a tic at 200 / 50 / 10 µs a question (*estimate*) | – | 2: it decides M5's worth |
-| [The overlay path: UCLOAD and overlays in the emulator](#the-overlay-path-ucload-and-overlays-in-the-emulator) | sight, 0.425 M a tic at 50 µs (*measured* count, *estimate* latency), and the point-in-subsector walk, 0.081 M (*derived* count) | ooap's overlay work (APE4); M6 | 1: the largest gain |
-| [M8.2-M8.5: the side tests as single ops](#m82-m85-the-side-tests-as-single-ops) | each test one exact op, not several jobs and a read-back; part of the 0.56 M above | the overlay path, or built in | 3: inside the overlay, or after it |
-| [M7: vector memory for the level](#m7-vector-memory-for-the-level) | none of its own: the largest level needs about 86 KB (*estimate*), and 256 KB is fitted | – | 4: met; asks only to keep it, and for a file load |
+| [The overlay path: UCLOAD and the three walks](#the-overlay-path-ucload-and-the-three-walks) | sight, 0.425 M a tic at 50 µs (*measured* count, *estimate* latency); the point-in-subsector walk, 0.081 M (*derived* count); the blockmap's line tests, 0.056 M (*derived* count, *estimate* share) | ooap's overlay work (APE4); M6, M7 and M8.1; M8.2-M8.4 as its own parts | 1: the largest gain |
+| [M8.2-M8.4: the side tests as single ops](#m82-m84-the-side-tests-as-single-ops) | inside `DOOM.MC`, part of the overlay path's gain above; as built-in job ops, one exact op a test, not several jobs and a read-back | inside `DOOM.MC`: part of the overlay path's deliverable; as built-in job ops: M8.1 only | 3: with the overlay, or before it as job ops |
+| [M7: vector memory for the level](#m7-vector-memory-for-the-level) | none of its own: the largest level needs about 93 KB (*estimate*), and 256 KB is fitted | – | 4: met; asks only to keep it, and for a file load |
 
 **What M5, all of it, would do:** with the requests above, sight and collision on the card (requirement M5) take
 DEMO1's logic from 2.84 to **1.34 times** the CPU at 35 tics a second, stacked on the port's own work and the
 platform's other rows (*estimate*, at 50 µs a question). Taken out of that stack, the stack's frame rate falls from
-10.5 to 7.3 frames a second in DEMO1 (one tic a frame, as P1's scenes ran). No other row moves the logic as far.
+10.5 to 7.3 frames a second in DEMO1 (*derived*: the stack with M5 left out, one tic a frame, as P1's scenes ran).
+No other row moves the logic as far.
 
 **The figures' marks:** *measured* is from a run (P1's frames, P2's 2,002 samples of DEMO1's tic, or the host's
-call counts in findings §16); *derived* is computed from measured counts with an assumption named beside it; an
+call counts in findings §16); *derived* is computed from measured figures with an assumption named beside it; an
 *estimate* rests on a figure no one has measured yet, named. A second is the 65816's 10.227 M cycles, at 10.23 MHz.
 
 ## How the requests are ordered and depend on each other
@@ -36,9 +37,9 @@ call counts in findings §16); *derived* is computed from measured counts with a
    Kit oo2/0.15 runs jobs, so the port's spike S4 can measure a job's round trip there today, with exact ops only
    (VFXMUL), and say what M6 must beat.
 3. **The overlay path** carries the largest gain, sight. It waits on ooap's overlay work (APE4); until then S4
-   models the overlay's walk on the host, against id's C.
-4. **M8.2-M8.5** are the operations inside DOOM's overlay. Built in as job ops they would also serve form (a) before
-   overlays exist; inside the overlay they are its microcode.
+   models the overlay's walk on the host, against id's C. Its three walks are built from M8.2-M8.4, which are then
+   part of what the overlay delivers.
+4. **M8.2-M8.4 as built-in job ops** would serve before overlays exist. Built that way they depend on M8.1 only.
 5. **M7** is met by today's 256 KB. It asks that the size stays, and for a way to load a level by DMA.
 
 ## The constraint every request serves
@@ -57,7 +58,7 @@ The questions a tic, DEMO1 (P2; requirements.md, "The questions a tic, and the g
 | --- | ---: | ---: | ---: | --- |
 | Sight (`P_CheckSight`'s walk) | 761 samples, 38.0%, 0.436 M cycles, *measured* | 22.0, *measured* (37,618 calls in DEMO1, on the host) | 19,800 cycles, about 1.9 ms | 0.002 / 0.011 / 0.045 M |
 | A point's subsector (`R_PointInSubsector`) | 151 samples, 7.5%, 0.087 M, *measured* | about 12, *derived*, rough | about 7,200 cycles | 0.001 / 0.006 / 0.025 M |
-| A box against the blockmap's lines and things | half of 221 samples, 0.063 M, *estimate* (half the iterators' time is the pure test) | about 13, *derived*, rough | about 4,900 cycles | 0.001 / 0.007 / 0.027 M |
+| A box against the blockmap's lines | half of 221 samples, 0.063 M, *estimate* (half the iterators' time is the pure test) | about 13, *derived*, rough | about 4,900 cycles | 0.001 / 0.007 / 0.027 M |
 | **All** | 0.586 M a tic | about 47, about 1,650 a second | | 0.005 / 0.024 / 0.096 M |
 
 The two derived counts should agree (each `P_CheckPosition` makes one subsector walk), and S4 counts both. At 1,650
@@ -68,7 +69,7 @@ at 10 µs.
 
 **What is asked:** that a program holding the OO-AP can compute id's 16.16 `FixedMul` and `FixedDiv`, bit for bit,
 through the scalar registers in a few dozen 65816 cycles, and that ooap's contract states the operations' exact
-semantics and their time.
+semantics, their answer where id's has none, and their time.
 
 **The semantics.** id's `m_fixed.c`, which the card's FXMUL and FXDIV (`OOAP_C_FXMUL` $20, `OOAP_C_FXDIV` $21) and
 the jobs VFXMUL and VFXDIV already name. The operands and the result are signed 32-bit integers holding 16.16
@@ -86,39 +87,54 @@ fixed_t FixedMul (fixed_t a, fixed_t b)
 
 fixed_t FixedDiv (fixed_t a, fixed_t b)
 {
-    /* id's overflow test, with C's 32-bit abs(): abs(INT32_MIN) is INT32_MIN, so a = INT32_MIN fails the test */
+    /* id's overflow test, with C's 32-bit abs(): abs(INT32_MIN) is INT32_MIN, which changes who takes it */
     if ((abs (a) >> 14) >= abs (b))
         return (a ^ b) < 0 ? INT32_MIN : INT32_MAX;
-    /* FixedDiv2: the quotient of a * 65536 by b, truncated toward zero; the test above keeps it in 32 bits */
-    return (fixed_t)(((int64_t)a << FRACBITS) / b);
+    /* FixedDiv2: the quotient a * 65536 / b, truncated toward zero, when it fits in 32 bits */
+    if (b == 0)
+        I_Error ("FixedDiv: divide by zero");      /* id's answer: the game stops */
+    int64_t q = (int64_t)a * 65536 / b;
+    if (q < INT32_MIN || q > INT32_MAX)
+        I_Error ("FixedDiv: divide by zero");      /* the same */
+    return (fixed_t)q;
 }
 ```
 
-- **Edge cases:** FixedMul wraps on overflow, as id's `long long` does. FixedDiv's overflow is its own first test,
-  INT32_MIN or INT32_MAX by the operands' signs, and b = 0 always takes it, except a = INT32_MIN with b = 0. id calls
-  `I_Error` there, and kit 0.15 answers $80000000 (ooap's `docs/ref.md`). DOOM never divides INT32_MIN by 0 as far
-  as the port knows, and the check below would show it if it did. No flag, no rounding mode and no saturation
-  applies to either operation.
-- **Kit oo2/0.15 already does this:** its `fixed_mul` and `fixed_div` are this C on 32-bit integers. id's
-  `FixedDiv2` uses a double; the port's C reference uses the integer form above, and spike S1 found it equal to the
-  double on tens of millions of inputs (findings §9).
+- **FixedMul** wraps on overflow, as id's `long long` does. No flag, rounding mode or saturation applies.
+- **FixedDiv's first test** answers INT32_MIN or INT32_MAX by the operands' signs. b = 0 takes it for every a but
+  INT32_MIN, and b = INT32_MIN for every a (its `abs` is negative). For any a other than INT32_MIN, passing the test
+  keeps the quotient within 32 bits.
+- **Where id stops the game:** a = INT32_MIN takes the first test only when b is INT32_MIN too, as `abs` leaves it
+  negative, so otherwise it reaches `FixedDiv2`. There the quotient fits only for |b| of 65,536 or more (b = −65,536
+  gives +2^31, which doesn't). For b = 0, and for every smaller |b|, id calls `I_Error`; for b = 1 the true quotient is
+  −2^47. **Asked:** one defined answer for all of these, proposed as $80000000 with OPERR (the quotient out of range) or
+  DZ (b = 0). DOOM is not known to reach them. The port's compare check (below) would catch it if it did, as the C
+  reference calls `I_Error`.
+- **Kit oo2/0.15 today:** its `fixed_mul` is the FixedMul above. Its `fixed_div` takes id's first test, answers
+  $80000000 for b = 0 (ooap's `docs/ref.md`), and otherwise truncates `a * 65536 / b` to its low 32 bits, with no
+  range check. So INT32_MIN / 1 gives 0. Where id's quotient fits, the two agree.
+- **The port's C reference,** `FixedDivC` in `doom/m_fixed.c`, is a 32-bit shift-and-subtract, as oocc has no 64-bit
+  integers. It keeps id's first test, and calls `I_Error` where id does: for b = 0, and where the quotient doesn't
+  fit. id's `FixedDiv2` divides in double. Spike S1 compared the two on tens of millions of inputs and found them
+  equal (findings §9).
 
 **The interface, a proposal.** What the port would do, per call, holding the card through OODOS's group $15 as
 oocc's `ooap.h` does (no system call an operation): write A and B to OPBUF (two 16-bit stores each), write $20 or
-$21 to CMD, wait until STATUS's BUSY clears, read the result (two 16-bit loads). About 40 cycles of the 65816's
-loads and stores with the data bank set to the card's (*estimate*), plus the wait. Asked of ooap:
+$21 to CMD, wait until STATUS's BUSY clears, and read the result (two 16-bit loads). With the data bank set to the
+card's, that is about 40 cycles of the 65816's loads and stores (*estimate*), plus the wait. The kit's model gives
+the wait: FXMUL 30 card cycles, FXDIV 45 and FXRECIP 40 (the emulator's `ooap.cpp`, `Ooap::run`). Asked of ooap:
 
-- the time from the CMD write to the result, in the card's cycles, stated in the contract, so the port can tell
-  whether to poll at all;
+- that the contract states these times, so the port can tell whether to poll at all;
 - whether a read of OPBUF while BUSY holds the CPU (/WAIT, as requirement M1 says) instead of the program polling;
 - whether a write to OPBUF's last byte can start a command chosen beforehand, saving the CMD write a call.
 
 **Why DOOM needs it.** A FixedMul in the port's assembly costs 465-716 cycles and a FixedDiv 1,000-1,800 (S1,
-*measured*). At M1's target of about 30 cycles a call they take **5.4% of a tic** (0.062 M cycles in DEMO1,
-*measured* share), and 0.73-1.24 M cycles of each frame's rendering set-up (*estimate*, from D6's profile). M1 is
-the ranking's fourth row: 0.79 M a frame off DEMO1 at the low end, 24 M cycles a second at 30 frames and 35 tics
-(39 at the high end). At today's protocol path of about 11 µs a call (findings §7) the tic's part is about 5.0%;
-the rendering's part needs the faster path more, as it makes many more calls.
+*measured*). At M1's target of about 30 cycles a call they take **5.4% of a tic**, 0.062 M cycles in DEMO1. That is
+*derived*: the measured samples in FixedMul and FixedDiv, at the assumed cycle count. They also take 0.73-1.24 M
+cycles of each frame's rendering set-up (*estimate*, from D6's profile). M1 is the ranking's fourth row: 0.79 M a
+frame off DEMO1 at the low end, and 24 M cycles a second at 30 frames and 35 tics (39 at the high end). At about 11
+µs a call, the protocol path findings §7 gives, the tic's part is about 5.0% (*derived* the same way). The
+rendering's part needs the faster path more, as it makes many more calls.
 
 **How the port proves it.** Every FixedMul and FixedDiv of the three demos computed both ways, by the card and by
 the port's C reference (`FixedMulC`, `FixedDivC`), and compared; any difference stops the game with both answers
@@ -127,8 +143,9 @@ time per call is measured on the emulator and reported, not pinned.
 
 **Depends on:** the OO-AP fitted and reachable (M2: oo-2 issue 1, ooap's APE6, OODOS's group $15). Nothing else.
 
-**Open questions for the designer:** is the scalar path's time on the card fixed, or does a running job delay it?
-Is the 11 µs in findings §7 the protocol's or the registers'?
+**Open question for the designer:** will the hardware match the kit's 30, 45 and 40 card cycles, and is that time
+fixed, or can a running job delay a scalar command? (Findings §7's 11 µs a call predates oocc's direct use of the
+registers; X3 measures the path as the port drives it.)
 
 **Out of scope:** an oocc library entry for FixedMul: the port drives the registers itself, in assembly.
 
@@ -161,13 +178,11 @@ INT32, or new job ops, say VIADD, VISUB and VICMP (D = icmp(A, B), as INT32, or 
 arithmetic shift right by PARAM bits (VISAR) is wanted too if sight is ever done as jobs rather than an overlay, for
 `P_DivlineSide`'s and `P_InterceptVector2`'s shifts of values computed on the card.
 
-**Why DOOM needs it.** Without exact integers no question can be answered bit for bit by jobs: form (a)'s box tests
-(0.063 M cycles a tic, *estimate*; 0.056 M saved at 50 µs a question) depend on it, and so does any form (a) part of
-sight.
+**Why DOOM needs it.** Without exact integers no question can be answered bit for bit, by jobs or by microcode built
+on the same units: every gain in the questions table rests on it.
 
 **How the port proves it.** A test on the emulator of every op on the edges (0, ±1, INT32_MIN, INT32_MAX, their
-sums' and differences' wraps), against the C above; then the box tests of the three demos, compared with id's
-`P_BoxOnLineSide` on every call.
+sums' and differences' wraps), against the C above; then the walks below, compared with id's C on every call.
 
 **Depends on:** nothing. **Open question:** is changing VADD's and VSUB's meaning on FIXED better than new ops, for
 programs that rely on today's saturation?
@@ -181,13 +196,19 @@ back in about 10 µs plus the operation's own time, without the ring, the reply 
 answer must be complete when the CPU reads it, and the job must see every write the CPU made to vector memory
 before it (a sector's new floor height, for one), in order.
 
-**The interface, a proposal.** A register window beside OPBUF for one job descriptor (the 24 bytes of `OOAP_J_*`)
-and up to 32 bytes of operands (a sight question is 36: strace's x, y, dx, dy, the target's x and y, the eye's z,
-and the two slopes; M8.2's box test 16, plus the line list's handle). A write to a doorbell register runs it at once,
-or as soon as the ring's current job ends. STATUS gains a bit for "the register job is done", and the reply's 4
-bytes (`OOAP_JR_DONE`, `OOAP_JR_FIRST`) and up to 16 bytes of results appear in a result window. The program holds
-the card through OODOS's group $15, as for M1. An alternative the designer may prefer: OODOS giving the program the
-card's ring directly, if a job's round trip that way is near 10 µs.
+**The interface, a proposal.** A new register block, beside today's $00-$7F or a page beyond them, its place left to
+the designer, of **128 bytes**:
+
+| Part | Bytes | What |
+| --- | ---: | --- |
+| The job | 24 | one job descriptor, as `OOAP_J_*` |
+| The operands | 40 | the question's own: a sight question is the largest, 40 (`strace`'s x, y, dx and dy, `t2x`, `t2y`, `sightzstart`, the two slopes, and `validcount`); the blockmap's line question is 28 |
+| The results | 24 | the reply's 4 bytes (`OOAP_JR_DONE`, `OOAP_JR_FIRST`) and up to 20 of the operation's own: the blockmap's line question needs 18 |
+| A doorbell, and a status byte | 2 | a write to the doorbell runs the job at once, or as soon as the ring's current job ends; the status byte says when its results are complete |
+| Reserved | 38 | |
+
+The program holds the card through OODOS's group $15, as for M1. An alternative the designer may prefer: OODOS giving
+the program the card's ring directly, if a job's round trip that way is near 10 µs.
 
 **Why DOOM needs it.** M5's about 47 questions a tic in DEMO1 are about 1,650 a second at 35 tics, each answered
 before the game goes on (the table above). The latency decides what M5 is worth: it takes 0.58 M cycles off a tic at
@@ -202,60 +223,106 @@ split into the arithmetic and the transport. The same measurement on the new pat
 ring's jobs, and if so how long can a long job make a register job wait? Can the CPU write vector memory directly
 (the sector heights), or only by a transfer?
 
-## The overlay path: UCLOAD and overlays in the emulator
+## The overlay path: UCLOAD and the three walks
 
 **What is asked:** UCLOAD and overlay ops ($80-$BF) working in the emulator, as ooap's overlay work (APE4) defines
-them, so that DOOM's two walks can be one overlay op each.
+them, so that each of DOOM's three walks is one overlay op: one question, one answer.
 
 **Why it is asked.** Kit oo2/0.15 answers every overlay op with `E_NOUCODE` ("UCLOAD is APE4's", the emulator's
-`ooap_jobs.cpp`). Sight crosses the segs of only the subsectors its BSP walk visits, in the walk's order, stopping
-at the first blocking line: as jobs it would take a round trip a node. As one overlay op it is one question.
+`ooap_jobs.cpp`). Each walk visits what the last step decided, in id's order, and can stop early: sight crosses the
+segs of only the subsectors its BSP walk visits, stopping at the first blocking line. As jobs a walk would take a
+round trip a step.
 
-**The semantics.** The two walks, exactly as id's C in this repo's `doom/` (id's code; the port's changes there
-are marked and change no answer):
+**The semantics.** The three walks, exactly as id's C in this repo's `doom/` (id's code; the port's changes there
+are marked and change no answer). Each uses M8.1's integers and M8.2-M8.4's tests. The level's tables are M7's.
 
 - **SIGHT:** `P_CheckSight` from its `validcount++` on (`doom/p_sight.c`): `P_CrossBSPNode (numnodes-1)`, with
   `P_CrossSubsector`, `P_DivlineSide` (M8.3), `P_InterceptVector2` and the openings' slopes. Its inputs are
-  `strace` (x, y, dx, dy), `t2x`, `t2y`, `sightzstart`, `topslope` and `bottomslope`, which the CPU computes as id
-  does; its answers are the boolean and the two slopes as they end (they are globals that `p_map.c` shares, and the
-  port's check compares them). REJECT's lookup stays on the CPU, before the question.
+  `strace` (x, y, dx, dy), `t2x`, `t2y`, `sightzstart`, `topslope`, `bottomslope` and the CPU's `validcount`, all
+  computed by the CPU as id does. Its answers are the boolean and the two slopes as they end: they are globals that
+  `p_map.c` shares, and the port's check compares them. REJECT's lookup stays on the CPU, before the question. The
+  node step is id's, as written (`doom/p_sight.c`, `P_CrossBSPNode`):
+
+  ```c
+      side = P_DivlineSide (strace.x, strace.y, (divline_t *)bsp);
+      if (side == 2)
+          side = 0;    // an "on" should cross both sides
+      if (!P_CrossBSPNode (bsp->children[side]) )
+          return false;
+      if (side == P_DivlineSide (t2x, t2y,(divline_t *)bsp))
+          return true;    // the line doesn't touch the other side
+      return P_CrossBSPNode (bsp->children[side^1]);
+  ```
+
+  Only the start point's 2 becomes 0. The target's answer is compared as it comes, so a target on the partition
+  (2) never equals `side`, and the walk always crosses the other child.
 - **POINTINSUB:** `R_PointInSubsector` (`doom/r_main.c`): from node `numnodes-1`, `R_PointOnSide` (M8.2) at each
   node until a child has `NF_SUBSECTOR` (bit 15) set; the answer is the subsector's number. With no nodes it is 0.
+- **BLOCKLINES:** `P_CheckPosition`'s pass over the lines (`doom/p_map.c`), with `P_BlockLinesIterator`
+  (`doom/p_maputl.c`) and the test that opens `PIT_CheckLine` (M8.4). The CPU sends the box (`tmbbox`), the cell range
+  it computes as id does (`xl`, `xh`, `yl`, `yh`, from the box without `MAXRADIUS`) and its `validcount`. The card
+  walks the cells in id's order, `bx` from `xl` to `xh` outside and `by` from `yl` to `yh` inside, skipping a cell
+  outside the blockmap as id does. Each cell's list runs from the cell's offset to the −1 that ends it, the leading 0
+  entry included, which id reads as line 0. A line whose mark equals `validcount` is skipped; any other is marked,
+  then tested. The answer is the hit lines' numbers, in that order: the lines M8.4 says the box touches.
+  - **The reply:** a count, an overflow flag, and up to 8 line numbers (INT16), 18 bytes in M6's result window.
+  - **On overflow** (more than 8 hits), the CPU runs id's own line pass for that check, from the start. That is
+    exact: the card's marks are its own, the CPU's `line_t` marks are untouched, and nothing has moved since the
+    question. Continuing on the card instead would keep the walk's state between questions and need a second kind
+    of question. Its cost falls only on the rare check with more than 8 lines straddled; how rare is not measured
+    (S4 counts it).
+  - **What the CPU keeps:** with each hit, in the card's order, the rest of `PIT_CheckLine` (the one-sided and
+    blocking lines, `P_LineOpening`, `spechit`), stopping at the first that returns false, as id's iterator does.
+    So no later line has its side effects, and the answer is id's.
 
-The edge cases are id's: `P_CrossBSPNode` treats `bspnum == -1` as subsector 0; `P_DivlineSide`'s "on the line"
-(2) counts as side 0 at a node; `P_InterceptVector2` returns 0 for parallel lines, and FixedDiv's overflow (M1)
-then gives the slope; every subtract wraps (M8.1). `validcount`: the walk marks each line it tests and skips a line
-already marked in the same check. A mark of the card's own, a number a check, is equivalent, since id only compares
-it with the current check's; a mark narrower than 32 bits must be cleared when it wraps (DEMO1 makes 37,618 checks).
-The sectors' floor and ceiling heights change as the game runs, so the CPU writes a sector's heights to vector
-memory when they change, before the next question.
+**Where the walks fit in `P_CheckPosition`.** id's order is: `R_PointInSubsector` (POINTINSUB); `validcount++`; the
+things in every cell of the box widened by `MAXRADIUS` (`bx` outside, `by` inside), which stays on the CPU; then the
+lines, over the cells of the box itself (BLOCKLINES). The things' pass can return false, and then the lines' question
+isn't asked. The two passes don't use the same cells: the things' range is wider by `MAXRADIUS` on each side.
 
-**The interface, a proposal.** One overlay, `DOOM.MC`, loaded by UCLOAD once at the start, holding SIGHT, POINTINSUB
-and M8.2-M8.5, each an op number in $80-$BF; ooap's design already sketches a `DOOM.MC` with rendering jobs
-(WALLCOLS, PLANEROWS, SPRITEPROJ). The level's tables in vector memory, by handles given in the job (M7's layout).
-The question by M6's path, the answer in its result window.
+**`validcount`:** id marks each line a walk tests with the current `validcount` and skips a line already marked, and
+only ever compares a mark with the current number. The card keeps a mark a line (M7) and sets it to the `validcount`
+the CPU sends with each SIGHT and BLOCKLINES question. That is equivalent to id's: no mark on the card can equal a
+later question's number, and the CPU's own marks keep serving its other walks. The sectors' floor and ceiling heights
+change as the game runs, so the CPU writes a sector's heights to vector memory when they change, before the next
+question.
+
+**Things on the card: an open question, not asked yet.** `PIT_CheckThing` stays on the CPU in the first version. Its
+order is id's: the flags test (`MF_SOLID|MF_SPECIAL|MF_SHOOTABLE`), then the distance test (`abs (thing->x - tmx) >=
+blockdist || abs (thing->y - tmy) >= blockdist`, where `blockdist = thing->radius + tmthing->radius`), then
+`thing == tmthing`, then the side effects. On the card, each thing would take about 16 bytes (x, y, radius, flags),
+7.4 KB for E1M6's 463 map things and more as things spawn. The blockmap's chains of things would have to be kept as
+well. Every thing that moves would cost a write of its position and, when it changes cells, of its links, each tic,
+in order with the questions. How many things move a tic is not measured.
+
+**The interface, a proposal.** One overlay, `DOOM.MC`, loaded by UCLOAD once at the start, holding SIGHT,
+POINTINSUB and BLOCKLINES, each an op number in $80-$BF; ooap's design already sketches a `DOOM.MC` with rendering
+jobs (WALLCOLS, PLANEROWS, SPRITEPROJ). The level's tables in vector memory, by handles given in the job (M7's
+layout). The question by M6's path, its operands and its answer in M6's windows.
 
 **Why DOOM needs it.** Sight is the largest part of a tic: 38.0% of DEMO1's (0.436 M cycles, *measured*), already
 in assembly on the CPU (findings §22). At 50 µs a question the card leaves 0.011 M of it, taking 0.425 M off a tic,
 14.9 M cycles a second at 35 tics (*estimate* on the latency; the count, 22.0 a tic, *measured*). POINTINSUB takes
-0.081 M more (*derived* count).
+0.081 M more (*derived* count) and BLOCKLINES 0.056 M (*derived* count; *estimate* of the share that is the test).
 
-**How the port proves it.** S4 models the walk on the host first, on the packed layout, against id's C on every
-sight check of the three demos. On the card, the port runs id's walk and the card's on every check, compares the
-boolean and both slopes, and stops on any difference with both answers, as `-oosightcheck` does for the assembly
-walk; then the demos sync with the card alone. The same for POINTINSUB on every call.
+**How the port proves it.** S4 models the walks on the host first, on M7's layout, against id's C on every call of
+the three demos. On the card, the port runs id's walk and the card's on every call, compares the answers (for SIGHT
+the boolean and both slopes; for BLOCKLINES the list), and stops on any difference with both answers, as
+`-oosightcheck` does for the assembly walk; then the demos sync with the card alone.
 
-**Depends on:** ooap's APE4; M6 for its gain; M7 for the tables; M8.1-M8.3 inside the microcode.
+**Depends on:** ooap's APE4; M6 for its gain; M7 for the tables; M8.1 inside the microcode; M8.2-M8.4, inside
+`DOOM.MC`, are part of this deliverable.
 
 **Open questions:** Who writes `DOOM.MC`: ooap, or the port with ooap's microcode tools? How large may an overlay be,
 and can one overlay hold all of DOOM's ops (there is one overlay bank, `OOAP_U_OVERLAY`)? What does a walk of about
-ten nodes and a few dozen segs cost in the card's cycles?
+ten nodes and a few dozen segs cost in the card's cycles? Should things go on the card later (above)?
 
-## M8.2-M8.5: the side tests as single ops
+## M8.2-M8.4: the side tests as single ops
 
-**What is asked:** DOOM's four side tests as exact operations, each over a list of lines or nodes held in vector
-memory: inside `DOOM.MC`, or built in as job ops if the designer prefers, which form (a) could use before overlays
-exist. Each is id's code, with FixedMul as in M1 and every subtract wrapping as in M8.1.
+**What is asked:** DOOM's three side tests as exact operations over a list of lines or nodes held in vector memory.
+Inside `DOOM.MC` they are the walks' own parts, and part of the overlay path's deliverable. The designer may also
+build them in as job ops, which would serve before overlays exist. Each is id's code, with FixedMul as in M1 and
+every subtract wrapping as in M8.1.
 
 **M8.2, `P_PointOnLineSide` and `R_PointOnSide`** (`doom/p_maputl.c`, `doom/r_main.c`). The answer is 0 (front) or
 1 (back):
@@ -303,9 +370,23 @@ int P_DivlineSide (fixed_t x, fixed_t y, divline_t* node)
 }
 ```
 
-**M8.4, `P_BoxOnLineSide`** (`doom/p_maputl.c`). The answer is 0, 1, or −1 when the box crosses the line. The test
-is chosen by the line's `slopetype`; the horizontal and vertical cases are strict compares, flipped by the sign of
-the line's dx or dy; the sloped cases take `P_PointOnLineSide` at two corners chosen by the slope:
+**M8.4, a box against a line:** `PIT_CheckLine`'s bounding-box reject (`doom/p_map.c`), then `P_BoxOnLineSide`
+(`doom/p_maputl.c`). The reject's compares are not strict: a box that only touches the line's box is rejected.
+
+```c
+    if (tmbbox[BOXRIGHT] <= ld->bbox[BOXLEFT]
+        || tmbbox[BOXLEFT] >= ld->bbox[BOXRIGHT]
+        || tmbbox[BOXTOP] <= ld->bbox[BOXBOTTOM]
+        || tmbbox[BOXBOTTOM] >= ld->bbox[BOXTOP] )
+        return true;                    /* not a hit */
+    if (P_BoxOnLineSide (tmbbox, ld) != -1)
+        return true;                    /* not a hit */
+    /* a hit: the CPU does the rest of PIT_CheckLine */
+```
+
+So **a line is a hit when the boxes overlap and `P_BoxOnLineSide` is −1.** `P_BoxOnLineSide` picks its test by the
+line's `slopetype`. The horizontal and vertical cases are strict compares, flipped by the sign of the line's dx or
+dy. The sloped cases take `P_PointOnLineSide` at two corners chosen by the slope:
 
 ```c
 int P_BoxOnLineSide (fixed_t* tmbox, line_t* ld)     /* tmbox: BOXTOP 0, BOXBOTTOM 1, BOXLEFT 2, BOXRIGHT 3 */
@@ -327,33 +408,42 @@ int P_BoxOnLineSide (fixed_t* tmbox, line_t* ld)     /* tmbox: BOXTOP 0, BOXBOTT
 }
 ```
 
-**M8.5, the box against the things,** `PIT_CheckThing`'s first test: a thing is a candidate when
-`abs (thing->x - tmx) < blockdist && abs (thing->y - tmy) < blockdist`, with `blockdist = thing->radius +
-tmthing->radius`, all wrapping 32-bit, and `abs (INT32_MIN)` INT32_MIN as in C. The things move every tic, so their
-positions come with the question, not from vector memory.
+A line's `slopetype` and `bbox` are stored as `P_LoadLineDefs` computes them (`doom/p_setup.c`), with
+`ST_HORIZONTAL` 0, `ST_VERTICAL` 1, `ST_POSITIVE` 2 and `ST_NEGATIVE` 3 (`doom/r_defs.h`):
 
-**The interface, a proposal.** For M8.2-M8.4: A, a list of line or node numbers (INT16 or INT32); B, the table's
-handle (M7's layout); the point or the box as the job's operands (M6's window); D, one answer a line, as INT8. For
-M8.5: A, the things' x, y and radius, sent with the question; the mover's x, y and radius as operands; D, one byte a
-thing. With these, one `P_CheckPosition` is one question: the CPU sends the box and the cells' lists, and reads back
-the answers.
+```c
+    ld->dx = v2->x - v1->x;
+    ld->dy = v2->y - v1->y;
+    if (!ld->dx)
+        ld->slopetype = ST_VERTICAL;
+    else if (!ld->dy)
+        ld->slopetype = ST_HORIZONTAL;
+    else
+    {
+        if (FixedDiv (ld->dy , ld->dx) > 0)
+            ld->slopetype = ST_POSITIVE;
+        else
+            ld->slopetype = ST_NEGATIVE;
+    }
+    if (v1->x < v2->x) { ld->bbox[BOXLEFT] = v1->x; ld->bbox[BOXRIGHT] = v2->x; }
+    else               { ld->bbox[BOXLEFT] = v2->x; ld->bbox[BOXRIGHT] = v1->x; }
+    if (v1->y < v2->y) { ld->bbox[BOXBOTTOM] = v1->y; ld->bbox[BOXTOP] = v2->y; }
+    else               { ld->bbox[BOXBOTTOM] = v2->y; ld->bbox[BOXTOP] = v1->y; }
+```
 
-**What the CPU keeps, and why the answer is still exact.** The card answers which lines and things the box touches;
-the CPU then does what id does with each, in id's order. Form (a) is exact only if the CPU replays the card's
-answers **in id's order** (the blockmap's cells, then each cell's list), **skips the lines already seen** in this
-check (`validcount`, as `P_BlockLinesIterator` does, so a line in two cells counts once), and **stops at the first
-failure**, as id's iterators do, so no later line or thing has its side effects (`spechit`, a missile's damage).
-The card may test every candidate; the CPU reads its answers in that order.
+**The interface, a proposal, for job ops.** A, a list of line or node numbers (INT16); B, the table's handle (M7's
+layout); the point or the box as the job's operands (M6's window); D, one answer a line, as INT8. Inside `DOOM.MC`
+they are the microcode's own routines, with no interface of their own.
 
 **Why DOOM needs it.** Each test is a handful of operations; as today's jobs it would be several jobs and a
 read-back, each paying M6's latency, and not exact (M8.1). One op a test keeps a question exact and to one round
-trip. The box tests are about 0.063 M cycles of DEMO1's tic (*estimate*), about 13 checks a tic (*derived*).
+trip, and inside the overlay they are what the three walks are made of.
 
 **How the port proves it.** Each op against id's function on every call in the three demos, compared, stopping on
 any difference; and the edge cases tested on their own: dx or dy of 0, a point on the line, `left == right`,
-`P_DivlineSide`'s x-against-y case, boxes touching a line exactly, and coordinates whose differences wrap.
+`P_DivlineSide`'s x-against-y case, boxes touching a line's box exactly, and coordinates whose differences wrap.
 
-**Depends on:** M8.1 (inside them); the overlay path, or the designer's choice to build them in.
+**Depends on:** inside `DOOM.MC`, they are part of the overlay path's deliverable; as built-in job ops, M8.1 only.
 **Open question:** built in, or in `DOOM.MC` only?
 
 ## M7: vector memory for the level
@@ -361,18 +451,30 @@ any difference; and the edge cases tested on their own: dx or dy of 0, a point o
 **What is asked:** that the OO-AP keeps at least its 256 KB of vector memory, and that a level's cooked geometry
 can be loaded into it from a file by DMA, as the OO-2's other cards load bulk data.
 
-**What DOOM puts in it** (an *estimate*: the counts from the WAD's lumps, the packed layout assumed; a KB is 1,024
-bytes): nodes 24 bytes (the partition line in 16.16, the two children), subsectors 4, segs 4, lines 16 (the two
-points, the flags, the two sectors, the mark), sectors 8 (floor and ceiling); for collision, each line's box and slope
-8 more, and the blockmap as it is in the WAD. The things' positions go with each question, not in memory.
+**What DOOM puts in it** (an *estimate*: the counts from the WAD's lumps, this layout proposed; a KB is 1,024 bytes).
+All fields are little-endian. "Map units" are the WAD's own 16-bit integers: id's loader makes each one 16.16 by
+shifting it left 16 bits (`P_LoadVertexes`, `P_LoadNodes`), so the card does the same, exactly, when it reads one.
+Each table is an array of records in consecutive slots, packed as the record's size allows:
 
-| Map | Nodes | Subsectors | Segs | Lines | Sectors | Sight's set | With collision's |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| E2M7, the largest | 817 | 818 | 2,438 | 1,764 | 323 | 62.0 KB | 85.7 KB |
-| E2M2 | 724 | 725 | 2,268 | 1,610 | 245 | 55.7 KB | 80.4 KB |
-| E1M6 | 605 | 606 | 1,862 | 1,352 | 250 | 46.9 KB | 72.9 KB |
+| Table | Bytes a record | Fields, in order (offset: field, format) | Packing |
+| --- | ---: | --- | --- |
+| Nodes | 16 | 0: x, 2: y, 4: dx, 6: dy, INT16 map units (`P_LoadNodes`); 8: children[0], 10: children[1], INT16, bit 15 `NF_SUBSECTOR`; 12: reserved, 4 | two slots a node |
+| Subsectors | 4 | 0: numlines (`numsegs`), 2: firstline (`firstseg`), INT16 (`P_LoadSubsectors`) | two a slot |
+| Segs | 4 | 0: the line's number, INT16; 2: side, INT16, 0 or 1 (`P_LoadSegs`): the seg's front sector is the line's sector on that side, and its back sector, for a two-sided line, the other | two a slot |
+| Lines | 32 | 0: v1.x, 2: v1.y, 4: v2.x, 6: v2.y, INT16 map units; 8: bbox left, 10: right, 12: bottom, 14: top, INT16 map units; 16: flags, INT16; 18: the sector of side 0, 20: of side 1, INT16, −1 for none (`P_LoadLineDefs`); 22: slopetype, INT8; 23: reserved; 24: the walks' mark, INT32; 28: reserved, 4 | four slots a line |
+| Sectors | 8 | 0: floorheight, 4: ceilingheight, FIXED, written by the CPU when they change | one slot a sector |
+| Blockmap | the lump's | the WAD's `BLOCKMAP` as it is: INT16 origin x and y, columns, rows, then an offset a cell and the cells' lists (`P_LoadBlockMap`) | four entries a slot |
 
-So the largest level fits with about 170 KB left for the overlay's working space and the questions. More memory, as
+A line's dx and dy are its points' differences, made 16.16 with the 32-bit wrap of id's `ld->dx = v2->x - v1->x`;
+a node's are stored. REJECT stays on the CPU and isn't counted; nor are the things, whose positions stay on the CPU.
+
+| Map | Nodes | Subsectors | Segs | Lines | Sectors | Blockmap | Sight's tables | All |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| E2M7, the largest | 817 | 818 | 2,438 | 1,764 | 323 | 10,248 B | 83.1 KB | 93.1 KB |
+| E2M2 | 724 | 725 | 2,268 | 1,610 | 245 | 12,382 B | 75.2 KB | 87.3 KB |
+| E1M6 | 605 | 606 | 1,862 | 1,352 | 250 | 15,804 B | 63.3 KB | 78.7 KB |
+
+So the largest level fits with about 163 KB left for the overlay's working space and the questions. More memory, as
 the OO-AP is still being designed, would let the level stay nearer id's own layout (E2M7's map lumps are 183.8 KB
 raw) with REJECT beside it, and less cooking; it is not needed for the gains above.
 
