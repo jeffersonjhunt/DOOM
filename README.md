@@ -4,21 +4,26 @@ A port of id Software's DOOM to the OO-2, built from the 1997 linuxdoom-1.10 sou
 and music. The OO-2 is a W65C816S at 10.23 MHz with 16 MB of RAM, running OODOS 2.x. The port is written in C,
 with assembly for the hot loops, and built with the OO-2 SDK.
 
-**Status:** the software baseline is built (PLAN.md, Phase A): the game plays on the OO-2 with sound, music and
-saves, in slow motion, a picture every second or two. The owner accepted it on 2026-12-24, and it is tagged
-`baseline-1`. Now: the requirements (Phase B). The profile is measured on SDK 0.6.0 (P1,
-[docs/profile.md](docs/profile.md)): 0.35 to 0.48 frames a second on its three scenes, about 45-70% of it the
-floors' and ceilings' spans. Next, what that asks of the machine (P2).
+**Status:** the software baseline is built (PLAN.md, Phase A): the game plays on the OO-2 with sound, music and saves,
+in slow motion, a picture every second or two. The owner accepted it on 2026-12-24, and it is tagged `baseline-1`. Now:
+the requirements (Phase B). The profile is measured on SDK 0.6.0 (P1, [docs/profile.md](docs/profile.md)): 0.35 to 0.48
+frames a second on its three scenes, about 45-70% of it the floors' and ceilings' spans. P2 ranked the requirements by
+those figures, and the owner picked the order ([docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked),
+"The owner's picks"): the port's own assembly work (P3) next, then two CPUs, the OO-AP's fast multiply, the video card's
+Tier 2, the OO-AP's array side ([docs/ooap-requests.md](docs/ooap-requests.md)), Tier 3 and the scene on the card.
+Beside P3, a spike: the sight check on the OO-AP (S4).
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.
-The target is 30 frames a second ([docs/requirements.md](docs/requirements.md)).
+Release 1.0 is the whole game, its frame rate reported; 30 frames a second is a later release's target
+([docs/requirements.md](docs/requirements.md)).
 
 | Where | What |
 | --- | --- |
 | [spec.md](spec.md) | what the port is, what "done" means, the platform's rules |
 | [PLAN.md](PLAN.md) | the work: Phase A the software port, Phase B the requirements, Phase C the move onto new capabilities |
 | [docs/requirements.md](docs/requirements.md) | what the cards and the machine could add, and what each would gain |
+| [docs/ooap-requests.md](docs/ooap-requests.md) | what the port would ask of the OO-AP, for the owner's review with its designer |
 | [docs/findings.md](docs/findings.md) | what the source, the SDK, the cards and the first measurements showed |
 | [docs/BUILD.md](docs/BUILD.md) | the SDK, `OO2SDK`, and getting the WAD |
 | [reference/](reference/) | notes for the owner and the OOCS engineers |

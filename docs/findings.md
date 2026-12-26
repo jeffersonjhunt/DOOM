@@ -135,6 +135,17 @@ emulator; everything else is from the documents.
   - The overlays wait on the owner (ooap's AP10), and DOOM is called a stretch goal there.
 - One scalar command from the host costs about 11 µs, roughly 110 CPU cycles. That still beats a software FixedMul
   (below). It is worth having only as a later accelerator; the port must stand without it.
+- **Since then (2026-12-25, #18):** SDK 0.6.0 carries the OO-AP's register map, with FXMUL, FXDIV and FXRECIP as
+  scalar commands (`ooap/ooap.h`), and oocc's `ooap.h`, which takes the card through OODOS's group $15; the
+  emulator fits its OO-AP behind a switch (kit oo2/0.15). So two of the points above no longer hold: it is
+  in the machine file, and OODOS has its group. oocc's `ooap.h` has no 16.16 FixedMul of its own: a program drives
+  the registers for one. See [requirements.md](requirements.md#p2-the-requirements-ranked)'s ranking, M1.
+- **Since then (2026-12-26, #18):** in kit oo2/0.15 the emulator models the jobs, but not the overlays. Every overlay
+  op ($80-$BF) answers `E_NOUCODE`: UCLOAD is ooap's overlay work (APE4). So the first point above now holds for
+  UCLOAD and the overlays only. Of the jobs on 16.16, only VFXMUL, VFXDIV and VFXRECIP are exact, the C definitions on
+  32-bit integers; VADD, VSUB, VCLAMP and the rest go through the card's float value, rounded under SINGLE and
+  saturating, not wrapping as C's `int` does (the emulator's `ooap_jobs.cpp`). What DOOM would ask of the OO-AP is in
+  [ooap-requests.md](ooap-requests.md).
 
 ## 8. Measured: the first benchmark (spike S0)
 

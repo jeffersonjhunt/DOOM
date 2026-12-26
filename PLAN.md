@@ -19,10 +19,12 @@ again before anything goes to hardware.
 - **Phase A: software baseline (S1-S3, D0-D11).** A faithful port, playable, with sound, using only what the OO-2
   has today. Its target is the demos syncing and the game playable at a reduced view. Its other product is the
   per-frame profile. Built, and accepted by the owner on 2026-12-24 (D11; the tag `baseline-1`).
-- **Phase B: requirements (P1 and P2).** The measurements turn requirements.md's model into numbers. The owner picks
-  the features to pursue, and each becomes an issue in its own repo.
-- **Phase C: accelerated (X-units).** The chosen features, modelled in ooe-6502 and used by the port. The target is
-  **30 frames a second at full view on E1M1** (the owner, 2026-12-18), with the demos still syncing.
+- **Phase B: requirements (P1, P2, the port's assembly P3, and the spike S4).** The measurements turn requirements.md's
+  model into numbers. The owner picks the features to pursue, and each becomes an issue in its own repo.
+- **Phase C: accelerated (X-units).** The chosen features, modelled in ooe-6502 and used by the port. Release 1.0
+  (X7) is the whole game on the SDK of the day, its frame rate reported, not required; **30 frames a second at full
+  view on E1M1** (the owner, 2026-12-18) is a later release's target, with the demos still syncing. The coordinator
+  recommended the split and the owner accepted, 2026-12-26 (#18): "as recommended, start the assembly work after P2".
 
 In plain C on the 10 MHz 65816, the pixel fill alone comes to about one frame a second (findings §8). So Phase A
 measures first, makes the game logic exact before the renderer (so the demos test everything after), and writes the
@@ -32,8 +34,10 @@ hot loops in assembly.
 Phase A   S1 S2 S3 ─> D0 ─> D1 ─> D2 ─> D3 ─> D4 (demos sync, headless; logic measured)
                                            ├─> D7 input ─> D5 video ─> D6 renderer + profile ─> playable
                                            └─> D8 effects ─> D9 music ─> D10 menus/saves ─> D11 accepted
-Phase B   P1 (profile the scenes) ─> P2 (requirements with numbers) ─> the owner picks
-Phase C   X1 Tier 1 video ─> X2 Tier 2 video ─> X3 math unit ─> X4 Tier 3 video ─> X5 sound ─> release
+Phase B   P1 (profile the scenes) ─> P2 (requirements with numbers) ─> the owner picks ─> P3 (the port's assembly)
+                                                                                      └─> S4 (sight on the OO-AP)
+Phase C   (after P3) X6 two CPUs ─> X3 math unit ─> X2 Tier 2 video ─> X8 OO-AP array side ─> X4 Tier 3 video
+          ─> X9 the scene on the card ─> X7 release; X1 Tier 1 video and X5 sound as their features land
 ```
 
 ## Spikes (before D0, each a throwaway in `spikes/`, results recorded in findings)
@@ -372,6 +376,53 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - *Ask:* the owner picks which to pursue and in what order. Each one picked becomes an issue in oo-2, oodos, ooap or
   ooe-6502, written by its template and linking requirements.md.
 - **Done:** the owner's picks are recorded in requirements.md, quoted and dated.
+- **As built** (#18):
+  - The ranking is in [docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked), and P2's split of a tic
+    in [docs/profile.md](docs/profile.md) ("Where a tic goes (P2)"): sight 38% of DEMO1's tic, movement and collision
+    18%, from 2,002 samples of DEMO1 without drawing on SDK 0.6.0.
+  - The port's own work stacks first; the platform's rows on it. With every row, DEMO1 makes about 10.5 frames a
+    second at one tic a frame, and its logic is 1.3 times the CPU at 35 tics: the logic's remainder and "Other" are
+    what is left (estimates; the stack's model is kept outside the repo, its figures in requirements.md).
+  - The owner struck a faster clock (M4) and "fewer tics", accepted M5-M8 and V13, and picked the order: P3, two
+    CPUs, M1, Tier 2, the OO-AP set, Tier 3, V13 (2026-12-26).
+  - What the port would ask of the OO-AP is written out in [docs/ooap-requests.md](docs/ooap-requests.md), for the
+    owner's review with its designer; the video card's requests go to #1 as text checked against oo-2's issues.
+
+## P3 — The port's own assembly work (no issue yet)
+
+- **The next unit after P2,** before S4 runs or alongside it: the coordinator's recommendation, accepted by the
+  owner, 2026-12-26 (#18): "as recommended, start the assembly work after P2". The issue is filed when P2 merges.
+- **First the span drawer:** `R_DrawSpanLow` in assembly. id's C is 981-984 cycles a pixel; at about 150 (an
+  estimate, the column drawers' upper end) it takes DEMO1 from 0.48 to about 0.93 frames a second
+  ([docs/requirements.md](docs/requirements.md), "The port's own work").
+- **Then the logic's hot paths:** `P_MobjThinker`, `P_RunThinkers`, the blockmap's iterators, `P_CheckPosition`,
+  `PIT_CheckLine`, `PIT_CheckThing`, `R_PointInSubsector` and `R_PointOnSide`, 33% of DEMO1's tic; at twice the C's
+  speed (an estimate) they take 0.19 M cycles off a tic.
+- Each routine keeps its C reference and a test that compares the two; the demos sync on the card with each.
+- **What the hardware will replace:** V8 (DRAWSPANS) takes the span drawer's work once it lands; M5, if it lands,
+  takes the subsector walk and the box tests to the OO-AP; the thinkers stay on the CPU.
+- **Done:** both in, each compared with its C reference, the demos syncing, and the profile before and after
+  reported (P1's scenes and P2's split of a tic).
+
+## S4 — The sight check on the OO-AP (spike, #71)
+
+- A spike after P2, towards DOOM's sight check (`P_CheckSight`) and movement's checks on the OO-AP (M5). P2 measured
+  the sight check at 38% of DEMO1's tic, and the ranking's figure for moving it is an estimate (the owner,
+  2026-12-25, #18: "I think we are missing a lot of potental with the Array Processor part of the OOAP, specificly
+  with sight checks and movement and collision."). The emulator (kit oo2/0.15, behind its switch) runs the OO-AP's
+  jobs but not its overlays: every overlay op answers `E_NOUCODE` until ooap's overlay work (APE4) lands; and only
+  its multiply, divide and reciprocal are exact on 16.16 (findings §7). So S4 does what can be done now:
+  1. **The job path's round trip:** a job of exact ops (VFXMUL) sent and answered on the emulator's OO-AP, timed from
+     the program, split into the job's arithmetic and the cost of getting it onto the card and back.
+  2. **The overlay's walk, modelled on the host:** the BSP walk an overlay would run, on the packed layout
+     requirements.md assumes, checked against id's C on every sight check of the three demos, bit for bit (as
+     `-oosightcheck` checks the assembly), with the questions a tic counted (sight's, the subsector walks, the box
+     tests) and what the largest map takes in vector memory.
+  3. **The gaps, as needs on #1:** exact 32-bit add, subtract and compare in the 16.16 format; UCLOAD and overlays in
+     the emulator; the latency of a small job ([docs/ooap-requests.md](docs/ooap-requests.md)), ready to file with
+     ooap.
+- **Done:** the three above, reported on #71: the round trip's time and its split, the model's bit-for-bit check and
+  its counts, and the needs written on #1.
 
 # Phase C: accelerated
 
@@ -384,6 +435,10 @@ every SDK from 0.2.0: "It will play from whatever version we ship release 1.0 of
 0.6 given the roadmaps. It will almost certainly require the OOAP and Video Card enhancements to be "playable"". Until
 then each unit builds on the SDK pinned in the README, and moves to a new one as its own unit (as #41 did for 0.3.0).
 
+**The owner, 2026-12-26** (#18), accepting the coordinator's recommendation: "as recommended, start the assembly work
+after P2". One Off Doom 1.0 is the whole game on the SDK of the day, with its frame rate reported rather than required;
+30 frames a second moves to a later release. The aim stays as many frames a second as the hardware of the day gives.
+
 Each X-unit is the port's side of a feature the owner picked. The feature itself (its spec text, its emulator model)
 is the other repo's work, done there by its own process. Each unit:
 
@@ -391,14 +446,24 @@ is the other repo's work, done there by its own process. Each unit:
 - passes the same demo-sync and pixel tests with the feature on and off;
 - reports the profile before and after.
 
-The units, in the order the model expects them to pay off:
+**The order, the owner's picks** (2026-12-26, #18: "as recommended", on the coordinator's recommendations;
+[docs/requirements.md](docs/requirements.md), "The owner's picks"): after P3, the port's assembly work, the units
+below run X6, X3, X2, X8, X4, X9, then X7. X1 and X5 aren't ranked by speed and go as their features land. Each
+starts when its capability is in an SDK.
 
+- **X6 — Two CPUs (M3):** the dual-816 card (oo-2 issue 55; kit oo2/0.16 in oo-2 issue 56), with OODOS 2.16. It
+  starts when kit oo2/0.16 and OODOS 2.16 are in an SDK. The split: CPU 0 keeps the frame, input and sound; CPU 1
+  runs the logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
+  overlapping tic N+1's logic with tic N's frame needs a snapshot or a handover, with the demos still in sync.
+- **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the OO-AP's registers.
+- **X2 — Tier 2 video (V6-V9):** textures on the card, DRAWCOLS, DRAWSPANS, command lists. The big one.
+- **X8 — The OO-AP's array side (M5-M8):** sight and collision on the card, by the set in
+  [docs/ooap-requests.md](docs/ooap-requests.md), after the owner's review with the OO-AP's designer.
+- **X4 — Tier 3 video (V10-V12):** DRAWSEG, DRAWPLANES, DRAWSPRITE. The CPU keeps only the BSP walk and the logic.
+- **X9 — The scene on the card (V13):** the BSP walk and sprite projection on the video card.
 - **X1 — Tier 1 video (V1-V5):** a bitmap 320 layer, 24-bit palette, gamma and brightness, column scroll for the
   wipe, DRAWPATCH for the 2D screens.
-- **X2 — Tier 2 video (V6-V9):** textures on the card, DRAWCOLS, DRAWSPANS, command lists. The big one.
-- **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the OO-AP's registers, or whatever unit is picked.
-- **X4 — Tier 3 video (V10-V12):** DRAWSEG, DRAWPLANES, DRAWSPRITE. The CPU keeps only the BSP walk and the logic.
 - **X5 — Sound (A1-A4):** all effects loaded, positional updates, live music from MUS.
-- **X6 — A second CPU (M3),** if oo-2 issue 11 goes ahead: the logic and the BSP walk on separate 65816s.
-- **X7 — Release:** the owner plays E1-E3 at the agreed frame rate, with sound and music. Before the owner accepts
-  it: `make demotest-full` (D4).
+- **X7 — Release 1.0:** the owner plays E1-E3 with sound and music, at the frame rate the hardware of the day gives,
+  which is recorded, not required (the owner, 2026-12-26, above). Before the owner accepts it: `make demotest-full`
+  (D4). 30 frames a second is a later release's target.

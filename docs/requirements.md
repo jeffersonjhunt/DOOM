@@ -5,8 +5,8 @@ stage of the OO-2 and its cards. Every requirement here says which part of DOOM'
 roughly how many cycles that is, and what it costs the card that would carry it. The numbers started as a
 **model**; P1 replaced its frame with **measurements** (below, and [profile.md](profile.md)), and the tiers' expected
 effects are restated from them (PLAN, Phase B). The requirements' own rows still give the model's figures, and P2
-ranks them by the measured ones. None of this is decided: each requirement goes to the owner, and becomes an oo-2,
-oodos or ooap issue only on the owner's word.
+ranks them by the measured ones ([P2: the requirements ranked](#p2-the-requirements-ranked)). None of this is
+decided: each requirement goes to the owner, and becomes an oo-2, oodos or ooap issue only on the owner's word.
 
 ## How a requirement is proven
 
@@ -168,6 +168,345 @@ of oo-2 issue 5, and it should wait until the measurements ask for it.
 | **F4** | **`snd_cmd` gives back `STREAM_OPEN`'s handle** (SDK 0.3.0's `lib/os.c`, and 0.6.0's still, passes no place for OODOS's A, so a C program loses the stream it opened). | D9 makes that one call through `os_call` itself (`src/oo2/i_sound.c`). A wrapper with an out argument, or a `snd_stream_open`, in the SDK's `os.lib` (oodos's `oodos2/lib/os.c`), ends that. |
 | **F5** | **`SND_FLOAD` that returns at once,** with an event when the load is done (or a flag asking for it). | The load is DMA end to end, but the caller sleeps until it is in: about 130 ms for 128 KB of music, 4.0% of DEMO1 (findings §26). With it, a NEED costs DOOM one call, and the textures of V6 could load while a level runs. |
 | **F2** | **A load straight to a card from a file**, for textures (`vid_fload` exists; check it takes a handle and an offset for many lumps from one file). | V6's per-level uploads go straight from the WAD volume to the video card by DMA, never through program RAM. |
+
+## P2: the requirements ranked
+
+P2 (#18) ranks each open requirement by what it takes off the three scenes, against its cost. The figures are P1's
+([profile.md](profile.md), "P1's figures on SDK 0.6.0"), and P2's split of a tic ("Where a tic goes (P2)"); an
+estimate says so, and its basis is under the table. Each row's own text above is unchanged: the ranking is this
+section. The owner picks from it. The script that computes it is kept outside the repo; its figures are all here.
+After the owner's direction of 2026-12-25 (#18), the ranking also holds the port's own work on the logic, sight and
+collision on the OO-AP's array side (M5), and the OO-AP's own requirements (M6-M8), and its conclusion separates the
+port's part from the platform's and states what is left on the CPU at its 10.23 MHz.
+
+**The owner's decisions on it** (2026-12-26, #18), on two recommendations of the coordinator: "as recommended, start the
+assembly work after P2".
+
+- **One Off Doom 1.0 reports its frame rate rather than requiring one:** it is the whole game on the SDK of the day.
+  30 frames a second, the measure this ranking's "At the target" and "What 30 frames a second takes" use, is a later
+  release's target.
+- **The next unit after P2 is the port's own assembly work** (PLAN.md, P3): the span drawer first, then the logic's
+  hot paths, the first two rows of the stack below.
+
+**How to read it:**
+
+- **What it takes off** is M cycles a frame, in E1M1's start / DEMO1 whole / E3M6's fight, from each scene's frame
+  without the test part and the counting: 29.19 / 21.32 / 26.06 M, 0.35 / 0.48 / 0.39 frames a second. A second
+  is 10.227 M cycles (10,227 a millisecond, as profile.md counts them).
+- **Alone** is the frames a second with that row only; **stacked**, with it and every row above it. Both are one tic
+  a frame, as P1's scenes ran.
+- **The logic at 35 tics a second** is, stacked, how many times the CPU's whole second the logic takes at DOOM's
+  rate, which the game needs (spec.md, "Speed"): 35 tics' cycles over 10.227 M. Above 1, the CPU can't keep the
+  game's time, whatever is drawn.
+- **At the target** is the row's gain alone in DEMO1, in M cycles a second at 30 frames and 35 tics a second: a part
+  of the frame times 30, a part of a tic times 35. It puts the frame's rows and the logic's on one measure.
+- **Cost** is the row's own column; **OOGS** is the call the X-unit would use (below, "How the X-units drive the
+  card").
+
+**The order:** the stack starts from the port's own work, which needs nothing of anyone, and the platform's rows stack
+on it. Among those, what others depend on comes first; then gain over cost, the gain at the target, so a cut to the
+logic counts at 35 tics a second; a gain not known comes after those that are. V6 is first as V7, V8 and V10-V12 stand
+on it, and V7 comes before the other video rows as V10 and V12 build on it and its loop is V8's. V11 follows V10, which
+it needs, and M6-M8 come just before M5, which stands on them and on ooap's overlay work (APE4). Among the rest, a cheap
+row with a smaller gain can come before a costly one with a larger. M3, the second 65816, came last by this rule, as
+what is left when the port and the rest of the platform have done what they can. The owner's picks (below) put it
+second, after P3, as the dual-816 card is coming: its row now stands after the port's, and the rows below it still stack
+on one CPU, so their figures are unchanged.
+
+### The owner's picks
+
+**The owner, 2026-12-26 (#18): "as recommended"**, on the coordinator's four recommendations, which the owner
+accepted:
+
+1. **Accepted as requirements:** M5 (widened to sight and collision), M6, M7, M8 and V13.
+2. **The order:** P3, the port's assembly work; two CPUs (M3), once kit oo2/0.16 and OODOS 2.16 land; M1; the video
+   card's Tier 2 (V6-V8); the OO-AP set in [ooap-requests.md](ooap-requests.md); Tier 3 (V10-V12); V13.
+3. **"Fewer tics" is struck.**
+4. **How the requests reach the other repos:** as ready-to-file text on #1, for the owner to file. The OO-AP's go
+   after the owner's review with the OO-AP's designer; the video card's are checked against oo-2's existing issues
+   first.
+
+### Two CPUs (M3)
+
+The owner, 2026-12-26 (#18): "you are getting dual CPUs soon with a 2x speed increase on the backplane and pauseless
+DMA." The design (oo-2 issue 55, the dual-816 CPU card's spec, and oo-2 issue 56, kit oo2/0.16; OODOS 2.16 runs it):
+
+- two W65C816S at 10.23 MHz, sharing RAM with no wait;
+- DMA no longer stops the CPUs;
+- CPU 1's I/O and aperture reads cost more than CPU 0's (4 cycles against 2, when the backplane is free);
+- CPU 1 is off by default until OODOS's stage for two CPUs is accepted.
+
+**The split it suggests for DOOM:** CPU 0, nearer the cards, keeps the frame, input and sound; CPU 1 runs the logic,
+which touches only RAM. **The open design question for the unit (X6):** DOOM draws from the live game state, so
+overlapping tic N+1's logic with tic N's frame needs a snapshot of what the frame reads, or a handover between the
+two, with the demos still in sync. The backplane's speed and the DMA that no longer pauses aren't modelled here: they
+are measured again once kit oo2/0.16 is out.
+
+### Ranked by speed
+
+| Rank | # | What it takes off (M a frame) | Alone (frames a second) | Stacked | The logic at 35 tics a second, stacked (× the CPU) | At the target, DEMO1 (M a second) | Cost (the row's) | OOGS | Gain over cost |
+| ---: | --- | --- | --- | --- | --- | ---: | --- | --- | --- |
+| | P1 | | 0.35 / 0.48 / 0.39 | | 0.48 / 3.93 / 3.48 | | | | the frame as measured |
+| port | **The span drawer in assembly** | 17.22 / 10.35 / 9.92, *an estimate* | 0.85 / 0.93 / 0.63 | 0.85 / 0.93 / 0.63 | 0.48 / 3.93 / 3.48 | 311 | the port's own: `R_DrawSpanLow` in assembly, with its C reference and a compare test | – | Nearly the frame rate twice over, on today's machine. V8 makes it unneeded once it lands; until then it is the largest gain open to the port. |
+| port | **The logic's hot paths in assembly** | 0.02 / 0.19 / 0.17, *an estimate* (4×: 0.03 / 0.28 / 0.25) | 0.35 / 0.48 / 0.39 | 0.86 / 0.95 / 0.64 | 0.40 / 3.28 / 2.91 | 6.6 (4×: 9.9) | the port's own: `P_MobjThinker`, `P_RunThinkers`, the blockmap iterators, `P_CheckPosition`, `PIT_CheckLine`, `PIT_CheckThing`, `R_PointInSubsector` and `R_PointOnSide`, each with its C reference and a compare test | – | A sixth of the tic at twice the C's speed, a quarter at four times, with no one else's work; the demos check it. |
+| 1 | **M3** a second 65816, also at 10.23 MHz: picked second, after P3 | the logic, onto the other CPU | – | 0.86 / 1.04 / 0.68, on the port's work | 0.40 / 3.28 / 2.91, of its own CPU | 33.5 moved to the other CPU after the port's work (13.8 at the end of the stack) | oo-2 issue 11, and the dual-816 card (oo-2 issues 55 and 56: kit oo2/0.16, OODOS 2.16) | – | The frame becomes the larger of the two CPUs' shares. The owner's picks put it second, after P3, as the dual-816 card is coming (above, "Two CPUs"). The rows below stack on one CPU, as before; with M3, the full stack's figures are in "What 30 frames a second takes". After every row the logic on a CPU of its own is still a third more than one 65816 runs at 35 tics a second in DEMO1. |
+| 2 | **V6** textures resident | 0, alone | 0.35 / 0.48 / 0.39 | 0.86 / 0.95 / 0.64 | 0.40 / 3.28 / 2.91 | 0 | memory only; the cooking is a build tool's | **has it:** `gss_alloc`'s surfaces, loaded from the file by `gst_fload` (DMA) | No gain alone, at almost no cost: V7, V8 and V10-V12 stand on it. |
+| 3 | **V8** DRAWSPANS | 20.27 / 12.17 / 11.66 | 1.15 / 1.12 / 0.71 | 1.15 / 1.14 / 0.72 | 0.40 / 3.28 / 2.91 | 365 | V7's loop, stepping in two directions | **new:** a draw list's spans (say `gsl_spans`) | The largest gain here, 45-70% of every frame (`R_DrawSpanLow`, C, 981-984 cycles a pixel), for one draw-engine loop. Stacked on the port's span drawer it takes what that leaves, 1.8-3.1 M a frame. |
+| 4 | **V7** DRAWCOLS | 0.82 / 1.52 / 1.70 | 0.36 / 0.52 / 0.42 | 1.27 / 1.37 / 0.82 | 0.40 / 3.28 / 2.91 | 46 | a texture-mapping loop in the draw engine | **new:** a draw list's columns, masked, fuzz and translated (say `gsl_columns`) | Small alone, as the column drawers are assembly already (79-159 cycles a pixel), but its loop is V8's, and V10 and V12 build on it. |
+| 5 | **M1** fast multiply and divide (with **M2**, the OO-AP fitted) | 0.89 / 0.79 / 1.43, *an estimate*, the range's low end (high: 1.50 / 1.30 / 2.38) | 0.36 / 0.50 / 0.42 | 1.42 / 1.54 / 0.92 | 0.37 / 3.07 / 2.72 | 24 (high 39) | the OO-AP's register path. SDK 0.6.0 has most of it: the card's register map with FXMUL, FXDIV and FXRECIP as scalar commands (`ooap/ooap.h`), oocc's `ooap.h` taking the card by OODOS's group $15, and the emulator's OO-AP behind its switch (kit oo2/0.15). oocc's `ooap.h` has no 16.16 FixedMul of its own: the port would drive the registers. The card itself is M2's (oo-2 issue 1). | not OOGS's: `ooap/ooap.h` | 24-39 M a second at the target for a path mostly in the SDK, which X3 can try in the emulator now, and which measures the rendering's part. The tic's part is derived, from measured samples at an assumed cycle count: 5.4% of a tic at the requirement's target of about 30 cycles a FixedMul; today's protocol path, about 11 µs (about 110 cycles), gives about 5.0%. What the port would ask of the path: [ooap-requests.md](ooap-requests.md), M1. |
+| 6 | **V10** DRAWSEG | 3.02 / 2.17 / 2.54, *a bound* | 0.39 / 0.53 / 0.43 | 2.24 / 2.14 / 1.15 | 0.37 / 3.07 / 2.72 | 65 | the soft core, or a fixed-point pipeline; a divide a column | **new:** a seg's command, with the clip arrays kept between commands (say `gsl_seg`) | The largest set-up part, for the costliest command of Tier 3: a 32-bit divide a column in hardware. Stacked after M1, it takes the 87% of wall set-up M1 leaves. |
+| 7 | **V11** DRAWPLANES | 1.67 / 1.13 / 1.01, *a bound* | 0.37 / 0.51 / 0.41 | 3.29 / 2.69 / 1.27 | 0.37 / 3.07 / 2.72 | 34 | V10's multipliers, 3 KB of tables | **new:** the planes from the card's visplanes (say `gsl_planes`) | Cheap on V10, which marks the visplanes it reads; of no use before it. |
+| 8 | **V5** DRAWPATCH | 0.30 / 0.42 / 0.29, *a bound* | 0.35 / 0.49 / 0.40 | 3.64 / 3.03 / 1.32 | 0.37 / 3.07 / 2.72 | 13 | firmware, or draw-engine logic | **new:** a column-post patch with a translation (say `gsl_patch`); `gsl_keyed` today draws a keyed rectangle | 1-2% of a frame, cheap, and the menus, intermission and finale go with it. |
+| 9 | **C4** cheaper runtime helpers | 0.01 / 0.07 / 0.07, *an estimate* | 0.35 / 0.48 / 0.39 | 3.65 / 3.09 / 1.33 | 0.35 / 2.84 / 2.52 | 2.6 | oocc only | – | 2.6 M a second at the target, 6.5% of the logic, at the compiler's cost alone, and every C program gains. By the same measure M5 gains eight times as much, for a coprocessor holding the map. Its share of the rendering isn't split, and isn't counted. |
+| 10 | **M6**, *new, accepted 2026-12-26*: the OO-AP's low-latency path for a small job | 0, alone: M5 stands on it | 0.35 / 0.48 / 0.39 | 3.65 / 3.09 / 1.33 | 0.35 / 2.84 / 2.52 | 0 (it sets M5's) | ooap and the OO-AP's host interface: a job, or a job-like command, sent and answered through the scalar registers or a doorbell, without the ring and the reply event; or OODOS's group $15 giving the program the card's ring directly | – | M5 asks the card about 47 questions a tic in DEMO1, each answered before the game goes on, about 1,650 a second at 35 tics: at 200 µs a question that is a third of the CPU's second in waiting, at 50 µs 8%, at 10 µs under 2%. The latency decides M5's gain. The request: [ooap-requests.md](ooap-requests.md), M6. |
+| 11 | **M7**, *new, accepted 2026-12-26*: vector memory for DOOM's largest level and working space | 0, alone: M5 stands on it | 0.35 / 0.48 / 0.39 | 3.65 / 3.09 / 1.33 | 0.35 / 2.84 / 2.52 | 0 | the OO-AP's memory: at least the 256 KB it has | – | The largest map, E2M7, needs about 93 KB in a packed layout for sight and the blockmap's lines, the things staying on the CPU (an estimate, from the WAD's lumps, below): the 256 KB fits it with room. More, as the OO-AP can still grow, would hold the level nearer id's own layout (its lumps alone are 184 KB) and REJECT beside it, with less cooking. The request: [ooap-requests.md](ooap-requests.md), M7. |
+| 12 | **M8**, *new, accepted 2026-12-26*: the ops M5 would otherwise build from many | 0, alone: M5 stands on them | 0.35 / 0.48 / 0.39 | 3.65 / 3.09 / 1.33 | 0.35 / 2.84 / 2.52 | 0 | exact 32-bit add, subtract and signed compare in the 16.16 format, wrapping as C's `int` does and never saturating: a requirement, as kit oo2/0.15's VADD and VSUB on `OOAP_FMT_FIXED` go through the card's float value, rounded under SINGLE and saturating, and only VFXMUL, VFXDIV and VFXRECIP are exact. Then, as overlay ops ($80-$BF, by UCLOAD) or built in: a side test exactly as id's (`P_DivlineSide`, `R_PointOnSide`, `P_PointOnLineSide`, shortcuts included); a box-on-line-side test (`P_BoxOnLineSide`); a BSP walk (sight's, and a point's subsector) | – | Each of DOOM's tests is a handful of multiplies, subtracts and a sign. The job set's multiplies are exact (VFXMUL); its subtract, compare and clamp work on the float value, so VCLAMP can give a sign, but of a rounded difference, and where C's subtract wraps the card's saturates. So a test as today's jobs isn't exact, and as several jobs and a read-back it would cost M6's latency each time. One exact op a test keeps a question to one round trip. The requests: [ooap-requests.md](ooap-requests.md), M8. |
+| 13 | **M5**, *new, accepted 2026-12-26*: sight and collision on the OO-AP's array side | 0 / 0.56 / 0.50, *an estimate*, at 50 µs a question (10 µs: 0 / 0.58 / 0.52; 200 µs: 0 / 0.49 / 0.43) | 0.35 / 0.49 / 0.40 | 3.65 / 3.56 / 1.40 | 0.35 / 1.34 / 1.19 (10 µs: 1.28; 200 µs: 1.59, DEMO1) | 20 (10 µs: 20; 200 µs: 17) | a microcode overlay and vector jobs on the OO-AP, with the level's static geometry in its vector memory (M6-M8), and ooap's overlay work (APE4): kit oo2/0.15 answers every overlay op with `E_NOUCODE`; below, "M5 in detail" | – | Sight is 38% of a tic and movement and collision 18%: the logic's two largest parts, and what stands between the CPU and 35 tics a second. Costly: an overlay to write and check bit for bit, and the level's geometry cooked for the card. S4 (#71) measures the job path and models the overlay's walk on the host. The overlay path: [ooap-requests.md](ooap-requests.md). |
+| 14 | **F5** `SND_FLOAD` returning at once | 0.50 / 0.36 / 0.44, *an estimate* | 0.36 / 0.49 / 0.40 | 3.72 / 3.63 / 1.43 | 0.35 / 1.34 / 1.19 | 0.17 | OODOS: a flag and an event | – | 1.7% of every second of play, the music's loads (findings §26), for a small change to one call; a large share of today's slow frames, a small one at the target. A5 (a) takes the same waits away for music. |
+| 15 | **V12** DRAWSPRITE | not known: at most 0.41 / 1.15 / 4.39, 0 counted | 0.35 / 0.48 / 0.39 | 3.72 / 3.63 / 1.43 | 0.35 / 1.34 / 1.19 | not known (at most 35) | builds on V7's masked variant | **new:** a scaled masked patch, clipped by the clip arrays (say `gsl_sprite`) | P1's sprite part holds `R_DrawSprite`'s clipping together with the projection and the sort, which stay. Cheap on V7 and V10; it would show in E3M6. |
+| 16 | **V9** one command list a frame | 0 counted | 0.35 / 0.48 / 0.39 | 3.72 / 3.63 / 1.43 | 0.35 / 1.34 / 1.19 | 0 counted | firmware: the parser reads from SDRAM | **has it:** `gsl_init`, `gsl_submit(GSL_NOWAIT)` and `gsl_wait`. A list goes in one call once OODOS has its batched draw call (O2, OODOS 2.16), and a program gains it by relinking | Not measurable before V7 and V8 send commands; then it saves the ring's cost a command, and lets the CPU build a frame while the card draws the last. |
+| 17 | **V4** a column scroll | 0 in the scenes | 0.35 / 0.48 / 0.39 | 3.72 / 3.63 / 1.43 | 0.35 / 1.34 / 1.19 | 0 | a table and an adder | **new:** `gsd_scroll` scrolls a whole layer; a table of 320 offsets is a new call | Only the melt wipe's frames, which P1 leaves out: cheap, and small. |
+| 18 | **V13**, *new, accepted 2026-12-26*: the BSP walk and sprite projection on the card | 1.86 / 2.13 / 6.69, *a bound* | 0.37 / 0.53 / 0.53 | 8.98 / 10.52 / 7.47 | 0.35 / 1.34 / 1.19 | 64 | a GPU in the sense of oo-2 issue 5: the card walks DOOM's BSP and projects its things | **new:** a scene call | What the CPU still renders after Tier 3: 1.6-5.8 M a frame, sprite projection 3.8 M of it in E3M6. Tier 3's note said to wait until the measurements asked for it; they do now. The costliest row. |
+
+**No faster clock.** The owner, 2026-12-26 (#18): "We cant get a faster clock, 10mhz is it for the forseable future,
+so stop asking for a faster 816." The 65816 stays at 10.23 MHz, so no requirement asks for a faster one; the
+candidate M4, a faster clock, is struck. M3, a second 65816 at the same clock, stays.
+
+**Two rows left out of the whole stack** (*derived*: the stack's model run with every row but that one, one tic a
+frame). With every row, DEMO1 makes 10.52 frames a second (7.47 in E3M6, 8.98 in E1M1) and its logic is 1.34 times
+the CPU (1.19, 0.35). Without M5: 7.29 frames a second (5.84; 8.98, as M5 is left out of E1M1 anyway), the logic
+2.84 times the CPU (2.52; 0.35). Without M1: 10.26 (7.40, 8.95), the logic 1.45 times (1.29, 0.37).
+
+### M5 in detail: sight and collision on the OO-AP's array side
+
+**What the OO-AP has** (SDK 0.6.0, `ooap/ooap.h`, host contract 0.2): 256 KB of vector memory (`OOAP_MEMSIZE` 4), in
+8-byte slots; vector jobs over it, among them VFXMUL, VFXDIV and VFXRECIP (16.16, as `m_fixed.c`), VADD, VSUB,
+VCLAMP, VDOT, SAXPY, VMIN and VMAX with the index, and VGATHER (D = T[A]), with strides, packed 4-byte elements (two a
+slot) and a 16.16 format (`OOAP_FMT_FIXED`); and microcode overlays, job operations $80-$BF loaded by UCLOAD. A job
+goes by the device protocol, a ring and a reply; a scalar command by the registers, about 11 µs (findings §7).
+
+**What the emulator runs of it** (kit oo2/0.15, the emulator's OO-AP source, `ooap_jobs.cpp`): the jobs, but not the
+overlays. Every overlay op answers `E_NOUCODE` ("UCLOAD is APE4's": ooap's overlay work). Of the jobs on 16.16, only
+VFXMUL, VFXDIV and VFXRECIP are exact, the C definitions on 32-bit integers. VADD, VSUB, VCLAMP, VMIN, VMAX and VGATHER
+load each element into the card's float value and store it back: rounded to 24 bits under SINGLE, and saturating,
+not wrapping, where a result passes 32 bits.
+
+**The two forms:**
+
+- **(a) Vector jobs over the candidates.** Movement's check (`P_CheckPosition`, through `P_BlockLinesIterator` and
+  `P_BlockThingsIterator` to `PIT_CheckLine` and `PIT_CheckThing`) tests the mover's box against the lines and things
+  in the blockmap cells it covers. id's `P_BoxOnLineSide` picks its test by the line's `slopetype`. For a horizontal
+  line it compares the box's top and bottom with the line's y, and for a vertical one the box's right and left with
+  its x, each a strict `>` or `<`, flipped when the line's dx or dy is negative. For a sloped line it takes
+  `P_PointOnLineSide` at two corners chosen by the slope: top-left and bottom-right for a positive one, top-right and
+  bottom-left for a negative one. The box crosses the line when the two sides differ. The lines are static, so they
+  live on the card: the CPU sends the box and the cells' line lists, VGATHER fetches each line's point, deltas and
+  slope type, and the test runs for each line: VSUB and VFXMUL make `P_PointOnLineSide`'s two products, and their
+  difference's sign is the side. The things move every tic, so their positions go with the query, not in vector
+  memory: VSUB of each against the mover, and a compare with the sum of radii. As jobs this needs M8's exact
+  subtract and compare. **Form (a) is exact only if the CPU** replays the card's hits in id's order (the cells', and
+  each cell's list in the blockmap's order); skips the lines already seen in this check (`validcount`, as
+  `P_BlockLinesIterator` does, so a line in two cells counts once); and stops at the first failure, as id's iterators
+  do, so no later line or thing has its side effects. With each hit it then does what id does: the floor and
+  ceiling heights, `spechit`, a missile's damage. Sight's own walk crosses the segs of the subsectors the BSP walk
+  visits, so as jobs it needs the walk first: form (b) suits it better. **The OO-AP requests settle on one form for
+  movement** ([ooap-requests.md](ooap-requests.md), "The overlay path"): the card walks the blockmap's lines itself
+  (BLOCKLINES), with `PIT_CheckLine`'s box reject (non-strict compares against the line's `bbox`) before
+  `P_BoxOnLineSide`, and answers the hit lines in id's order; the things' test stays on the CPU in the first version.
+- **(b) A microcode overlay that walks the BSP.** The nodes, subsectors, segs, lines and sectors of the level are
+  held in vector memory; one overlay op runs `P_CheckSight`'s walk (`P_CrossBSPNode`, `P_CrossSubsector`, the side
+  test and `P_SightOpening`'s slopes) for two things and answers yes or no. The same walk, to a point, answers
+  `R_PointInSubsector` for movement. The sectors' floor and ceiling heights change as the movers run (they are
+  thinkers too), so the CPU writes a sector's heights to the card when they change, in order. It needs UCLOAD and
+  overlays in the emulator (ooap's APE4), which kit 0.15 doesn't have yet.
+
+**What a level holds** (an estimate: the counts from the WAD's lumps, the layout proposed in
+[ooap-requests.md](ooap-requests.md), M7, where each record's fields are; a KB is 1,024 bytes): nodes 16 bytes (the
+partition line in map units, the two children), subsectors 4, segs 4 (the line, the side), lines 32 (the two points
+and the box in map units, the flags, the two sectors, the slope type, the walks' mark), sectors 8 (floor and
+ceiling, 16.16); and the blockmap as it is in the WAD. REJECT and the things stay on the CPU.
+
+| Map | Nodes | Subsectors | Segs | Lines | Sectors | Blockmap | Sight's tables | All | The map's lumps, raw |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| E2M7, the largest | 817 | 818 | 2,438 | 1,764 | 323 | 10,248 B | 83.1 KB | 93.1 KB | 183.8 KB |
+| E2M2 | 724 | 725 | 2,268 | 1,610 | 245 | 12,382 B | 75.2 KB | 87.3 KB | 166.7 KB |
+| E1M6 | 605 | 606 | 1,862 | 1,352 | 250 | 15,804 B | 63.3 KB | 78.7 KB | 148.5 KB |
+
+So **the largest level fits the 256 KB in a packed layout,** with about 163 KB left for the overlay's working space
+and the queries (M7). id's own layout on the OO-2 doesn't: its `lines` alone pass 100 KB in E2M7 (C1). The raw
+lumps would fit, but they are not what the walk reads.
+
+**The sync constraint.** The answers must be id's bit for bit, and come in id's order: a monster checks against
+positions that thinkers earlier in the same tic have moved, and against sectors the movers have changed. So the base
+case is one question at a time, the CPU waiting for each answer, and its latency decides the gain. A batch is only
+for questions whose order provably doesn't matter: the box tests of one `P_CheckPosition` against static lines, for
+one. Kit 0.15's VADD and VSUB on 16.16 saturate where C's `int` wraps (above), so exact 32-bit add, subtract and
+compare are M8's requirement.
+
+**The questions a tic, and the gain** (DEMO1, profile.md's samples; the counts as marked):
+
+| Part | Its samples, of 2,002 | M cycles a tic now | Questions a tic | Now a question | Left on the CPU at 10 / 50 / 200 µs a question |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Sight, form (b) | 761 (38.0%) | 0.436 | 22.0, **measured** (37,618 `P_CheckSight` calls in DEMO1, gprof on the host, findings §16; the game is the same tic for tic) | 19,800 cycles, about 1.9 ms | 0.002 / 0.011 / 0.045 M |
+| A point's subsector, form (b) | 151 (7.5%): `R_PointInSubsector` 47, its `R_PointOnSide` 58, its `n816_mul16` 46 | 0.087 | about 12, **derived**, rough, not measured: `R_PointOnSide`'s 233,701 host calls, 88% of them from `R_PointInSubsector` (its samples' callers), about ten nodes a walk | about 7,200 cycles | 0.001 / 0.006 / 0.025 M |
+| The blockmap's box tests, form (a) | half of 221 (11.0%): the iterators, `P_CheckPosition`, `PIT_CheckLine`, `PIT_CheckThing`; half is the pure test, **an estimate**, the rest id's side effects, which stay | 0.063 | about 13, **derived**, rough, not measured: 58,250 `P_BlockThingsIterator` host calls, 34 a tic, at two to four cells a check | about 4,900 cycles | 0.001 / 0.007 / 0.027 M |
+| **M5 in all** | 1,023 of 2,002 taken | 0.586 | about 47 | | 0.005 / 0.024 / 0.096 M: M5 takes 0.58 / 0.56 / 0.49 M off a tic |
+
+The two derived counts are rough, and should agree: each `P_CheckPosition` makes one subsector walk
+(`R_PointInSubsector`), so about 13 checks a tic make at least 13 walks, against the 12 derived from `R_PointOnSide`'s
+calls. S4 counts both.
+
+Even at 200 µs a question, sight on the card keeps most of its gain: a check now costs the CPU about 1.9 ms. The
+smaller questions are where latency bites: at 200 µs the subsector walk and the box tests lose a quarter to nearly
+half of what they would save. The stack uses 50 µs.
+
+### The logic at 35 tics a second
+
+Each scene's logic at 35 tics a second, against the CPU's 10.227 M cycles a second, before anything is drawn:
+
+| After | DEMO1: M a tic | M a second | Of the CPU | E3M6: M a tic | Of the CPU | E1M1: M a tic | Of the CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P1, as measured | 1.147 | 40.1 | 3.93× | 1.018 | 3.48× | 0.140 | 0.48× |
+| The port's hot paths in assembly, 2× | 0.958 | 33.5 | 3.28× | 0.850 | 2.91× | 0.117 | 0.40× |
+| M1 | 0.896 | 31.4 | 3.07× | 0.795 | 2.72× | 0.109 | 0.37× |
+| C4 | 0.831 | 29.1 | 2.84× | 0.738 | 2.52× | 0.101 | 0.35× |
+| M5, 50 µs a question | 0.393 | 13.8 | 1.34× | 0.349 | 1.19× | 0.101 | 0.35× |
+| M3 | the same, on a 65816 of its own | | 1.34× | | 1.19× | | 0.35× |
+
+Over the range, the hot paths at 2× to 4× and M5's questions at 10 to 200 µs, DEMO1's logic ends at 1.08 to 1.59 times
+the CPU (4× and 10 µs; 2× and 200 µs). What is left of it then is mostly the thinkers' own code, at half its C cost,
+OODOS's 6.4%, and the 12% spread over some 80 small functions. E1M1's start is the player standing, with no monster in
+view: its logic is light, and M5 is left out of it. In play the logic is DEMO1's or E3M6's.
+
+### Ranked by what they make possible
+
+These are about quality, memory or the program's own code rather than speed, and are ranked by what they make
+possible. None takes cycles off the scenes as P1 measured them.
+
+| Rank | # | What it makes possible | Cost (the row's) | OOGS |
+| ---: | --- | --- | --- | --- |
+| 1 | **V2** 24-bit palette | DOOM's dark colours without the bands that 4 bits a channel give them. Seen in every frame. | the DACs take 24 bits; the shadow palette grows to 1 KB | **has the call:** `gsd_palette24` takes PLAYPAL's bytes, rounded to 12 bits today |
+| 2 | **A5** music held and looped on the card, 32 MB | One load a song, at the level's start, and no waits after it (F5's 1.7%); several songs held. | the sound card's firmware, and its memory map | – |
+| 3 | **A2** VOICE_SET | DOOM's positional sound, updated each tic as the listener moves. | the sound card's firmware | – |
+| 4 | **C1** objects over 64 KB | `lines`, `segs` and the visplanes as plain arrays, not D2's chunks. What the chunks' macros cost isn't measured. | oocc | – |
+| 5 | **A4** a MIDI-style synthesiser | DOOM's own music from 853 KB of MUS, not 70 MB of MP3, and no streams at all. | the sound card's firmware: an OPL emulation, or GM samples | – |
+| 6 | **V3** brightness and gamma | Gamma and fades without rewriting the palette. A small gain: DOOM does both through the palette. | a multiplier and a table in the output path | **has the palette's:** `gsd_fade` fades by the palette today; the card's output stage is new |
+| 7 | **A3** samples over 32 KB | One of DOOM's sounds, `DSSPIDTH`, whole. | the ES5503's tables, the firmware's cache | – |
+| 8 | **F3** a program's own path | `DOOM.APP` found wherever it is installed. | OODOS | – |
+| 9 | **F4** `snd_cmd` giving back the stream's handle | The port's own `os_call` for `STREAM_OPEN` goes. | the SDK's `os.lib` | **has it:** `gsn_stream_open` gives the handle, for a program through OOGS |
+
+- **F1** (read speed) needs no ranking: S3 measured 1.8 MB/s (findings §11), so a level's 1-2 MB loads in about a
+  second. It becomes a requirement only if that changes.
+- **F2** (a load straight to the card from a file) looks met: SDK 0.6.0's `gst_fload` takes an open handle, from
+  its position, a length and an offset into the surface, by OODOS's `VID_FLOAD`. To be checked when X2 loads V6's
+  textures.
+
+### Delivered, not ranked
+
+**V1** (OODOS 2.14, used from D5), **A1** (OODOS 2.13, used from D8), **C2** (oocc 1.9), **C3** (oocc 1.13, used
+from #61), **C5** (oocc 1.13), **C6** (oocc 1.13, used from #61).
+
+### The port's own work
+
+The port's code, with no cost to the platform. The first two are in the stack above, as its first rows; the rest
+are not counted. Each is for the owner to take or leave.
+
+- **The span drawer in assembly.** `R_DrawSpanLow` is id's C, at 981-984 cycles a pixel; the column drawers in
+  assembly are 79-159. At about 150 a pixel (**an estimate**: the columns' upper end, as a span steps in two
+  directions) it takes 17.22 / 10.35 / 9.92 M off the frames: **0.85 / 0.93 / 0.63 frames a second** alone, most of
+  what V8 gives, on today's machine. V8 makes it unneeded once it lands; until then it is the step before the cards
+  (findings §24).
+- **The logic's hot paths in assembly:** `P_MobjThinker` and `P_RunThinkers` (288 samples), `R_PointInSubsector`
+  with its `R_PointOnSide` and its 16-bit multiply (151), and the blockmap's iterators, `P_CheckPosition`,
+  `PIT_CheckLine` and `PIT_CheckThing` (221): 660 of the tic's 2,002 samples, 33%. **An estimate, at 2× (the stack's)
+  to 4×:** assembly made the column drawers 3.2 to 4.0 times faster than id's C (findings §24: 200 columns in 252 ms
+  against 801, 273 against 1,081 in low detail), `P_DivlineSide` 4.5 times (§16), `FixedMul` 5.1 and `FixedDiv` 7
+  (§16), and the sight walk, branchy code like these, 1.8 times (§22: 1,074 samples to 600). The thinkers are
+  branchy, so the stack takes the low end. It takes 0.19 M (0.28 at 4×) off DEMO1's tic. Where M5 takes the walk
+  and the box tests to the card, the assembly's gain on them goes with them; the thinkers' stays.
+- **Fewer or cheaper sight checks, kept exact:** id calls `P_CheckSight` from `P_CheckMeleeRange` and
+  `P_CheckMissileRange` (both in `A_Chase`, before it attacks); from `P_LookForPlayers` (a monster's look, in
+  `A_Look`, and in `A_Chase` when it has no target); from `A_Look` for an ambusher's sound target; from `A_Chase` in a
+  netgame (not in the demos); from the refires, `A_CPosRefire` and `A_SpidRefire`; from `A_Fire` (the arch-vile's
+  flame, between the arch-vile and its victim) and `A_VileAttack`; and from `PIT_RadiusAttack` (an explosion, each
+  thing in range). Each starts with the REJECT table's lookup, which answers some pairs at once; its share in the
+  demos is **not measured**. One `A_Chase` can check the same pair twice in a tic: when the target is in melee range
+  but out of sight, `P_CheckMeleeRange` checks and fails, and `P_CheckMissileRange` checks again, with nothing moved
+  between. A cache of the last answer catches that, exactly. Any other cache is exact only for the same two things,
+  unmoved, with no sector on the way changed, in the same tic. In DEMO1 a tic makes 22 checks; how many repeat is
+  not measured (a count on the host would say). **No estimate:** not counted.
+- **The 2D screens as keyed blits,** through OOGS today (`gsl_keyed`): the patches made into keyed surfaces on the
+  card by a build tool. At most V5's 0.30 / 0.42 / 0.29 M, without its colour translation: **a bound**, not counted.
+- **"Other" split:** P1's "Other", the loop, input and sound, is 0.87 / 0.43 / 0.95 M a frame and isn't split. After
+  the whole stack it is most of the frame the CPU keeps, and on its own more than a frame at 30 frames a second
+  (0.341 M). It is the next part to profile.
+- **Fewer tics** (the logic at less than 35 tics a second) is struck: the owner, 2026-12-26 (#18), "as recommended".
+
+### How the X-units drive the card
+
+The X-units drive the card through **OOGS**, the SDK's library for games (`gs.h`): its draw lists (`gsl_`), the
+display (`gsd_`), surfaces (`gss_`) and transfers (`gst_`), not OODOS's `VID_` calls directly, as the port does now
+(the owner, 2026-12-25, #18: "as recommended", answer 3). A requirement that needs a new card command asks for it
+twice: the card's command, and the OOGS call that sends it. The OOGS column above says, for each video row, whether
+SDK 0.6.0's OOGS (`gs/*.h`) has the call today or it is new: V6 and V9 have theirs, and V2 and V3 the palette's
+side; V4, V5, V7, V8, V10, V11, V12 and V13 need new calls. The names given for new calls are placeholders, for
+oogs to choose.
+
+### What 30 frames a second takes
+
+30 frames a second is a later release's target, not 1.0's (the owner's decisions, above), and the 65816 stays at
+10.23 MHz ("No faster clock", above): this is what the stack reaches there, and what is still in the way.
+**At 30 frames and 35 tics a second the CPU has 0.341 M cycles a frame,** with 1.17 tics of logic in it. As
+measured, DEMO1's logic alone is 1.147 M a tic, 40 M cycles a second, 3.9 times the CPU's 10.227 M. That is id's C
+as oocc compiles it, not, as we understand it, the 65816's limit: the SNES's DOOM, on a 65816 at a lower clock, was,
+to our understanding, a reimplementation in assembly, with a Super FX 2 in the cartridge doing most of the work, and
+a smaller view with floors and ceilings left untextured; and it didn't keep id's demos in sync, which this port must
+(spec.md). The figures split it three ways: the port's part, the platform's, and what is left at 10.23 MHz:
+
+- **What the port can do itself:** the span drawer and the logic's hot paths in assembly. DEMO1 goes from 0.48 to
+  **0.95 frames a second** (0.86 in E1M1, 0.64 in E3M6), and its logic from 3.9 to 3.3 times the CPU (3.0 at 4×).
+  Splitting "Other" and profiling the rest of the logic are its next steps, not yet counted.
+- **What it needs of the platform:** the video card's tiers (V6-V12, and the new V13), the OO-AP (M1, and the
+  new M5-M8), oocc (C4) and OODOS (F5). With all of them on the port's work, DEMO1 makes **10.5 frames a second
+  at one tic a frame** (9.0 in E1M1, 7.5 in E3M6). Without the new rows it stops at 3.1 (3.7, 1.4). At 35 tics a
+  second the logic is then **1.3 times the CPU** in DEMO1 (1.1 to 1.6 over the range of the estimates; 1.2 in E3M6),
+  M5's cut doing most of that; E1M1's standing player takes 35% of it, which leaves 6.4 frames a second.
+- **What the full stack reaches at 10.23 MHz** (*derived*: the stack's model, every row above, at 0.5 and 50 µs):
+
+  | | E1M1 | DEMO1 | E3M6 |
+  | --- | ---: | ---: | ---: |
+  | One 65816, one tic a frame | 8.98 fps | 10.52 fps | 7.47 fps |
+  | One 65816, 35 tics a second | 6.44 fps | doesn't fit: the logic alone is 1.34 times the CPU | doesn't fit: 1.19 times |
+  | With M3, one tic a frame | 9.86 fps | 17.66 fps | 10.02 fps |
+  | With M3, 35 tics a second | 9.86 fps | doesn't fit: the logic's CPU makes at most 26 tics a second | doesn't fit: 29 tics a second |
+  | Short of 30 frames at 35 tics, one 65816 | 24.4 M cycles a second | 20.9 M | 32.6 M |
+  | Short of it with M3: the frame's CPU, the logic's | 20.9 M, 0 | 7.1 M, 3.5 M | 20.4 M, 2.0 M |
+
+  What the CPU still runs at 30 frames and 35 tics is, in DEMO1, the logic's remainder, 13.8 M cycles a second;
+  "Other", 14.4 M, 0.48 M a frame (P1's 0.43, less F5's cut, and the 0.10 M of command records V7 and V8 add), the
+  one part no one has split; and the flip, 3.0 M. Nothing else of the frame is left. In E1M1 and E3M6 "Other" is
+  27.8 M. With P1's "Other" at nothing and the records kept, a bound, one 65816 is still 9.5 M short in DEMO1 and
+  7.8 M in E3M6, and E1M1's start just fits; with M3 the frame's CPU fits in all three, and what is short is the
+  logic's, by 3.5 M in DEMO1 and 2.0 M in E3M6.
+
+So **at 10.23 MHz the full stack doesn't reach 30 frames a second at 35 tics,** and in DEMO1 and E3M6 the logic
+alone doesn't fit a 65816, even one of its own (M3): DEMO1's ends at 1.1 to 1.6 times the CPU (1.3 in the stack,
+1.2 in E3M6). What would close the gap are the next requirements to find, not figures yet: more of what is left moved
+off the CPU, that is the logic's remainder (the thinkers, OODOS's share, and the small functions), "Other" (the
+loop, input and sound) and the flip; and, to name them, the port's own profile of "Other" and of the remaining
+logic, which comes first.
+
+**Which way the estimates lean:** the bounds (V5, V10, V11 and V13 taking the whole of their parts, and nothing for
+writing commands), M1 at its 30-cycle target rather than today's 110, C4 cutting each case it covers to nothing, and M5
+taking all of sight favour the stack. C4's share of the rendering not counted, M1's rendering part at its low end, the
+hot paths at 2×, the tic's shares (of the whole run's samples, OODOS's music waits among them) applied to `G_Ticker`
+alone, M5 leaving E1M1 out, and E3M6 using DEMO1's shares lean against it. M5's query counts, but sight's, are derived,
+and its 50 µs a question is the range's middle; S4 (#71) counts the questions and measures the job path's round trip.
+Those that favour the stack act on the large parts of the frame, the bounds on 1-7 M; those against it act mostly on the
+logic, where the remainder above is what decides. On balance the frame the CPU keeps is more likely larger than shown,
+and the logic's remainder more likely smaller (the hot paths at 2×, the shares counting OODOS's music in the tic): the
+conclusion holds either way, as the gap at 10.23 MHz is in the logic's remainder and "Other", and S4 and a profile of
+"Other" are what would size it.
 
 ## What a requirement is not
 

@@ -10,8 +10,10 @@ The spec is [spec.md](spec.md), and the units are in [PLAN.md](PLAN.md). The res
 [docs/findings.md](docs/findings.md). Start with the spec, then the SDK's development guide (its `README.txt` names
 it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
 
-- **Done** is One Off Doom 1.0: the game on the OO-2 with sound and music, at 30 frames a second, on the machine's
-  own capabilities (PLAN.md, phase C).
+- **Done** is One Off Doom 1.0: the whole game on the OO-2 with sound and music, on the SDK of the day and the
+  machine's own capabilities, its frame rate reported rather than required (PLAN.md, phase C). 30 frames a second
+  is a later release's target. The coordinator recommended it and the owner accepted, 2026-12-26 (#18): "as
+  recommended, start the assembly work after P2".
 - **Out of scope:** publishing the WAD or anything made from it; changing an OOCS repository from here.
 - **Stage:** open for extension, closed for change, as in oocs. Nothing of One Off Doom has been published: the
   software baseline (the tag `baseline-1`) was a private card for the owner. So anything here may still change.
