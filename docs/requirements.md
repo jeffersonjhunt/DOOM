@@ -2,9 +2,11 @@
 
 DOOM is a well-understood, demanding, deterministic workload. This document turns it into requirements for the next
 stage of the OO-2 and its cards. Every requirement here says which part of DOOM's frame it takes off the 65816,
-roughly how many cycles that is, and what it costs the card that would carry it. The numbers start as a **model**
-(below). They are replaced by **measurements** as the port runs (PLAN, Phase B). None of this is decided: each
-requirement goes to the owner, and becomes an oo-2, oodos or ooap issue only on the owner's word.
+roughly how many cycles that is, and what it costs the card that would carry it. The numbers started as a
+**model**; P1 replaced its frame with **measurements** (below, and [profile.md](profile.md)), and the tiers' expected
+effects are restated from them (PLAN, Phase B). The requirements' own rows still give the model's figures, and P2
+ranks them by the measured ones. None of this is decided: each requirement goes to the owner, and becomes an oo-2,
+oodos or ooap issue only on the owner's word.
 
 ## How a requirement is proven
 
@@ -19,31 +21,43 @@ requirement goes to the owner, and becomes an oo-2, oodos or ooap issue only on 
    its RTL. The emulator's model becomes the golden reference that the RTL is checked against, as the card's
    existing commands already are.
 
-## The model of a frame (to be replaced by measurement)
+## The frame, measured (P1)
 
-These are estimates for a typical E1M1 view at full detail, 320×168, with the hot loops already in 65816 assembly.
-The routines' costs are measured (S1, [findings §9](findings.md#9-measured-the-hot-loops-in-assembly-spike-s1)):
-`FixedMul` 465-716 cycles, a 32-bit divide about 1,800, the column loop 58 cycles a pixel. How many of each a frame
-needs is estimated until P1 profiles a frame. The span loop for floors isn't written yet; it is taken as the column
-loop's cost. Columns are counted twice where a wall has an upper and a lower part.
+P1 measured the frame on the card ([profile.md](profile.md), SDK 0.6.0): the profile build counts the card's
+millisecond clock into each part of the frame, on three fixed scenes, each drawn as the owner plays, in low detail
+at view size 10, one tic a frame. The table is M cycles a frame (10.23 M a second), without the profile's test part
+and its own counting, which profile.md's tables show apart; the share is of that frame.
 
-| Part of the frame | What it does | Estimated cycles a frame | Share |
-| --- | --- | --- | --- |
-| **Pixel fill: walls, floors, sprites** | about 54,000 pixels plus sprite overdraw, at about 58-60 cycles each | ~3.3 M | ~58% |
-| **Wall columns: set-up** | `R_RenderSegLoop`: per column, a texture offset (FixedMul), a scale step, `dc_iscale` (a 32-bit divide), clipping: about 2,600 cycles | ~0.8 M | ~14% |
-| **Planes: spans** | `R_MakeSpans`/`R_MapPlane`: per span, a distance and two steps (FixedMul ×3-4), set-up | ~0.7 M | ~12% |
-| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine` (`R_PointToAngle`, SlopeDiv), solid-seg clipping | ~0.6 M | ~11% |
-| **Sprites: projection** | `R_ProjectSprite`, sorting, clip arrays | ~0.1 M | ~2% |
-| **Status bar, HUD, flip** | redrawn parts only | ~0.1 M | ~2% |
-| **Sum, rendering** | | **~5.6 M ≈ 0.55 s** | about 1.8 frames a second |
-| **Game logic** | `P_Ticker` at 35 tics a second, whatever the frame rate | **unknown: D4 measures it** | |
+| Part of the frame | What it does | E1M1's start | DEMO1, whole | E3M6, busy |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column drawers (assembly) and `R_DrawSpanLow` (C) | 21.19 (72.6%) | 13.78 (64.7%) | 13.46 (51.6%) |
+| &nbsp;&nbsp;floors and ceilings | `R_DrawSpanLow`: 981-984 cycles a pixel | 20.32 (69.6%) | 12.22 (57.3%) | 11.71 (44.9%) |
+| &nbsp;&nbsp;walls, sky, sprites | the column drawers: 79-159 cycles a pixel | 0.87 (3.0%) | 1.57 (7.3%) | 1.75 (6.7%) |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 3.02 (10.4%) | 2.17 (10.2%) | 2.54 (9.7%) |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 1.68 (5.7%) | 1.13 (5.3%) | 1.01 (3.9%) |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 1.45 (5.0%) | 0.98 (4.6%) | 2.31 (8.8%) |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 0.41 (1.4%) | 1.15 (5.4%) | 4.39 (16.8%) |
+| **Status bar, HUD, flip** | `D_Display` but the view, and `I_FinishUpdate` | 0.42 (1.4%) | 0.52 (2.5%) | 0.39 (1.5%) |
+| **Game logic** | `G_Ticker`, one tic | 0.14 (0.5%) | 1.15 (5.4%) | 1.02 (3.9%) |
+| Other | the loop, input, sound | 0.87 (3.0%) | 0.43 (2.0%) | 0.95 (3.6%) |
+| **The frame** | | **29.19 ≈ 2.85 s** | **21.32 ≈ 2.08 s** | **26.06 ≈ 2.55 s** |
+| Frames a second | | 0.35 | 0.48 | 0.39 |
 
-At low detail the fill and the column set-up halve: about 3.6 M, 2.8 frames a second. With the view reduced as
-SNES DOOM's was, about 2.4 M, 4 frames a second. These figures don't include the game logic.
+What it changes against the model it replaces (estimates for E1M1 at full detail, 320×168, about 5.6 M cycles of
+rendering, 1.8 frames a second, with the spans taken at the column loop's 58-60 cycles a pixel):
 
-The CPU has 10.23 M cycles a second. If the game logic needs 0.3 M cycles a tic, it costs 10.5 M a second, the whole
-machine, before any drawing. **The game logic's cost is the model's biggest unknown, and it decides which
-requirements come first.** D4 measures it before anything else is asked for.
+- **The rendering is 20-28 M cycles a frame at low detail,** where the model had about 3.6 M (5.6 M at full detail):
+  five to eight times, and most of it is the spans. `R_DrawSpanLow`, still C, costs 981-984 cycles a pixel, about
+  17 times the model's figure, and is 45-70% of the frame. The column drawers, in assembly, are
+  79-159 cycles a pixel, 1.4 to 2.7 times S1's 58 a pixel; P1 doesn't split out the rest (presumably the set-up a
+  column).
+- **The game logic,** the model's biggest unknown, is 0.14 M cycles a tic with the player standing in E1M1, 1.15 M in
+  DEMO1 and 1.02 M in E3M6's fight. At 35 tics a second DEMO1's is about 40 M cycles a second, four times the CPU,
+  before any drawing: the model's case of 0.3 M a tic, "the whole machine", is passed nearly four times over.
+- **The set-up parts are larger than the model's,** at low detail: wall set-up 2.2-3.0 M (model 0.8 M at full
+  detail), planes 1.0-1.7 M (0.7 M), BSP 1.0-2.3 M (0.6 M), and sprite projection up to 4.4 M in E3M6 (0.1 M).
+- **Measured on SDK 0.6.0 (oocc 1.13);** against SDK 0.3.0's trial, oocc 1.13 moved the frame by under 1%
+  (profile.md, "Against the trial").
 
 ## Requirements for the video card
 
@@ -71,10 +85,19 @@ The requirements are listed in tiers, cheapest first.
 | **V8** | **DRAWSPANS:** a batch of textured spans across a 64×64 flat. Each record is y, x1, x2, a 16.16 position and step in each direction, and a light level. | It replaces `R_DrawSpan`: the floors and ceilings. | The same loop, stepping in two directions. |
 | **V9** | **One command list per frame:** commands written into a card-memory buffer, run by one command (CALL), with VSYNC and the flip at its end. | It cuts the ring's per-command cost when there are 600+ columns and spans a frame, and the CPU builds the next frame while the card draws this one. | Firmware: the parser reads from SDRAM instead of the ring. |
 
-**Expected effect (model):** V6-V9 remove about 3.3 M cycles of pixel fill a frame and add about 0.1 M of record
-writing. The rendering estimate falls from about 5.6 M to about 2.4 M a frame: roughly **4 frames a second at full
-view and full detail**, or more with the other tiers. With M1 as well, the set-up and the planes shrink, and the
-estimate is about 1 M: 10 frames a second. The game logic is the floor below that.
+**Expected effect (P1's figures, [profile.md](profile.md)):** V6-V9 take the pixel fill off the CPU: 13.8 M cycles
+a frame in DEMO1, 21.2 M in E1M1's start and 13.5 M in E3M6, at low detail. The model had 3.3 M at full detail, and
+about 1.65 M at low detail (half of it, as the model's fill halves there): on the same basis, low detail, **the
+measurement moved it up about 8 to 13 times** (8.4 in DEMO1, 12.8 in E1M1, 8.2 in E3M6), nearly all of it the spans. The record writing, about 530-740 records a frame, stays the model's estimate of about 0.1 M: P1 doesn't
+measure it. The frame falls from 21.3 M to about 7.6 M in DEMO1 (29.2 to 8.1 M in E1M1, 26.1 to 12.7 M in E3M6): about
+**1.3 frames a second in DEMO1 and E1M1, and 0.8 in E3M6**, at view size 10, one tic a frame, the game logic in it.
+The model said 5.6 M of rendering falling to 2.4 M, about 4 frames a second at full view and full detail, without the
+game logic. The rendering left is measured at 6.1 M in DEMO1 (7.1 M in E1M1, 10.7 M in E3M6), 2.5 to 4.5 times the
+model's 2.4 M, as the set-up, the planes and sprite projection that the CPU keeps are larger than modelled. On the
+model's basis, rendering only, that is about **1.7 frames a second in DEMO1** (1.4 in E1M1, 1.0 in E3M6) against the
+model's 4: **the measurement moved the frame rate down,** to about 1.7 rendering only, and 1.3 with the game logic. M1's effect on the set-up and the
+planes (the model's "about 1 M: 10 frames a second") is not measured: P1's parts don't split out FixedMul and the
+divides. The game logic is the floor below that: 1.15 M cycles a tic in DEMO1.
 
 **Exact to linuxdoom (the owner, 2026-12-18).** V7, V8 and the Tier 3 commands step their textures exactly as
 linuxdoom's C does: 16.16 positions and steps, 32-bit adds, the same masks (`& 127` for columns, `& 63` in each
@@ -90,10 +113,21 @@ tests covers both, as the OO-AP's FXMUL and FXDIV already match `m_fixed.c` bit 
 | **V11** | **DRAWPLANES:** once the walls are done, the card turns its visplane arrays into spans (`R_MakeSpans`) and draws them (`R_MapPlane`), using `yslope` and `distscale` tables and the view's angle and position. | It removes the planes: about 0.5 M. | The same multipliers, and about 3 KB of tables in block RAM. |
 | **V12** | **DRAWSPRITE:** a scaled masked patch, clipped by the clip arrays as they stand after the walls. | It removes `R_DrawVisSprite`'s work. | It builds on V7's masked variant. |
 
-**Expected effect (model):** with V10-V12 the CPU keeps the BSP walk, the seg clipping, sprite projection and the
-game logic: about 0.8 M cycles a frame of rendering, less with M1. That is **10-15 frames a second, set by the CPU**. This is the
-SNES DOOM split, with the video card in the SuperFX's place. Beyond it, the BSP walk itself could move to the card.
-That would be a GPU in the sense of oo-2 issue 5, and it should wait until the measurements ask for it.
+**Expected effect (P1's figures, [profile.md](profile.md)):** V10 takes off the wall set-up, up to 2.2 M cycles a
+frame in DEMO1 (3.0 M in E1M1, 2.5 M in E3M6; the model said 0.4 M), less the seg's own set-up, which stays on the CPU
+and which the part doesn't split out. V11 takes off the planes, 1.1 M (1.7 M, 1.0 M; the model said 0.5 M). V12 takes
+`R_DrawSprite`'s clipping, which the sprite projection part holds together with `R_ProjectSprite` and the sort, which
+stay. These figures are bounds: they take off all of wall set-up and all of the planes, though wall set-up also holds
+`R_StoreWallRange`'s set-up a seg and `R_RenderMaskedSegRange`'s masked walls, which stay on the CPU, and they add
+nothing for writing V10-V12's commands. So, with all of sprite projection kept, the CPU keeps the BSP walk, sprite
+projection, the status bar and the flip: **at least 2.7 M cycles a frame of rendering in DEMO1** (2.3 M in E1M1, 7.1 M
+in E3M6, where sprite projection alone is 4.4 M), where the model said about 0.8 M, so the measurement moved it up at
+least three to nine times. With the game logic and the loop it is at least 4.2 M a frame in DEMO1: **at most about
+2.4 frames a second** (3.1 in E1M1, 1.1 in E3M6), one tic a frame, where the model said **10-15 frames a second, set
+by the CPU**: **the measurement moved it down** by at least four to six times in DEMO1, and about ten in E3M6. In play the 35 tics a second come first: DEMO1's game logic, at 1.15 M a tic, is about
+40 M cycles a second, four times the CPU, whatever the card takes over. This is the SNES DOOM split, with the video
+card in the SuperFX's place. Beyond it, the BSP walk itself could move to the card. That would be a GPU in the sense
+of oo-2 issue 5, and it should wait until the measurements ask for it.
 
 ## Requirements for the CPU and the machine
 
