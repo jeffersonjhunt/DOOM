@@ -37,7 +37,11 @@ scenes again with the span drawers in assembly, 0.95 / 1.00 / 0.66 frames a seco
   | 2D | `D_Display` | the status bar, the HUD, the menus, the view's border: the frame but the view and the flip |
   | the flip | `I_FinishUpdate` (`src/oo2/i_video.c`) | the frame shown, the wait for the vertical blank, the card's copy |
   | test | `-oosum`'s checksums, `-ooloadat`'s load | the test options' work, and the profile's own count of each view, kept out of the parts |
-  | other | the main loop | input, sound and music, the loop itself; the melt wipe, whose frames are left out (below) |
+  | other | the main loop | the loop itself, and since P3b only that: `I_StartFrame`, `M_Ticker`, the demo's advance, `NetUpdate`'s clock; the melt wipe, whose frames are left out (below) |
+  | input (P3b) | `I_StartTic` in the main loop, to `G_BuildTiccmd` | OODOS's input events read, DOOM's posted and the tic built; the card's sound events, but their music |
+  | wait (P3b) | `I_StartTic`'s pacing | a quick frame waiting for the next tic's time, at 35 tics a second; never under `-timedemo` |
+  | sfx (P3b) | `S_UpdateSounds` | the sound effects' positions and ends, once a frame; effects started by the game logic stay in it |
+  | music (P3b) | `Pace` (`src/oo2/i_sound.c`), from `I_SubmitSound` and a NEED event | the music's paced loads: each a synchronous `SND_FLOAD` of 128 KB, at most one a second |
 
 - **Three charges to know,** left where they fall (the owner, 2026-12-24, #17): input polled during a frame
   (`NetUpdate`, called three times inside `R_RenderPlayerView`) is charged to BSP; the wipe's start
@@ -69,7 +73,7 @@ scenes again with the span drawers in assembly, 0.95 / 1.00 / 0.66 frames a seco
   `ooprof start hz H every N skip S cal C colfill .. colpart .. spanfill .. spanpart ..`; a line every N frames, and
   one at the end for the frames left,
   `ooprof frames F melts M tics K time T other .. logic .. bsp .. wall .. planes .. sprites .. fillwall ..
-  fillplane .. fillsky .. fillsprite .. 2d .. flip .. test .. probes P callwall .. callplane .. callsky ..
+  fillplane .. fillsky .. fillsprite .. 2d .. flip .. test .. input .. wait .. sfx .. music .. probes P callwall .. callplane .. callsky ..
   callsprite .. pixwall .. pixplane .. pixsky .. pixsprite .. nsprites .. nmonsters .. nsegs .. nplanes .. bad B
   badfill BF`; and last, `ooprof end lines L frames F melts M time T`, the lines printed and their sums. B counts a
   frame that ended inside a part, or a part left that was never entered, and BF a fill called from a part with no
@@ -79,7 +83,7 @@ scenes again with the span drawers in assembly, 0.95 / 1.00 / 0.66 frames a seco
   unknown, on parts that don't add up to a line's time, on lines that don't add up to the end line's totals (a line
   lost), on B or BF not 0, and on a part left below 0 when the counting's cost is taken off. Its self-test
   (`--self-test test/frameprof.log`, in `make proftest`, the static category) reads a small log that must pass, then
-  14 faults put in it that must each fail.
+  15 faults put in it that must each fail.
 - **Sprites' pixels are counted as drawn, a little high:** a spectre's (fuzz) column can count up to 2 pixels more
   than it draws, as `R_DrawFuzzColumn` trims its ends after the count (the owner accepted it, 2026-12-24).
 - The host build has the counting too (`make build/prof/host/doom`, by the host's clock in microseconds), to try a
@@ -460,6 +464,201 @@ that the requirements that shorten a tic (M1, C4 and the new rows,
   whose loads are 3.5% of DEMO1 (§26). They are part of OODOS's 6.4% here.
 
 The log of the run, its samples and their `.raw` stay on this machine and the build host, outside the repo.
+
+## P3b's starting profile
+
+Before P3b (#73) puts any of the logic into assembly, on main as P3a left it (SDK 0.6.0): P2's split of a tic again,
+and E3M6's fight split the same way, so the routines are picked from what is measured; and P1's three scenes again,
+with P1's "other" split (the owner, 2026-12-26, #73, question 4: "as recommended").
+
+- **How:** the cards were built on this machine and run on a build host's emulator, in one run (`make -o`, as P3a's
+  scenes were): `make profile` (DEMO1 without drawing, as P2), `make profile-e3` (new: E3M6's run without drawing,
+  sampled every 2 ms from its save at tic line 150 to its end, on the profile's card without `-ooprof`, so nothing
+  is counted), and `make scene-e1m1`, `scene-e3` and `scene-demo1`, whose tables are below.
+- **Calls a tic** are the host's (gprof, `-nodraw`, built with `-pg -fno-inline` so no call is folded away): the
+  game is the same tic for tic on the host and the card (findings §16). E3M6's are the run's tics 150 to 184, a run
+  to the end less one stopped at tic line 150.
+- **E3M6's sampler run never saw its end line,** `realtics`, and stopped at its 50,000 samples' limit, the card
+  having sat at the shell since the demo's end: the last sample in DOOM's code is the 5,564th, and the samples after
+  it are left out. Of those 5,564, 3,639 are `-oosum`'s own checksums and printing (`I_StartFrame`, the checksum's
+  static functions, which read as `I_NotePalette`, their helpers, and `printf`'s), which the scene needs for its save
+  and are left out too. The 1,925 left, 3.85 s of machine time over 35 tics, are E3M6's tic: **1.125 M cycles**,
+  of which 277 samples (0.16 M) are OODOS's and the library's system calls, most of them the tic lines' printing.
+  Without those it is 0.963 M, against the drawn scene's `G_Ticker`, 1.019 M.
+
+### DEMO1's tic again
+
+2,002 samples, 100 ms apart, for 1,710 tics: **117.1 ms a tic, 1.197 M cycles**, as P2's. Every function is within
+a few samples of P2's: `P_CrossBSPNode` 619 (P2 618), `P_MobjThinker` 174 (172), `P_RunThinkers` 116 (116).
+
+### The logic's candidates, ranked
+
+Each routine's cycles a tic are its samples times the machine time between two, over the tics; an oocc helper's
+samples are its caller's (`n816_mul16` and `n816_smod32`, by `tools/ooprof.py`'s caller reading). A sample is
+0.05% of DEMO1's tic and 0.05% of E3M6's, so a figure under about 1% is rough. "At 2×" is half the routine's cycles
+a tic, the plan's estimate (requirements.md, "The port's own work").
+
+| Routine | DEMO1: samples | cycles a tic | share | calls a tic | cycles a call | at 2×, off a tic | E3M6: samples | cycles a tic | share | calls a tic | at 2×, off a tic |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `P_MobjThinker` | 174 | 104.1 k | 8.7% | 249.2 | 418 | 52.0 k | 222 | 129.7 k | 11.5% | 304.1 | 64.9 k |
+| `P_RunThinkers` (with its `n816_smod32`) | 118 | 70.6 k | 5.9% | 1 | 70,574 | 35.3 k | 127 | 74.2 k | 6.6% | 1 | 37.1 k |
+| `R_PointInSubsector` (with its `n816_mul16`) | 99 | 59.2 k | 4.9% | 15.6 | 3,796 | 29.6 k | 11 | 6.4 k | 0.6% | 1.3 | 3.2 k |
+| `P_BlockLinesIterator` (with its `n816_smod32`) | 75 | 44.9 k | 3.7% | 16.8 | 2,670 | 22.4 k | 6 | 3.5 k | 0.3% | 3.2 | 1.8 k |
+| `P_CheckPosition` | 62 | 37.1 k | 3.1% | 9.6 | 3,863 | 18.5 k | 0 | 0 | 0% | 0.6 | 0 |
+| `R_PointOnSide` | 60 | 35.9 k | 3.0% | 136.7 | 263 | 17.9 k | 18 | 10.5 k | 0.9% | 14.1 | 5.3 k |
+| `PIT_CheckThing` | 43 | 25.7 k | 2.1% | 36.0 | 714 | 12.9 k | 0 | 0 | 0% | 0.7 | 0 |
+| `P_BlockThingsIterator` (with its helpers) | 34 | 20.3 k | 1.7% | 34.1 | 596 | 10.2 k | 0 | 0 | 0% | 3.8 | 0 |
+| `PIT_CheckLine` | 26 | 15.6 k | 1.3% | 66.6 | 233 | 7.8 k | 0 | 0 | 0% | 0.6 | 0 |
+| **The nine** | **691** | **413.3 k** | **34.5%** | | | **206.6 k** | **384** | **224.4 k** | **19.9%** | | **112.2 k** |
+
+- **At twice the C's speed the nine take 0.207 M cycles off DEMO1's tic** (17.3% of it), against P2's 0.19 M (660
+  samples then, 691 now: the helpers are counted with their callers here); **0.112 M off E3M6's** (10.0%).
+- **E3M6's fight is sight's:** its monsters mostly look (`A_Look` 12.2 calls a tic, `A_Chase` 0.1), so movement and
+  the blockmap hardly run, and the thinkers and sight are most of the tic.
+- **The sight check, in assembly already** (`src/oo2/sight.s`), is still the largest part of both: `P_CrossBSPNode`
+  619 samples in DEMO1 (30.9%) and 738 in E3M6 (38.3%); with `P_CheckSight`, its `pnum` multiply, `P_SightOpening`
+  and `P_InterceptVector2`, 709 (35.4%, 0.42 M) and 895 (46.5%, 0.52 M), before their `FixedMul` and `FixedDiv`.
+- **Others worth a look:** `P_UpdateSpecials` with its divide and modulo helpers, 55 samples in DEMO1 (2.7%) and 57 in
+  E3M6 (3.0%): `leveltime / anim->speed` and `% anim->numpics` each tic for each animation, a C change rather than
+  assembly; `P_SetMobjState` with its multiply, 30 (1.5%) and 32 (1.7%); `P_LookForPlayers` 30 and 29;
+  `P_PointOnDivlineSide` 25 in DEMO1; `P_SetThingPosition` 23 in DEMO1.
+
+### P1's "other", split
+
+The profile build's counting splits "other" into the main loop's own work, input, the pacing's wait, the sound
+effects and the music's feeding ("The method"). The scenes' tables (below) give it:
+
+| Scene | Other, P3a | Other now | the loop's own | input | the wait | sound effects | music |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| E1M1's start | 57.1 ms a frame | 58.3 | 1.9 | 0.8 | 0.2 | 0.3 | **55.1** |
+| DEMO1, whole | 22.9 | 23.6 | 1.5 | 0.8 | 0.0 | 0.5 | **20.8** |
+| E3M6, from a save | 93.1 | 93.9 | 1.8 | 0.8 | 0.0 | 0.4 | **90.8** |
+
+- **"Other" is the music's feeding:** 88-97% of it. Its loads are synchronous `SND_FLOAD`s of 128 KB, each as the
+  card's stream asks, and at most one a second of the card's time (findings §26): they go by the song's playing
+  time, not by the frames, so their cost is a share of the machine's time, here 1.8-4.5% of each scene's (20.8 of
+  1,138 ms a frame in DEMO1, 55.1 of 1,225 in E1M1, 90.8 of 2,474 in E3M6). At 30 frames a second that would be
+  about 0.18-0.46 M cycles a second, 6,000-15,000 a frame, of the CPU waiting on a load.
+- **The rest of the loop is small:** its own work 1.5-1.9 ms a frame, input 0.8, the sound effects 0.3-0.5, and the
+  pacing's wait 0 at these frame rates (none under `-timedemo`). Each is about 0.02 M cycles a frame or less.
+- **"Other now" is about 1 ms a frame more** than P3a's: the six new entries and exits a frame, not taken off.
+  Every other part is within a few ms of P3a's.
+- **The checks held:** every line's parts add up to its time and the lines to the end line, B 0 and BF 0 on every
+  line, no melt counted, and E3's 220 tic lines, the save's run and the drawn one, match the host's. DEMO1's own
+  count is `timed 1710 gametics in 68547 realtics` (P3a's: 68,468).
+
+### E1M1's start, P3b's start
+
+<!-- frameprof p3b-e1m1 -->
+*35 frames, 35 tics, SDK 0.6.0, kit oo2/0.15.*
+
+| Part of the frame | What | ms a frame | M cycles a frame | Share |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column and span drawers (`src/oo2/draw.s`, `R_DrawSpanLow`) | 300.8 | 3.076 | 24.5% |
+| &nbsp;&nbsp;walls | the column drawer, from `R_RenderSegLoop` and masked walls | 81.4 | 0.832 | 6.6% |
+| &nbsp;&nbsp;floors and ceilings | the span drawer, from `R_MapPlane` | 210.5 | 2.153 | 17.2% |
+| &nbsp;&nbsp;sky | the column drawer, from `R_DrawPlanes`' sky | 0.0 | 0.000 | 0.0% |
+| &nbsp;&nbsp;sprites | the column drawer from `R_DrawMaskedColumn`: things and the weapon | 8.9 | 0.091 | 0.7% |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 291.6 | 2.983 | 23.8% |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 168.4 | 1.722 | 13.7% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 141.4 | 1.446 | 11.5% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 39.9 | 0.408 | 3.3% |
+| **Status bar, HUD** | `D_Display` but the view and the flip: status bar, HUD, menus, border | 29.7 | 0.304 | 2.4% |
+| **The flip** | `I_FinishUpdate`: the wait for the vertical blank, the card's copy | 8.3 | 0.085 | 0.7% |
+| **Game logic** | `G_Ticker` | 13.7 | 0.140 | 1.1% |
+| **Other: the loop, input, sound** | the main loop but the parts above: P1's "other", split (P3b) | 58.3 | 0.596 | 4.8% |
+| &nbsp;&nbsp;the loop's own | `I_StartFrame`, `M_Ticker`, the demo's advance, `NetUpdate`'s clock | 1.9 | 0.019 | 0.2% |
+| &nbsp;&nbsp;input | `I_StartTic`, `D_ProcessEvents`, `G_BuildTiccmd`, but the two below | 0.8 | 0.008 | 0.1% |
+| &nbsp;&nbsp;the pacing's wait | `I_StartTic`'s wait for the next tic's time (none in `-timedemo`) | 0.2 | 0.002 | 0.0% |
+| &nbsp;&nbsp;sound effects | `S_UpdateSounds`: the effects' positions and ends | 0.3 | 0.004 | 0.0% |
+| &nbsp;&nbsp;music | the music's feeding: `Pace` and its loads (`SND_FLOAD`), from `I_SubmitSound` and the card's NEED | 55.1 | 0.563 | 4.5% |
+| Test options | `-oosum`'s checksums, a save's load; the profile's own counts of the view | 0.4 | 0.004 | 0.0% |
+| The counting | the fill calls' entries and exits, taken off the parts above | 172.8 | 1.768 | 14.1% |
+| **The frame** | the rows' sum: the frame's time | **1,225.3** | **12.531** | 100% |
+
+- **Frames a second:** 0.82; **game logic:** 13.7 ms a tic (0.140 M cycles). The frame's time is the profile build's, the counting in it.
+- **Without the test part and the counting:** 1,052.1 ms a frame, 0.95 frames a second.
+- **The counting's cost, taken off:** 661 fill calls a frame, each column's entry and exit 2,690 cycles (1,130 in the fill, 1,560 in its part) and each span's 2,649 (1,161, 1,488), timed at the start over 2,000 calls of each: 14.1% of the frame. **Not taken off:** the other 108 entries and exits a frame, about 1.2% of it, in the parts they enter and leave.
+- **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 6,199, 134 cycles each; floors and ceilings 20,681, 104 cycles each; sky 0; sprites 632, 144 cycles each. The cycles a pixel are net of the counting.
+- **The views held, a frame:** 7.0 sprites (0.0 of them monsters, live or dead), 34.0 wall segments drawn, 21.0 planes.
+- From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
+<!-- /frameprof p3b-e1m1 -->
+
+### DEMO1, whole, P3b's start
+
+<!-- frameprof p3b-demo1 -->
+*1,708 frames, 1,708 tics, SDK 0.6.0, kit oo2/0.15.*
+
+| Part of the frame | What | ms a frame | M cycles a frame | Share |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column and span drawers (`src/oo2/draw.s`, `R_DrawSpanLow`) | 277.7 | 2.840 | 24.4% |
+| &nbsp;&nbsp;walls | the column drawer, from `R_RenderSegLoop` and masked walls | 109.3 | 1.118 | 9.6% |
+| &nbsp;&nbsp;floors and ceilings | the span drawer, from `R_MapPlane` | 127.4 | 1.303 | 11.2% |
+| &nbsp;&nbsp;sky | the column drawer, from `R_DrawPlanes`' sky | 0.6 | 0.006 | 0.1% |
+| &nbsp;&nbsp;sprites | the column drawer from `R_DrawMaskedColumn`: things and the weapon | 40.4 | 0.413 | 3.5% |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 214.5 | 2.193 | 18.8% |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 110.5 | 1.130 | 9.7% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 95.9 | 0.981 | 8.4% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 113.4 | 1.160 | 10.0% |
+| **Status bar, HUD** | `D_Display` but the view and the flip: status bar, HUD, menus, border | 41.3 | 0.423 | 3.6% |
+| **The flip** | `I_FinishUpdate`: the wait for the vertical blank, the card's copy | 9.7 | 0.099 | 0.9% |
+| **Game logic** | `G_Ticker` | 112.1 | 1.147 | 9.8% |
+| **Other: the loop, input, sound** | the main loop but the parts above: P1's "other", split (P3b) | 23.6 | 0.242 | 2.1% |
+| &nbsp;&nbsp;the loop's own | `I_StartFrame`, `M_Ticker`, the demo's advance, `NetUpdate`'s clock | 1.5 | 0.016 | 0.1% |
+| &nbsp;&nbsp;input | `I_StartTic`, `D_ProcessEvents`, `G_BuildTiccmd`, but the two below | 0.8 | 0.008 | 0.1% |
+| &nbsp;&nbsp;the pacing's wait | `I_StartTic`'s wait for the next tic's time (none in `-timedemo`) | 0.0 | 0.000 | 0.0% |
+| &nbsp;&nbsp;sound effects | `S_UpdateSounds`: the effects' positions and ends | 0.5 | 0.005 | 0.0% |
+| &nbsp;&nbsp;music | the music's feeding: `Pace` and its loads (`SND_FLOAD`), from `I_SubmitSound` and the card's NEED | 20.8 | 0.213 | 1.8% |
+| Test options | `-oosum`'s checksums, a save's load; the profile's own counts of the view | 0.5 | 0.005 | 0.0% |
+| The counting | the fill calls' entries and exits, taken off the parts above | 139.0 | 1.422 | 12.2% |
+| **The frame** | the rows' sum: the frame's time | **1,138.3** | **11.642** | 100% |
+
+- **Frames a second:** 0.88; **game logic:** 112.1 ms a tic (1.147 M cycles). The frame's time is the profile build's, the counting in it.
+- **Without the test part and the counting:** 998.8 ms a frame, 1.00 frames a second.
+- **The counting's cost, taken off:** 531 fill calls a frame, each column's entry and exit 2,690 cycles (1,197 in the fill, 1,493 in its part) and each span's 2,644 (1,171, 1,473), timed at the start over 2,000 calls of each: 12.2% of the frame. **Not taken off:** the other 85 entries and exits a frame, about 1.0% of it, in the parts they enter and leave.
+- **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 14,390, 78 cycles each; floors and ceilings 12,414, 105 cycles each; sky 50, 128 cycles each; sprites 2,961, 139 cycles each. The cycles a pixel are net of the counting.
+- **The views held, a frame:** 17.6 sprites (8.8 of them monsters, live or dead), 22.5 wall segments drawn, 11.8 planes.
+- From 49 lines (one every 35 frames, and one at the end), from the first level's frame 2 on.
+<!-- /frameprof p3b-demo1 -->
+
+### E3M6, from a save, P3b's start
+
+<!-- frameprof p3b-e3 -->
+*33 frames, 33 tics, SDK 0.6.0, kit oo2/0.15.*
+
+| Part of the frame | What | ms a frame | M cycles a frame | Share |
+| --- | --- | ---: | ---: | ---: |
+| **Pixel fill: walls, floors, sky, sprites** | the column and span drawers (`src/oo2/draw.s`, `R_DrawSpanLow`) | 287.4 | 2.940 | 11.6% |
+| &nbsp;&nbsp;walls | the column drawer, from `R_RenderSegLoop` and masked walls | 64.3 | 0.657 | 2.6% |
+| &nbsp;&nbsp;floors and ceilings | the span drawer, from `R_MapPlane` | 119.2 | 1.219 | 4.8% |
+| &nbsp;&nbsp;sky | the column drawer, from `R_DrawPlanes`' sky | 67.5 | 0.691 | 2.7% |
+| &nbsp;&nbsp;sprites | the column drawer from `R_DrawMaskedColumn`: things and the weapon | 36.5 | 0.373 | 1.5% |
+| **Wall columns: set-up** | `R_StoreWallRange`, `R_RenderSegLoop` but the fill, masked walls | 248.6 | 2.542 | 10.0% |
+| **Planes: spans** | `R_DrawPlanes`, `R_MakeSpans`, `R_MapPlane` but the fill | 102.3 | 1.047 | 4.1% |
+| **BSP and clipping** | `R_RenderBSPNode`, `R_AddLine`, the clipping, the view's set-up | 225.9 | 2.310 | 9.1% |
+| **Sprites: projection** | `R_ProjectSprite`, sorting, `R_DrawSprite`'s clipping | 429.1 | 4.388 | 17.3% |
+| **Status bar, HUD** | `D_Display` but the view and the flip: status bar, HUD, menus, border | 28.8 | 0.295 | 1.2% |
+| **The flip** | `I_FinishUpdate`: the wait for the vertical blank, the card's copy | 10.2 | 0.104 | 0.4% |
+| **Game logic** | `G_Ticker` | 99.6 | 1.019 | 4.0% |
+| **Other: the loop, input, sound** | the main loop but the parts above: P1's "other", split (P3b) | 93.9 | 0.960 | 3.8% |
+| &nbsp;&nbsp;the loop's own | `I_StartFrame`, `M_Ticker`, the demo's advance, `NetUpdate`'s clock | 1.8 | 0.019 | 0.1% |
+| &nbsp;&nbsp;input | `I_StartTic`, `D_ProcessEvents`, `G_BuildTiccmd`, but the two below | 0.8 | 0.009 | 0.0% |
+| &nbsp;&nbsp;the pacing's wait | `I_StartTic`'s wait for the next tic's time (none in `-timedemo`) | 0.0 | 0.000 | 0.0% |
+| &nbsp;&nbsp;sound effects | `S_UpdateSounds`: the effects' positions and ends | 0.4 | 0.004 | 0.0% |
+| &nbsp;&nbsp;music | the music's feeding: `Pace` and its loads (`SND_FLOAD`), from `I_SubmitSound` and the card's NEED | 90.8 | 0.929 | 3.7% |
+| Test options | `-oosum`'s checksums, a save's load; the profile's own counts of the view | 753.9 | 7.710 | 30.5% |
+| The counting | the fill calls' entries and exits, taken off the parts above | 194.1 | 1.985 | 7.8% |
+| **The frame** | the rows' sum: the frame's time | **2,473.9** | **25.302** | 100% |
+
+- **Frames a second:** 0.40; **game logic:** 99.6 ms a tic (1.019 M cycles). The frame's time is the profile build's, the counting in it.
+- **Without the test part and the counting:** 1,525.9 ms a frame, 0.66 frames a second.
+- **The counting's cost, taken off:** 739 fill calls a frame, each column's entry and exit 2,695 cycles (1,181 in the fill, 1,514 in its part) and each span's 2,644 (1,166, 1,478), timed at the start over 2,000 calls of each: 7.8% of the frame. **Not taken off:** the other 141 entries and exits a frame, about 0.7% of it, in the parts they enter and leave.
+- **Pixels drawn a frame** (a low-detail pixel is one, drawn two wide): walls 6,034, 109 cycles each; floors and ceilings 11,932, 102 cycles each; sky 8,760, 79 cycles each; sprites 2,385, 156 cycles each. The cycles a pixel are net of the counting.
+- **The views held, a frame:** 85.0 sprites (20.0 of them monsters, live or dead), 39.0 wall segments drawn, 22.0 planes.
+- From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
+<!-- /frameprof p3b-e3 -->
+
+The logs of the runs, their samples and their `.raw` stay on this machine and the build host, outside the repo.
 
 ## The trial on SDK 0.3.0
 
