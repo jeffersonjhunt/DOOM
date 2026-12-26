@@ -284,18 +284,21 @@ are counted from a measurement, not guessed.
 | 1.75% | 35 | `PIT_CheckThing` | movement's thing checks |
 | 1.60% | 32 | `P_BlockThingsIterator` | the blockmap's thing lists |
 
-**By kind,** of the 2,002 samples:
+**By kind,** of the 2,002 samples, each sample in one kind:
 
 | Kind | Share | Samples | Which |
 | --- | ---: | ---: | --- |
-| **Sight** | 34.9% | 698 | `P_CrossBSPNode` 618, `P_CheckSight` 48, `P_SightOpening` 16, and `P_CheckSight`'s `n816_mul32` 16 |
+| **Sight** | 38.0% | 761 | its own code 704: `P_CrossBSPNode` 618, `P_CheckSight` 48, `P_SightOpening` 16, `P_InterceptVector2` 6, and `P_CheckSight`'s `n816_mul32` 16; and its fixed point, 57: `FixedDiv` 39 (`P_InterceptVector2` 26, `P_SightOpening` 13), `FixedMul` 18 (`P_InterceptVector2`) |
 | **Movement and the blockmap** | 18.4% | 369 | `P_BlockLinesIterator` 67, `R_PointOnSide` 66, `P_CheckPosition` 61, `R_PointInSubsector` 47, `PIT_CheckThing` 35, `P_BlockThingsIterator` 32, `PIT_CheckLine` 26, `P_SetThingPosition` 16, `P_TryMove` 12, `P_UnsetThingPosition` 7 |
 | **The thinkers' own code** | 14.4% | 288 | `P_MobjThinker` 172, `P_RunThinkers` 116 |
-| **oocc's runtime helpers** | 8.6% | 173 | `n816_mul16` 83, `n816_mul32` 37, `n816_smod32` 30, `n816_sdiv32` 19, `n816_udiv32` 4 |
+| **oocc's runtime helpers, outside sight** | 7.8% | 157 | `n816_mul16` 83, `n816_mul32` 21, `n816_smod32` 30, `n816_sdiv32` 19, `n816_udiv32` 4 |
 | **OODOS, outside the program** | 6.4% | 128 | banks 01 (70), 03 (26), 06 (10), 00 (8), 07 (6), 04 (6), 05 (2) |
-| **`FixedMul` and `FixedDiv`** | 5.6% | 112 | `FixedMul` 66, `FixedDiv` 46 |
-| The rest | 11.7% | 234 | over 80 functions, none above 1.5% |
+| **`FixedMul` and `FixedDiv`, outside sight** | 2.7% | 55 | `FixedMul` 48, `FixedDiv` 7 |
+| The rest | 12.2% | 244 | over 80 functions, none above 1.5% |
 
+- **`P_InterceptVector2` is sight's:** it is in `p_sight.c`, and on the card only `P_SightOpening` calls it, which
+  the sight walk in `sight.s` calls. So 57 of the 112 samples in `FixedMul` and `FixedDiv` are sight's, and are
+  counted there. All of oocc's helpers together are 173 samples, 8.6%, 16 of them sight's.
 - **oocc's helpers, by name and caller** (`tools/ooprof.py`'s caller lines):
   - `n816_mul16`, 83: `R_PointInSubsector` 46, `P_BlockThingsIterator` 10, `P_SetMobjState` 8,
     `P_BlockLinesIterator` 6, `P_LookForPlayers` 4, `P_UpdateSpecials` 4, others 5: indexing by a constant size.
@@ -307,11 +310,14 @@ are counted from a measurement, not guessed.
 - **`FixedMul`'s and `FixedDiv`'s callers,** read from the same samples' stacks by the tool's own caller reading (a
   few stale stack bytes give odd names, so these are close, not exact): `FixedMul`'s 66 from `P_PointOnDivlineSide`
   24, `P_InterceptVector2` 18, `R_PointOnSide` 9, `P_InterceptVector` 6, `P_PointOnLineSide` 3, others 6;
-  `FixedDiv`'s 46 from `P_InterceptVector2` 26, `P_SightOpening` 13, `P_InterceptVector` 4, others 3. So nearly
-  all of them are the line-of-fire and movement traces (`P_PathTraverse`'s intercepts) and sight's openings.
-- **What M1 could take off a tic:** a FixedMul at about 30 cycles in place of 780, and a divide at about 30 in place
-  of 1,560-1,810, leave about 4% of each: about **5.4% of the tic**, some 0.065 M cycles in DEMO1. Most of the tic
-  is not in FixedMul, as D3 found (§16), and that holds on SDK 0.6.0.
+  `FixedDiv`'s 46 from `P_InterceptVector2` 26, `P_SightOpening` 13, `P_InterceptVector` 4, others 3. So half of
+  them are sight's openings, and most of the rest the line-of-fire and movement traces (`P_PathTraverse`'s
+  intercepts, `P_PointOnDivlineSide`).
+- **What M1 could take off a tic:** at M1's target, a FixedMul at about 30 cycles in place of 780 and a divide at
+  about 30 in place of 1,560-1,810, about **5.4% of the tic**, some 0.062 M cycles in DEMO1. By today's OO-AP
+  protocol path, about 11 µs (about 110 cycles) a call (findings §7), it is about 5.0%. Half of it is sight's: once
+  sight is off the CPU (M5, a candidate), M1's part of a tic is about 2.7%. Most of the tic is not in FixedMul, as
+  D3 found (§16), and that holds on SDK 0.6.0.
 
 **Against findings §16 and §22,** the same run on older SDKs:
 

@@ -135,6 +135,11 @@ emulator; everything else is from the documents.
   - The overlays wait on the owner (ooap's AP10), and DOOM is called a stretch goal there.
 - One scalar command from the host costs about 11 µs, roughly 110 CPU cycles. That still beats a software FixedMul
   (below). It is worth having only as a later accelerator; the port must stand without it.
+- **Since then (2026-12-25, #18):** SDK 0.6.0 carries the OO-AP's register map, with FXMUL, FXDIV and FXRECIP as
+  scalar commands (`ooap/ooap.h`), and oocc's `ooap.h`, which takes the card through OODOS's group $15; the
+  emulator fits its OO-AP behind a switch (kit oo2/0.15). So two of the points above no longer hold: it is
+  in the machine file, and OODOS has its group. oocc's `ooap.h` has no 16.16 FixedMul of its own: a program drives
+  the registers for one. See [requirements.md](requirements.md#p2-the-requirements-ranked)'s ranking, M1.
 
 ## 8. Measured: the first benchmark (spike S0)
 
