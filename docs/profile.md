@@ -6,7 +6,8 @@ frame, measured. P1 replaces that model with these figures, and P2 ranks the req
 **Status: P1's figures on SDK 0.6.0 (#17, part 2).** The three scenes ran in full on SDK 0.6.0 (oocc 1.13), and
 their tables ("P1's figures on SDK 0.6.0", below) are P1's figures: requirements.md's model of a frame is replaced by
 them. Part 1 built the counting, the scenes and the tool, and tried each scene briefly on SDK 0.3.0; that trial is
-kept at the end, marked as the trial, and "Against the trial" says what oocc 1.13 changed.
+kept at the end, marked as the trial, and "Against the trial" says what oocc 1.13 changed. P2 (#18) adds "Where a
+tic goes (P2)": DEMO1's game logic split by function, on SDK 0.6.0.
 
 ## The method
 
@@ -244,6 +245,85 @@ fixed (#64).
 - **The views held, a frame:** 85.0 sprites (20.0 of them monsters, live or dead), 39.0 wall segments drawn, 22.0 planes.
 - From 1 line (one every 35 frames, and one at the end), from the first level's frame 2 on.
 <!-- /frameprof e3 -->
+
+## Where a tic goes (P2)
+
+P1's parts give the game logic as one figure, `G_Ticker`. P2 (#18) splits a tic by the program counter, on SDK 0.6.0,
+so that the requirements that shorten a tic (M1, C4 and the candidates, [requirements.md](requirements.md#p2-the-requirements-ranked))
+are counted from a measurement, not guessed.
+
+- **How:** `make profile`, D3's sampling (findings §16): `tools/ooprof.py` runs DEMO1 without drawing
+  (`-timedemo demo1 -nodraw`, music on, as the plain card plays it), from the level's first tic (`-oolevel`) to the
+  demo's end, stops the emulator every 100 ms of machine time, and names the function the program counter is in, a
+  library routine by its caller. The plain card (`build/doom.img`, SDK 0.6.0) was built on this machine and run on a
+  build host's emulator, as P1's scenes were ([BUILD.md](BUILD.md#on-a-build-host)): `make -o build/doom.img profile`,
+  so make rebuilt nothing. The report is the card's machine time: the emulator's speed doesn't change it. The
+  samples were read again here from the host's `profile.txt.raw`, against this machine's `DOOM.816`, and gave the
+  same report, line for line.
+- **The tic:** 2,002 samples, 200.2 s of machine time for 1,710 tics: **117.1 ms a tic, 1.197 M cycles**, 8.5 tics a
+  second. That is the whole loop without drawing: `G_Ticker`, input, sound and the music's loads. P1's `G_Ticker`,
+  drawn, is 1.147 M (DEMO1's table above); the music's waits are 3.5% of this run (findings §26), and without them the
+  run's tic is about 1.155 M, within 1% of P1's.
+- **A sample is 0.05% of the tic,** so a share under about 1% is a handful of samples: rough.
+
+| Share | Samples | Where | What it is |
+| ---: | ---: | --- | --- |
+| 30.87% | 618 | `P_CrossBSPNode` | the sight walk, in assembly (`src/oo2/sight.s`): the BSP walk, `P_CrossSubsector` and the side test, all in this one label |
+| 8.59% | 172 | `P_MobjThinker` | every thing, every tic |
+| 5.79% | 116 | `P_RunThinkers` | the thinkers' list |
+| 4.15% | 83 | `n816_mul16` | oocc's 16-bit multiply: an index times a structure's size (callers below) |
+| 3.50% | 70 | OODOS, bank 01 | outside the program: OODOS's calls, the music's loads among them |
+| 3.35% | 67 | `P_BlockLinesIterator` | movement's blockmap walk over lines |
+| 3.30% | 66 | `FixedMul` | S1's assembly (`src/oo2/fixed.s`), about 780 cycles a call |
+| 3.30% | 66 | `R_PointOnSide` | the BSP side test, nearly all from `R_PointInSubsector` (58 of 66) |
+| 3.05% | 61 | `P_CheckPosition` | movement's check |
+| 2.40% | 48 | `P_CheckSight` | sight's set-up, in C |
+| 2.35% | 47 | `R_PointInSubsector` | which subsector a point is in |
+| 2.30% | 46 | `FixedDiv` | S1's assembly, about 1,560-1,810 cycles a call |
+| 1.85% | 37 | `n816_mul32` | oocc's 32-bit multiply |
+| 1.75% | 35 | `PIT_CheckThing` | movement's thing checks |
+| 1.60% | 32 | `P_BlockThingsIterator` | the blockmap's thing lists |
+
+**By kind,** of the 2,002 samples:
+
+| Kind | Share | Samples | Which |
+| --- | ---: | ---: | --- |
+| **Sight** | 34.9% | 698 | `P_CrossBSPNode` 618, `P_CheckSight` 48, `P_SightOpening` 16, and `P_CheckSight`'s `n816_mul32` 16 |
+| **Movement and the blockmap** | 18.4% | 369 | `P_BlockLinesIterator` 67, `R_PointOnSide` 66, `P_CheckPosition` 61, `R_PointInSubsector` 47, `PIT_CheckThing` 35, `P_BlockThingsIterator` 32, `PIT_CheckLine` 26, `P_SetThingPosition` 16, `P_TryMove` 12, `P_UnsetThingPosition` 7 |
+| **The thinkers' own code** | 14.4% | 288 | `P_MobjThinker` 172, `P_RunThinkers` 116 |
+| **oocc's runtime helpers** | 8.6% | 173 | `n816_mul16` 83, `n816_mul32` 37, `n816_smod32` 30, `n816_sdiv32` 19, `n816_udiv32` 4 |
+| **OODOS, outside the program** | 6.4% | 128 | banks 01 (70), 03 (26), 06 (10), 00 (8), 07 (6), 04 (6), 05 (2) |
+| **`FixedMul` and `FixedDiv`** | 5.6% | 112 | `FixedMul` 66, `FixedDiv` 46 |
+| The rest | 11.7% | 234 | over 80 functions, none above 1.5% |
+
+- **oocc's helpers, by name and caller** (`tools/ooprof.py`'s caller lines):
+  - `n816_mul16`, 83: `R_PointInSubsector` 46, `P_BlockThingsIterator` 10, `P_SetMobjState` 8,
+    `P_BlockLinesIterator` 6, `P_LookForPlayers` 4, `P_UpdateSpecials` 4, others 5: indexing by a constant size.
+  - `n816_mul32`, 37: `P_Move` 20, `P_CheckSight` 16 (its `pnum`, a sector's number times `numsectors`), one other.
+  - `n816_smod32`, 30: `P_UpdateSpecials` 17 (`% anim->numpics`), `P_RunThinkers` 5, `P_BlockLinesIterator` 5,
+    `P_BlockThingsIterator` 3.
+  - `n816_sdiv32`, 19: `P_UpdateSpecials` 16 (`leveltime / anim->speed`), `P_CalcHeight` 3.
+  - `n816_udiv32`, 4.
+- **`FixedMul`'s and `FixedDiv`'s callers,** read from the same samples' stacks by the tool's own caller reading (a
+  few stale stack bytes give odd names, so these are close, not exact): `FixedMul`'s 66 from `P_PointOnDivlineSide`
+  24, `P_InterceptVector2` 18, `R_PointOnSide` 9, `P_InterceptVector` 6, `P_PointOnLineSide` 3, others 6;
+  `FixedDiv`'s 46 from `P_InterceptVector2` 26, `P_SightOpening` 13, `P_InterceptVector` 4, others 3. So nearly
+  all of them are the line-of-fire and movement traces (`P_PathTraverse`'s intercepts) and sight's openings.
+- **What M1 could take off a tic:** a FixedMul at about 30 cycles in place of 780, and a divide at about 30 in place
+  of 1,560-1,810, leave about 4% of each: about **5.4% of the tic**, some 0.065 M cycles in DEMO1. Most of the tic
+  is not in FixedMul, as D3 found (§16), and that holds on SDK 0.6.0.
+
+**Against findings §16 and §22,** the same run on older SDKs:
+
+- **The sight walk holds its share:** 30.9% now, 31% at #40 (§22, 600 of 1,927 samples). `P_MobjThinker` 8.6%
+  (8.5% then), `P_RunThinkers` 5.8% (5.7%), `n816_mul16` 4.2% (4.4%).
+- **The divides fell:** at D3 (§16, after `P_DivlineSide`) `n816_sdiv32` was 8.0% and `n816_smod32` 4.4%; now 1.0%
+  and 1.5%. oocc 1.10's divide takes four steps a pass (C4's part delivered), and `P_CheckSight`'s pointer
+  difference divide no longer shows: its helper calls now are the `pnum` multiply.
+- **The run is 4% longer than #40's,** 200.2 s against 192 s (8.9 tics a second): #40 ran before the music (D9),
+  whose loads are 3.5% of DEMO1 (§26). They are part of OODOS's 6.4% here.
+
+The log of the run, its samples and their `.raw` stay on this machine and the build host, outside the repo.
 
 ## The trial on SDK 0.3.0
 
