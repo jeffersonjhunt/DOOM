@@ -42,7 +42,7 @@ import sys
 
 CPU_HZ = 112500 * 1000 / 11     # the 65816's cycles a second: 10.23 MHz, 112,500 cycles in every 11 ms (oo-2 hw)
 PARTS = ["other", "logic", "bsp", "wall", "planes", "sprites", "fillwall", "fillplane", "fillsky", "fillsprite", "2d",
-         "flip", "test"]
+         "flip", "test", "input", "wait", "sfx", "music"]     # the last four: P1's other, split (P3b, #73)
 # Each fill: its name in the counts, the part it is called from, and which of the start line's costs is its own
 FILLS = [("wall", "wall", "col"), ("plane", "planes", "span"), ("sky", "planes", "col"), ("sprite", "sprites", "col")]
 COUNTS = (["frames", "melts", "tics", "time"] + PARTS + ["probes"] + ["call" + f for f, _, _ in FILLS]
@@ -63,7 +63,14 @@ ROWS = [
     ("**Status bar, HUD**", ["2d"], "`D_Display` but the view and the flip: status bar, HUD, menus, border"),
     ("**The flip**", ["flip"], "`I_FinishUpdate`: the wait for the vertical blank, the card's copy"),
     ("**Game logic**", ["logic"], "`G_Ticker`"),
-    ("Other", ["other"], "the loop, input, sound"),
+    ("**Other: the loop, input, sound**", ["other", "input", "wait", "sfx", "music"],
+     "the main loop but the parts above: P1's \"other\", split (P3b)"),
+    ("&nbsp;&nbsp;the loop's own", ["other"], "`I_StartFrame`, `M_Ticker`, the demo's advance, `NetUpdate`'s clock"),
+    ("&nbsp;&nbsp;input", ["input"], "`I_StartTic`, `D_ProcessEvents`, `G_BuildTiccmd`, but the two below"),
+    ("&nbsp;&nbsp;the pacing's wait", ["wait"], "`I_StartTic`'s wait for the next tic's time (none in `-timedemo`)"),
+    ("&nbsp;&nbsp;sound effects", ["sfx"], "`S_UpdateSounds`: the effects' positions and ends"),
+    ("&nbsp;&nbsp;music", ["music"], "the music's feeding: `Pace` and its loads (`SND_FLOAD`), from `I_SubmitSound` "
+     "and the card's NEED"),
     ("Test options", ["test"], "`-oosum`'s checksums, a save's load; the profile's own counts of the view"),
     ("The counting", ["counting"], "the fill calls' entries and exits, taken off the parts above"),
 ]
@@ -306,6 +313,7 @@ FAULTS = [
      "no 'ooprof frames' line"),
     ("an empty log", lambda s: "", "no 'ooprof start' line"),
     ("a part missing", lambda s: _frames(s, _drop("fillsky")), "missing fillsky"),
+    ("a part of other's split missing", lambda s: _frames(s, _drop("music")), "missing music"),
     ("a field unknown", lambda s: _frames(s, lambda w: w + ["extra", "1"]), "unknown extra"),
     ("parts that don't add up", lambda s: _frames(s, _bump("bsp")), "the parts add up to"),
     ("a frame ended inside a part", lambda s: _frames(s, _set("bad", 1)), "frames ended inside a part"),

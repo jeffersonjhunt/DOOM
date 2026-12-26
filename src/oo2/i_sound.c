@@ -426,7 +426,7 @@ void I_SoundEvent (struct in_sound* e)
     {
 	if (Slot (h) >= 0)
 	    M->st[Slot (h)].need = true;	/* answered by Pace */
-	Pace ();
+	PROF_PUSH(PR_MUSIC); Pace (); PROF_POP();	/* the music's feeding, a part of its own (P3b) */
     }
     else if (M && e->event == SEV_TRACK)
     {
@@ -516,7 +516,7 @@ void I_SoundCounts (void)
 void I_UpdateSound (void) {}
 void I_SubmitSound (void)
 {
-    Pace ();			/* every frame (D_DoomLoop): the music's paced loads */
+    PROF_PUSH(PR_MUSIC); Pace (); PROF_POP();	/* every frame (D_DoomLoop): the music's paced loads; the profile's music part (P3b) */
 }
 void I_SetChannels (void) {}
 

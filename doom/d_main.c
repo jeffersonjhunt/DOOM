@@ -377,9 +377,9 @@ void D_DoomLoop (void)
 	// process one or more tics
 	if (singletics)
 	{
-	    I_StartTic ();
+	    PROF_PUSH(PR_INPUT); I_StartTic ();	/* OO-2: input, a part of P1's other (P3b) */
 	    D_ProcessEvents ();
-	    G_BuildTiccmd (&netcmds[consoleplayer][maketic%BACKUPTICS]);
+	    G_BuildTiccmd (&netcmds[consoleplayer][maketic%BACKUPTICS]); PROF_POP();
 	    if (advancedemo)
 		D_DoAdvanceDemo ();
 	    M_Ticker ();
@@ -392,7 +392,7 @@ void D_DoomLoop (void)
 	    TryRunTics (); // will run at least one tic
 	}
 		
-	S_UpdateSounds (players[consoleplayer].mo);// move positional sounds
+	PROF_PUSH(PR_SFX); S_UpdateSounds (players[consoleplayer].mo); PROF_POP();// move positional sounds (OO-2: the effects, a part of P1's other, P3b)
 
 	// Update display, next frame, with current state.
 	D_Display ();

@@ -17,6 +17,7 @@
 #   make proftest   the profile build links, and tools/frameprof.py passes its self-test (P1)
 #   make PROFILE=1  build/prof/DOOM.816: DOOM counting the time of each part of the frame (P1, docs/profile.md);
 #                   make scene-e1m1, scene-demo1, scene-e3: the profile's three scenes on its card
+#   make profile    DEMO1's tics sampled by the program counter (P2); profile-e3, E3M6's fight (P3b)
 #   make clean
 #
 # The card carries the WAD: it is for testing only, never published or released (CLAUDE.md).
@@ -185,6 +186,14 @@ card: $(B)/doom.img
 profile: $(B)/doom.img
 	python3 -I tools/ooprof.py --start 'oolevel:' $(OO2SDK) $(B)/doom.img $(B)/$(NAME).816 $(B)/$(NAME).lbl \
 		$(B)/$(NAME).map 'DOOM -timedemo demo1 -nodraw -oolevel' realtics 100 $(B)/profile.txt
+
+# And E3M6's fight (P3b, #73): the E3 scene's run (tools/mkdemo.py --e3) without drawing, on the profile's card,
+# which has the run, but without -ooprof, so nothing is counted. Sampled from its save at tic line E3SAVE to its end,
+# the 35 tics the scene draws, every 2 ms: about 3.5 s of machine time. Writes build/prof/profile-e3.txt and .raw.
+profile-e3: $(P)/doom.img
+	python3 -I tools/ooprof.py --start 'oosave $(E3SAVE) slot' $(OO2SDK) $(P)/doom.img $(P)/$(NAME).816 \
+		$(P)/$(NAME).lbl $(P)/$(NAME).map 'DOOM -timedemo ooe3 -nodraw -oosum -oosaveat $(E3SAVE)' realtics 2 \
+		$(P)/profile-e3.txt
 
 # And where a drawn frame's time goes (D6, #11): DEMO1 drawn in full, in low detail at view size BLOCKS
 # (screenblocks, 3-11). Writes build/profile-drawBLOCKS.txt and .raw. A record, not a test.
@@ -532,6 +541,6 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-draw \
+.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-e3 profile-draw \
 	scene-e1m1 scene-demo1 scene-e3 \
 	host goldens hosttest savetest cardsavetest settingstest oocheck proftest clean

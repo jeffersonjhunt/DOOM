@@ -141,7 +141,7 @@ RULES = [
     (r"\$\(B\)/host/mkmusic|\$\(B\)/music/made|MKMUSICSRC", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
     # run by the gate itself, or by hand: no test of theirs to choose; the profile build and its scenes (P1)
-    (r"demotest-full|profile|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
+    (r"demotest-full|profile|profile-e3|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
     (r"scene-.*|\$\(P\)/.*", NONE),
     # what every test builds on
     (r"all|card|host|goldens|\$\(WAD\)|\$\(B\)(/.*)?|\$\(OOWAD\)|\$\(GEN\)/actions\.h|\.DELETE_ON_ERROR", ALL),

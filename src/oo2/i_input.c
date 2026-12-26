@@ -211,9 +211,9 @@ void I_StartTic (void)
     {
 	int32_t	now;
 
-	while ((now = I_GetTime ()) <= lasttic)
+	PROF_PUSH(PR_WAIT); while ((now = I_GetTime ()) <= lasttic)	/* the pacing's wait, a part of its own (P3b) */
 	    ;
-	lasttic = now;
+	lasttic = now; PROF_POP();
     }
     Position ();
     for (i = 0; i < nheld; i++)

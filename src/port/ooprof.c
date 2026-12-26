@@ -21,7 +21,8 @@
  * each fill and the part it is called from, by the calls counted below. Then every N frames, and at the end for the
  * frames left:
  *     ooprof frames F melts M tics K time T other .. logic .. bsp .. wall .. planes .. sprites .. fillwall ..
- *         fillplane .. fillsky .. fillsprite .. 2d .. flip .. test .. probes P callwall .. callplane .. callsky ..
+ *         fillplane .. fillsky .. fillsprite .. 2d .. flip .. test .. input .. wait .. sfx .. music .. probes P
+ *         callwall .. callplane .. callsky ..
  *         callsprite .. pixwall .. pixplane .. pixsky .. pixsprite .. nsprites .. nmonsters .. nsegs .. nplanes ..
  *         bad B badfill BF
  * F frames counted, M frames left out for a melt wipe in them (a level's load, its start, a game loaded: the melt
@@ -65,12 +66,12 @@ static unsigned long Clock (void)
 }
 #endif
 
-#define DEPTH	8	/* parts open at once: other, 2d, bsp, sprites, wall, a fill is 6 */
+#define DEPTH	8	/* parts open at once: other, 2d, bsp, sprites, wall, a fill is 6; other, input, music 3 */
 #define CAL	2000	/* fill calls timed at the start, of each kind, for the counting's cost */
 
 static const char *const names[PR_PARTS] = {
     "other", "logic", "bsp", "wall", "planes", "sprites", "fillwall", "fillplane", "fillsky", "fillsprite", "2d",
-    "flip", "test"
+    "flip", "test", "input", "wait", "sfx", "music"
 };
 
 /* The fills, in the order of their parts (PR_FILLWALL on) */
