@@ -217,7 +217,7 @@ static unsigned long SpanTest (unsigned long* checks)
     span_t		s, sa, sc, want;
     byte		first;
 
-    if (mem_alloc (512u, MAF_CROSS | MAF_BANK, 0, &addr) != 0)
+    if (mem_alloc (256u, MAF_BANK, 0, &addr) != 0)	/* one bank, 256 bytes a unit, freed below */
     {
         printf ("doomtest: FAIL no memory for the flat at a bank's end\n");
         return 1;
@@ -274,6 +274,8 @@ static unsigned long SpanTest (unsigned long* checks)
     ++*checks;
     if (!samerows (0, 204) && failed++ < 5)
         printf ("doomtest: the span drawers' screens differ, away from their spans\n");
+    flats[1] = NULL;
+    mem_free (addr);
     return failed;
 }
 

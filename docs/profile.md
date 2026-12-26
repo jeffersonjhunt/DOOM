@@ -264,8 +264,9 @@ written by `tools/frameprof.py` from its scene's transcript. P1's tables above s
 - **The frames a second** are each table's "without the test part and the counting", as P1's are. DEMO1's own count
   is `timed 1710 gametics in 68468 realtics`, 0.87 frames a second (P1's: 133,536 realtics, 0.45).
 - **The span drawer is 104-105 cycles a pixel** in all three, net of the counting, against id's C's 981-984: 9.4
-  times. Half of that is the fixed count (a low-detail span draws half the steps it did), half the assembly.
-  DOOMTEST's timing gives 112 for spans of 160 (findings §32).
+  times. The two factors multiply: about 2.0 from the fixed count (a low-detail span draws half the steps it did:
+  996 to 507 cycles a pixel in DOOMTEST's C) and about 4.8 from the assembly (9.4 / 2.0). DOOMTEST's own timing
+  gives 112 for spans of 160, 4.5 times its C (findings §32).
 - **The floors' and ceilings' share** falls from 33-66% of the frame to 5-17%. What is left is spread: after the
   whole fill (3.08 M in E1M1, 2.87 M in DEMO1), wall set-up is the largest part in E1M1 (3.00 M, 24.0%) and DEMO1
   (2.18 M, 18.7%); in E3M6 sprite projection is the largest of all (4.38 M, 17.3%); and the game logic is a tenth of

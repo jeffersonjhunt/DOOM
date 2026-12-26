@@ -1028,17 +1028,19 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   the same. A flat is kept inside one bank, at the data bank or a bank's last 4,096 bytes: no object crosses a bank
   (§4), and id's C indexes within the bank, so a flat across one would read differently in the two (the first run
   of the test put one there, and failed on it).
-- **The cost,** DOOMTEST's timing at 10,227 cycles a ms, 200 spans each:
+- **The cost,** DOOMTEST's timing at 10,227 cycles a ms, 200 spans each, from passing runs: the gate's for the first
+  two rows, and for the third a run before the fix (§33) with the flat in the data bank:
 
   | Drawer | The assembly | id's C | Cycles a pixel, assembly | id's C |
   | --- | ---: | ---: | ---: | ---: |
-  | `R_DrawSpan`, 320 pixels | 626 ms | 2,370 ms | 100 | 379 |
-  | `R_DrawSpanLow`, 160 pixels (each drawn twice) | 351 ms | 1,584 ms | 112 | 506 |
+  | `R_DrawSpan`, 320 pixels | 626 ms | 2,369 ms | 100 | 379 |
+  | `R_DrawSpanLow`, 160 pixels (each drawn twice) | 351 ms | 1,585 ms | 112 | 507 |
   | `R_DrawSpanLow` with linuxdoom's count (§33) | 656 ms | 3,115 ms | 210 | 996 |
 
   A low-detail pixel is counted as the profile counts it, once for its two bytes. P1's 981-984 cycles a pixel was
-  the last row's C: the assembly with the count fixed is 8.9 times faster than what P1 measured, 4.5 times from the
-  assembly and 2 from the count.
+  the last row's C. The assembly with the count fixed is 8.8 times faster than P1's 981-984 (8.9 against this
+  test's 996): the two factors multiply, 2.0 from the count (996 to 507 in C) and 4.5 from the assembly (507 to
+  112).
 - **What the hardware will replace:** V8 (DRAWSPANS) takes the spans to the video card once it lands.
 
 ## 33. linuxdoom's low detail drew each span twice as wide (P3a, #73)
@@ -1046,7 +1048,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **The bug:** linuxdoom's `R_DrawSpanLow` doubles `ds_x1` and `ds_x2` and takes its count after, so it draws
   2 × (ds_x2 − ds_x1) + 1 steps of two pixels from 2 × ds_x1: 4n − 2 bytes for a span of n, where 2n are its own.
   The floors and ceilings are drawn after the walls (`R_DrawPlanes` after the BSP's walk), so the extra bytes paint
-  the plane over the walls to its right, up to 638 bytes, into the next row at the widest. DOS DOOM's assembly and
+  the plane over the walls to its right: 2n − 2 bytes past its own 2n, up to 318 (638 drawn in all), into the next
+  row at the widest. DOS DOOM's assembly and
   Chocolate Doom take the count before the doubling.
 - **Where it showed:** the OO-2 draws in low detail by default (D6), so every frame the owner played had it: in
   E1M1's first frame the pillars and walls left of the view's middle were covered by the ceiling and the water. No
@@ -1073,5 +1076,5 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   Every changed pixel was a plane's overrun before: after, it is the wall that was there (shown again), or the
   plane's own texel where one span had run over another's. No pixel a wall, sprite or the sky drew last changed,
   and none drawn by anything else. The frame before the fix was the uninstrumented build's, byte for byte.
-- **What it gains:** low detail's spans draw half the steps: 996 cycles a pixel to 506 in C, and 210 to 112 in the
+- **What it gains:** low detail's spans draw half the steps: 996 cycles a pixel to 507 in C, and 210 to 112 in the
   assembly (§32).
