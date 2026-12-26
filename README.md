@@ -15,13 +15,15 @@ the port's own work on them first, for the owner to pick from
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.
-The target is 30 frames a second ([docs/requirements.md](docs/requirements.md)).
+Release 1.0 is the whole game, its frame rate reported; 30 frames a second is a later release's target
+([docs/requirements.md](docs/requirements.md)).
 
 | Where | What |
 | --- | --- |
 | [spec.md](spec.md) | what the port is, what "done" means, the platform's rules |
 | [PLAN.md](PLAN.md) | the work: Phase A the software port, Phase B the requirements, Phase C the move onto new capabilities |
 | [docs/requirements.md](docs/requirements.md) | what the cards and the machine could add, and what each would gain |
+| [docs/ooap-requests.md](docs/ooap-requests.md) | what the port would ask of the OO-AP, for the owner's review with its designer |
 | [docs/findings.md](docs/findings.md) | what the source, the SDK, the cards and the first measurements showed |
 | [docs/BUILD.md](docs/BUILD.md) | the SDK, `OO2SDK`, and getting the WAD |
 | [reference/](reference/) | notes for the owner and the OOCS engineers |

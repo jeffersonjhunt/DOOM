@@ -56,9 +56,12 @@ until 2026-12-25, which the port never used.
 
 ## Speed
 
-- **The target is 30 frames a second** at full view and full detail on E1M1 (the owner, 2026-12-18), reached by
-  moving onto the OO-2's new capabilities (PLAN, Phase C). The software baseline (Phase A) reaches what it can,
-  at a reduced view by default, and reports it.
+- **Release 1.0 reports its frame rate; it doesn't require one.** It is the whole game on the SDK of the day, as
+  fast as the hardware of the day makes it (the coordinator's recommendation, accepted by the owner, 2026-12-26, #18:
+  "as recommended, start the assembly work after P2").
+- **30 frames a second** at full view and full detail on E1M1 (the owner, 2026-12-18) is a later release's target,
+  reached by moving onto the OO-2's new capabilities (PLAN, Phase C). The software baseline (Phase A) reaches what it
+  can, at a reduced view by default, and reports it.
 - The game logic always runs at DOOM's 35 tics a second, whatever the frame rate.
 
 ## Verification
