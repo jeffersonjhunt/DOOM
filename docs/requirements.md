@@ -177,7 +177,7 @@ estimate says so, and its basis is under the table. Each row's own text above is
 section. The owner picks from it. The script that computes it is kept outside the repo; its figures are all here.
 After the owner's direction of 2026-12-25 (#18), the ranking also holds the port's own work on the logic, sight and
 collision on the OO-AP's array side (M5), and the OO-AP's own requirements (M6-M8), and its conclusion separates the
-port's part from the platform's and the clock's.
+port's part from the platform's and states what is left on the CPU at its 10.23 MHz.
 
 **The owner's decisions on it** (2026-12-26, #18), on two recommendations of the coordinator: "as recommended, start the
 assembly work after P2".
@@ -208,8 +208,8 @@ on it. Among those, what others depend on comes first; then gain over cost, the 
 logic counts at 35 tics a second; a gain not known comes after those that are. V6 is first as V7, V8 and V10-V12 stand
 on it, and V7 comes before the other video rows as V10 and V12 build on it and its loop is V8's. V11 follows V10, which
 it needs, and M6-M8 come just before M5, which stands on them and on ooap's overlay work (APE4). Among the rest, a cheap
-row with a smaller gain can come before a costly one with a larger. The CPU's own rows, M3 and M4, come last: they are
-what is left when the port and the rest of the platform have done what they can.
+row with a smaller gain can come before a costly one with a larger. The CPU's own row, M3, comes last: it is what is
+left when the port and the rest of the platform have done what they can.
 
 ### Ranked by speed
 
@@ -235,8 +235,11 @@ what is left when the port and the rest of the platform have done what they can.
 | 15 | **V9** one command list a frame | 0 counted | 0.35 / 0.48 / 0.39 | 3.72 / 3.63 / 1.43 | 0.35 / 1.34 / 1.19 | 0 counted | firmware: the parser reads from SDRAM | **has it:** `gsl_init`, `gsl_submit(GSL_NOWAIT)` and `gsl_wait`. A list goes in one call once OODOS has its batched draw call (O2, OODOS 2.16), and a program gains it by relinking | Not measurable before V7 and V8 send commands; then it saves the ring's cost a command, and lets the CPU build a frame while the card draws the last. |
 | 16 | **V4** a column scroll | 0 in the scenes | 0.35 / 0.48 / 0.39 | 3.72 / 3.63 / 1.43 | 0.35 / 1.34 / 1.19 | 0 | a table and an adder | **new:** `gsd_scroll` scrolls a whole layer; a table of 320 offsets is a new call | Only the melt wipe's frames, which P1 leaves out: cheap, and small. |
 | 17 | **V13**, *candidate (new)*: the BSP walk and sprite projection on the card | 1.86 / 2.13 / 6.69, *a bound* | 0.37 / 0.53 / 0.53 | 8.98 / 10.52 / 7.47 | 0.35 / 1.34 / 1.19 | 64 | a GPU in the sense of oo-2 issue 5: the card walks DOOM's BSP and projects its things | **new:** a scene call | What the CPU still renders after Tier 3: 1.6-5.8 M a frame, sprite projection 3.8 M of it in E3M6. Tier 3's note said to wait until the measurements asked for it; they do now. The costliest row. |
-| 18 | **M3** a second 65816 | the logic, onto the other CPU | – | 9.86 / 17.66 / 10.02 | 0.35 / 1.34 / 1.19, of its own CPU | 14 moved to the other CPU | oo-2 issue 11 | – | The frame becomes the larger of the two CPUs' shares. After the rows above, the logic on a CPU of its own is still a third more than one 65816 runs at 35 tics a second in DEMO1. |
-| 19 | **M4**, *candidate (new)*: a faster CPU clock | every part, by the clock's ratio | – | – | divided by the ratio | all of it | the machine. WDC rates the W65C816S at 14 MHz, 1.4 times today's 10.23; beyond that, another part, or the CPU in an FPGA | – | The one row that shortens every part, the logic included. What 30 frames a second leaves to it is below. |
+| 18 | **M3** a second 65816, also at 10.23 MHz | the logic, onto the other CPU | – | 9.86 / 17.66 / 10.02 | 0.35 / 1.34 / 1.19, of its own CPU | 14 moved to the other CPU | oo-2 issue 11 | – | The frame becomes the larger of the two CPUs' shares. After the rows above, the logic on a CPU of its own is still a third more than one 65816 runs at 35 tics a second in DEMO1. |
+
+**No faster clock.** The owner, 2026-12-26 (#18): "We cant get a faster clock, 10mhz is it for the forseable future,
+so stop asking for a faster 816." The 65816 stays at 10.23 MHz, so no requirement asks for a faster one; the
+candidate M4, a faster clock, is struck. M3, a second 65816 at the same clock, stays.
 
 **Two rows left out of the whole stack** (*derived*: the stack's model run with every row but that one, one tic a
 frame). With every row, DEMO1 makes 10.52 frames a second (7.47 in E3M6, 8.98 in E1M1) and its logic is 1.34 times
@@ -422,13 +425,14 @@ oogs to choose.
 
 ### What 30 frames a second takes
 
-30 frames a second is a later release's target, not 1.0's (the owner's decisions, above); this is what it takes.
+30 frames a second is a later release's target, not 1.0's (the owner's decisions, above), and the 65816 stays at
+10.23 MHz ("No faster clock", above): this is what the stack reaches there, and what is still in the way.
 **At 30 frames and 35 tics a second the CPU has 0.341 M cycles a frame,** with 1.17 tics of logic in it. As
 measured, DEMO1's logic alone is 1.147 M a tic, 40 M cycles a second, 3.9 times the CPU's 10.227 M. That is id's C
 as oocc compiles it, not, as we understand it, the 65816's limit: the SNES's DOOM, on a 65816 at a lower clock, was,
 to our understanding, a reimplementation in assembly, with a Super FX 2 in the cartridge doing most of the work, and
 a smaller view with floors and ceilings left untextured; and it didn't keep id's demos in sync, which this port must
-(spec.md). The figures split what 30 needs three ways:
+(spec.md). The figures split it three ways: the port's part, the platform's, and what is left at 10.23 MHz:
 
 - **What the port can do itself:** the span drawer and the logic's hot paths in assembly. DEMO1 goes from 0.48 to
   **0.95 frames a second** (0.86 in E1M1, 0.64 in E3M6), and its logic from 3.9 to 3.3 times the CPU (3.0 at 4×).
@@ -438,29 +442,42 @@ a smaller view with floors and ceilings left untextured; and it didn't keep id's
   at one tic a frame** (9.0 in E1M1, 7.5 in E3M6). Without the candidates it stops at 3.1 (3.7, 1.4). At 35 tics a
   second the logic is then **1.3 times the CPU** in DEMO1 (1.1 to 1.6 over the range of the estimates; 1.2 in E3M6),
   M5's cut doing most of that; E1M1's standing player takes 35% of it, which leaves 6.4 frames a second.
-- **What is left for the CPU's clock (M3, M4):** after all of that, 30 frames at 35 tics a second takes about 31 M
-  cycles a second in DEMO1 (35 M in E1M1, 43 M in E3M6): **3.0 times today's clock** (3.4, 4.2), or with M3's second
-  65816 taking the logic, 1.7 times (3.0 in E1M1 and E3M6). DEMO1's 31 M is the logic's remainder, 14 M; "Other",
-  14 M, 0.48 M a frame (P1's 0.43, less F5's cut, and the 0.10 M of command records V7 and V8 add), the one part no one
-  has split; and the flip, 3 M. With P1's "Other" at nothing and the records kept, a bound, the clock needed falls to
-  1.9 times in DEMO1 and 1.8 in E3M6, and E1M1's start just fits today's clock (0.97 times).
+- **What the full stack reaches at 10.23 MHz** (*derived*: the stack's model, every row above, at 0.5 and 50 µs):
 
-So **after every row the logic is still more than the CPU, and 30 frames a second needs a faster clock.** DEMO1's
-logic at 35 tics a second ends at 1.1 to 1.6 times the CPU (1.3 in the stack, 1.2 in E3M6), and 30 frames a second
-needs 1.7 to 3.0 times today's clock in DEMO1 (with M3's second CPU and without). How much of that M3 and M4 must
-cover depends on two parts still unprofiled: "Other", and the logic's remainder (the thinkers, OODOS's share, and the
-small functions). Each is the port's to profile next; M3 and M4 stay as requirements for the machine, sized by what
-that finds. **Which way the estimates lean:** the bounds (V5, V10, V11 and V13 taking the whole of their
-parts, and nothing for writing commands), M1 at its 30-cycle target rather than today's 110, C4 cutting each case it
-covers to nothing, and M5 taking all of sight favour the stack. C4's share of the rendering not counted, M1's
-rendering part at its low end, the hot paths at 2×, the tic's shares (of the whole run's samples, OODOS's music waits
-among them) applied to `G_Ticker` alone, M5 leaving E1M1 out, and E3M6 using DEMO1's shares lean against it. M5's
-query counts, but sight's, are derived, and its 50 µs a question is the range's middle; S4 (#71) counts the
-questions and measures the job path's round trip. Those
-that favour the stack act on the large parts of the frame, the bounds on 1-7 M; those against it act mostly on the
+  | | E1M1 | DEMO1 | E3M6 |
+  | --- | ---: | ---: | ---: |
+  | One 65816, one tic a frame | 8.98 fps | 10.52 fps | 7.47 fps |
+  | One 65816, 35 tics a second | 6.44 fps | doesn't fit: the logic alone is 1.34 times the CPU | doesn't fit: 1.19 times |
+  | With M3, one tic a frame | 9.86 fps | 17.66 fps | 10.02 fps |
+  | With M3, 35 tics a second | 9.86 fps | doesn't fit: the logic's CPU makes at most 26 tics a second | doesn't fit: 29 tics a second |
+  | Short of 30 frames at 35 tics, one 65816 | 24.4 M cycles a second | 20.9 M | 32.6 M |
+  | Short of it with M3: the frame's CPU, the logic's | 20.9 M, 0 | 7.1 M, 3.5 M | 20.4 M, 2.0 M |
+
+  What the CPU still runs at 30 frames and 35 tics is, in DEMO1, the logic's remainder, 13.8 M cycles a second;
+  "Other", 14.4 M, 0.48 M a frame (P1's 0.43, less F5's cut, and the 0.10 M of command records V7 and V8 add), the
+  one part no one has split; and the flip, 3.0 M. Nothing else of the frame is left. In E1M1 and E3M6 "Other" is
+  27.8 M. With P1's "Other" at nothing and the records kept, a bound, one 65816 is still 9.5 M short in DEMO1 and
+  7.8 M in E3M6, and E1M1's start just fits; with M3 the frame's CPU fits in all three, and what is short is the
+  logic's, by 3.5 M in DEMO1 and 2.0 M in E3M6.
+
+So **at 10.23 MHz the full stack doesn't reach 30 frames a second at 35 tics,** and in DEMO1 and E3M6 the logic
+alone doesn't fit a 65816, even one of its own (M3): DEMO1's ends at 1.1 to 1.6 times the CPU (1.3 in the stack,
+1.2 in E3M6). What would close the gap are the next requirements to find, not figures yet: more of what is left moved
+off the CPU, that is the logic's remainder (the thinkers, OODOS's share, and the small functions), "Other" (the
+loop, input and sound) and the flip; and, to name them, the port's own profile of "Other" and of the remaining
+logic, which comes first.
+
+**Which way the estimates lean:** the bounds (V5, V10, V11 and V13 taking the whole of their parts, and nothing for
+writing commands), M1 at its 30-cycle target rather than today's 110, C4 cutting each case it covers to nothing, and M5
+taking all of sight favour the stack. C4's share of the rendering not counted, M1's rendering part at its low end, the
+hot paths at 2×, the tic's shares (of the whole run's samples, OODOS's music waits among them) applied to `G_Ticker`
+alone, M5 leaving E1M1 out, and E3M6 using DEMO1's shares lean against it. M5's query counts, but sight's, are derived,
+and its 50 µs a question is the range's middle; S4 (#71) counts the questions and measures the job path's round trip.
+Those that favour the stack act on the large parts of the frame, the bounds on 1-7 M; those against it act mostly on the
 logic, where the remainder above is what decides. On balance the frame the CPU keeps is more likely larger than shown,
-and the logic's remainder more likely smaller (the hot paths at 2×, the shares counting OODOS's music in the tic):
-the split holds either way, and S4 and a profile of "Other" are what would move it.
+and the logic's remainder more likely smaller (the hot paths at 2×, the shares counting OODOS's music in the tic): the
+conclusion holds either way, as the gap at 10.23 MHz is in the logic's remainder and "Other", and S4 and a profile of
+"Other" are what would size it.
 
 ## What a requirement is not
 
