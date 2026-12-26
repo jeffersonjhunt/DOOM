@@ -5,8 +5,8 @@ stage of the OO-2 and its cards. Every requirement here says which part of DOOM'
 roughly how many cycles that is, and what it costs the card that would carry it. The numbers started as a
 **model**; P1 replaced its frame with **measurements** (below, and [profile.md](profile.md)), and the tiers' expected
 effects are restated from them (PLAN, Phase B). The requirements' own rows still give the model's figures, and P2
-ranks them by the measured ones. None of this is decided: each requirement goes to the owner, and becomes an oo-2,
-oodos or ooap issue only on the owner's word.
+ranks them by the measured ones ([P2: the requirements ranked](#p2-the-requirements-ranked)). None of this is
+decided: each requirement goes to the owner, and becomes an oo-2, oodos or ooap issue only on the owner's word.
 
 ## How a requirement is proven
 
@@ -168,6 +168,162 @@ of oo-2 issue 5, and it should wait until the measurements ask for it.
 | **F4** | **`snd_cmd` gives back `STREAM_OPEN`'s handle** (SDK 0.3.0's `lib/os.c`, and 0.6.0's still, passes no place for OODOS's A, so a C program loses the stream it opened). | D9 makes that one call through `os_call` itself (`src/oo2/i_sound.c`). A wrapper with an out argument, or a `snd_stream_open`, in the SDK's `os.lib` (oodos's `oodos2/lib/os.c`), ends that. |
 | **F5** | **`SND_FLOAD` that returns at once,** with an event when the load is done (or a flag asking for it). | The load is DMA end to end, but the caller sleeps until it is in: about 130 ms for 128 KB of music, 4.0% of DEMO1 (findings §26). With it, a NEED costs DOOM one call, and the textures of V6 could load while a level runs. |
 | **F2** | **A load straight to a card from a file**, for textures (`vid_fload` exists; check it takes a handle and an offset for many lumps from one file). | V6's per-level uploads go straight from the WAD volume to the video card by DMA, never through program RAM. |
+
+## P2: the requirements ranked
+
+P2 (#18) ranks each open requirement by what it takes off the three scenes, against its cost. The figures are P1's
+([profile.md](profile.md), "P1's figures on SDK 0.6.0"), and P2's split of a tic ("Where a tic goes (P2)"); an
+estimate says so, and its basis is under the table. Each row's own text above is unchanged: the ranking is this
+section. The owner picks from it.
+
+**How to read it:**
+
+- **What it takes off** is M cycles a frame, in E1M1's start / DEMO1 whole / E3M6's fight, from each scene's frame
+  without the test part and the counting: 29.19 / 21.32 / 26.06 M, 0.35 / 0.48 / 0.39 frames a second.
+- **Alone** is the frames a second with that requirement only; **stacked**, with it and every one ranked above it.
+  Both are one tic a frame, as P1's scenes ran.
+- **At 35 tics a second** is the stacked figure with the logic at DOOM's rate, which the game needs (spec.md,
+  "Speed"): the second's 10.23 M cycles less 35 tics of logic, over the frame's rendering. "–" is none: the logic
+  alone is more than the CPU, in DEMO1 and E3M6 all the way down the table (the logic's own table, below).
+- **Cost** is the row's own column; **OOGS** is the call the X-unit would use (below, "How the X-units drive the
+  card").
+
+### Ranked by speed
+
+| Rank | # | What it takes off (M a frame) | Alone (frames a second) | Stacked | Stacked, 35 tics a second | Cost (the row's) | OOGS | Gain over cost |
+| ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| | P1 | | 0.35 / 0.48 / 0.39 | | 0.18 / – / – | | | the frame as measured |
+| 1 | **V6** textures resident | 0, alone | 0.35 / 0.48 / 0.39 | 0.35 / 0.48 / 0.39 | 0.18 / – / – | memory only; the cooking is a build tool's | **has it:** `gss_alloc`'s surfaces, loaded from the file by `gst_fload` (DMA) | No gain alone, at almost no cost: V7, V8 and V10-V12 stand on it, so it is first. |
+| 2 | **V8** DRAWSPANS | 20.27 / 12.17 / 11.66 | 1.15 / 1.12 / 0.71 | 1.15 / 1.12 / 0.71 | 0.61 / – / – | V7's loop, stepping in two directions | **new:** a draw list's spans (say `gsl_spans`) | The largest gain here, 45-70% of every frame (`R_DrawSpanLow`, C, 981-984 cycles a pixel), for one draw-engine loop. |
+| 3 | **V7** DRAWCOLS | 0.82 / 1.52 / 1.70 | 0.36 / 0.52 / 0.42 | 1.26 / 1.34 / 0.81 | 0.67 / – / – | a texture-mapping loop in the draw engine | **new:** a draw list's columns, masked, fuzz and translated (say `gsl_columns`) | Small alone, as the column drawers are assembly already (79-159 cycles a pixel), but its loop is V8's, and V10 and V12 build on it. |
+| 4 | **M1** fast multiply and divide (with **M2**, the OO-AP fitted) | 1.58 / 1.36 / 2.50, *an estimate* | 0.37 / 0.51 / 0.43 | 1.57 / 1.63 / 1.00 | 0.88 / – / – | the OO-AP's register path. SDK 0.6.0 has most of it: the card's register map with FXMUL, FXDIV and FXRECIP as scalar commands (`ooap/ooap.h`), oocc's `ooap.h` taking the card by OODOS's group $15, and the emulator's OO-AP behind its switch (kit oo2/0.15). The card itself is M2's (oo-2 issue 1). | not OOGS's: `ooap.h` | About 1.4-2.5 M a frame for a path mostly in the SDK, which X3 can try in the emulator now. The tic's part is measured (5.4% of a tic), the rendering's estimated. |
+| 5 | **C4** cheaper runtime helpers | 0.01 / 0.07 / 0.07, *an estimate* | 0.35 / 0.48 / 0.39 | 1.57 / 1.65 / 1.01 | 0.93 / – / – | oocc only | – | Small in a frame, but 6.5% of the logic, which at 35 tics a second is what counts (below), and every C program gains, at the compiler's cost alone. Its share of the rendering isn't split, and isn't counted. |
+| 6 | **V10** DRAWSEG | 3.02 / 2.17 / 2.54, *a bound* | 0.39 / 0.53 / 0.43 | 2.43 / 2.25 / 1.25 | 1.45 / – / – | the soft core, or a fixed-point pipeline; a divide a column | **new:** a seg's command, with the clip arrays kept between commands (say `gsl_seg`) | The largest set-up part, for the costliest command in the table: a 32-bit divide a column in hardware. Stacked after M1, it takes the 76% of wall set-up M1 leaves. |
+| 7 | **V11** DRAWPLANES | 1.67 / 1.13 / 1.01, *a bound* | 0.37 / 0.51 / 0.41 | 3.49 / 2.78 / 1.38 | 2.11 / – / – | V10's multipliers, 3 KB of tables | **new:** the planes from the card's visplanes (say `gsl_planes`) | Cheap on V10, which marks the visplanes it reads; of no use before it. |
+| 8 | **V12** DRAWSPRITE | 0 counted: at most 0.41 / 1.15 / 4.39 | 0.35 / 0.48 / 0.39 | 3.49 / 2.78 / 1.38 | 2.11 / – / – | builds on V7's masked variant | **new:** a scaled masked patch, clipped by the clip arrays (say `gsl_sprite`) | Not known: P1's sprite part holds `R_DrawSprite`'s clipping together with the projection and the sort, which stay. Cheap on V7 and V10; it would show in E3M6. |
+| 9 | **V5** DRAWPATCH | 0.30 / 0.42 / 0.29, *a bound* | 0.35 / 0.49 / 0.40 | 3.90 / 3.14 / 1.43 | 2.36 / – / – | firmware, or draw-engine logic | **new:** a column-post patch with a translation (say `gsl_patch`); `gsl_keyed` today draws a keyed rectangle | 1-2% of a frame, cheap, and the menus, intermission and finale go with it. |
+| 10 | **F5** `SND_FLOAD` returning at once | 0.50 / 0.36 / 0.44, *an estimate* | 0.36 / 0.49 / 0.40 | 3.96 / 3.19 / 1.46 | 2.41 / – / – | OODOS: a flag and an event | – | 1.7% of every second of play, the music's loads (findings §26), for a small change to one call. A5 (a) takes the same waits away for music by holding it on the card. |
+| 11 | **M5**, *candidate (new)*: the sight check off the CPU | 0 / 0.39 / 0.35, *an estimate* | 0.35 / 0.49 / 0.40 | 3.96 / 3.63 / 1.53 | 2.41 / – / – | a job on the OO-AP (its jobs wait on ooap's AP10), or the video card's soft core, either holding the map's nodes, subsectors, segs and lines | – | A third of every tic in DEMO1, the largest cut to the logic in the table, and the logic is what stands between the CPU and 35 tics a second. Costly: the map's structures go to the coprocessor. |
+| 12 | **V9** one command list a frame | 0 counted | 0.35 / 0.48 / 0.39 | 3.96 / 3.63 / 1.53 | 2.41 / – / – | firmware: the parser reads from SDRAM | **has it:** `gsl_init`, `gsl_submit(GSL_NOWAIT)` and `gsl_wait`. A list goes in one call once OODOS has its batched draw call (O2, OODOS 2.16), and a program gains it by relinking | Not measurable before V7 and V8 send commands; then it saves the ring's cost a command, and lets the CPU build a frame while the card draws the last. |
+| 13 | **V4** a column scroll | 0 in the scenes | 0.35 / 0.48 / 0.39 | 3.96 / 3.63 / 1.53 | 2.41 / – / – | a table and an adder | **new:** `gsd_scroll` scrolls a whole layer; a table of 320 offsets is a new call | Only the melt wipe's frames, which P1 leaves out: cheap, and small. |
+| 14 | **V13**, *candidate (new)*: the BSP walk and sprite projection on the card | 1.86 / 2.13 / 6.69, *a bound* | 0.37 / 0.53 / 0.53 | 8.79 / 8.58 / 6.50 | 5.68 / – / – | a GPU in the sense of oo-2 issue 5: the card walks DOOM's BSP and projects its things | **new:** a scene call | What the CPU still renders after Tier 3: 1.4-5.1 M a frame, sprite projection 3.3 M of it in E3M6. Tier 3's note said to wait until the measurements asked for it; they do now. The costliest row. |
+| 15 | **M3** a second 65816 | the logic, onto the other CPU | – | 9.83 / 16.51 / 9.99 | 9.83 / – / – | oo-2 issue 11 | – | The frame becomes the larger of the two CPUs' shares; but the logic, on a CPU of its own, is still twice what one 65816 can run at 35 tics a second in DEMO1. |
+| 16 | **M4**, *candidate (new)*: a faster CPU clock | every part, by the clock's ratio | – | – | – | the machine. WDC rates the W65C816S at 14 MHz, 1.4 times today's 10.23; beyond that, another part, or the CPU in an FPGA | – | The one row that shortens every part, the logic included. What 30 frames a second needs of it is below. |
+
+**Where the figures come from:**
+
+- **P1's rows** (profile.md, each scene's table, M cycles a frame): V8 is the "floors and ceilings" row; V7 the
+  "walls", "sky" and "sprites" fill rows together; V10 "Wall columns: set-up"; V11 "Planes: spans"; V12's bound and
+  half of V13 "Sprites: projection"; V13's other half "BSP and clipping"; V5 "Status bar, HUD" (the 2D part, the
+  border and menus with it). The logic is each scene's "Game logic" row, one tic.
+- **P2's tic** (profile.md, "Where a tic goes (P2)"): M1's tic part is FixedMul's and FixedDiv's samples (112 of
+  2,002) at about 30 cycles a call in place of 780 and 1,560-1,810 (M1's row): 5.4% of a tic. C4's is three
+  quarters of oocc's helpers' 8.6%: **an estimate** (the constant multiplies and divides by a constant are its
+  cases, but not every call is one). M5's is sight's own 34.1% (`P_CrossBSPNode`, `P_CheckSight`,
+  `P_SightOpening`: 682 samples), all of it: **an estimate**, a bound. DEMO1's shares are applied to E3M6's tic
+  (**an estimate**, E3M6 not sampled), and M5 to none of E1M1's, which has no monster in view.
+- **M1's rendering part is an estimate:** D6's sampling of DEMO1 drawn at view size 10 put "math" (FixedMul,
+  FixedDiv and oocc's 32-bit multiply and divide) at 11% of the frame (findings §24, an older SDK): 2.3 M of P1's
+  21.3. FixedMul and FixedDiv are taken as the same part of it as in P2's tic, 112 of the 202 math samples, 55%:
+  1.3 M, which is 24% of DEMO1's four set-up parts (wall set-up, planes, BSP, sprite projection). The same 24% is
+  taken off those parts in E1M1 and E3M6.
+- **V7's and V8's records:** 0.05 M each, the model's 0.1 M a frame for both (Tier 2's note): **an estimate**.
+- **F5:** 1.7% of the time in steady play (findings §26: one 128 KB load of about 130 ms each 8 s of music), taken
+  as 1.7% of each frame: **an estimate** from a measurement.
+- **The bounds** take off the whole of a part where some of it stays on the CPU (V5, V10, V11, V13), and add nothing
+  for writing the commands.
+- **Full detail** is not measured: the scenes are low detail. The target is full view and full detail on E1M1, which
+  doubles the columns: the pixels go to the card with V7 and V8, but the wall set-up a column (V10's) grows on the
+  CPU until V10 takes it.
+
+### The logic at 35 tics a second
+
+DEMO1's logic at 35 tics a second, against the CPU's 10.23 M cycles a second, before anything is drawn:
+
+| After | DEMO1: M a tic | M a second | Of the CPU | E3M6: M a tic | Of the CPU | E1M1: M a tic | Of the CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P1, as measured | 1.147 | 40.1 | 3.9× | 1.018 | 3.5× | 0.140 | 0.48× |
+| M1 | 1.085 | 38.0 | 3.7× | 0.963 | 3.3× | 0.132 | 0.45× |
+| C4 | 1.011 | 35.4 | 3.5× | 0.897 | 3.1× | 0.123 | 0.42× |
+| M5 (candidate) | 0.620 | 21.7 | 2.1× | 0.550 | 1.9× | 0.123 | 0.42× |
+| M3 | the same, on a 65816 of its own | | 2.1× | | 1.9× | | 0.42× |
+
+E1M1's start is the player standing, with no monster in view: its logic is light. In play the logic is DEMO1's or
+E3M6's.
+
+### Ranked by what they make possible
+
+These are about quality, memory or the program's own code rather than speed, and are ranked by what they make
+possible. None takes cycles off the scenes as P1 measured them.
+
+| Rank | # | What it makes possible | Cost (the row's) | OOGS |
+| ---: | --- | --- | --- | --- |
+| 1 | **V2** 24-bit palette | DOOM's dark colours without the bands that 4 bits a channel give them. Seen in every frame. | the DACs take 24 bits; the shadow palette grows to 1 KB | **has the call:** `gsd_palette24` takes PLAYPAL's bytes, rounded to 12 bits today |
+| 2 | **A5** music held and looped on the card, 32 MB | One load a song, at the level's start, and no waits after it (F5's 1.7%); several songs held. | the sound card's firmware, and its memory map | – |
+| 3 | **A2** VOICE_SET | DOOM's positional sound, updated each tic as the listener moves. | the sound card's firmware | – |
+| 4 | **C1** objects over 64 KB | `lines`, `segs` and the visplanes as plain arrays, not D2's chunks. What the chunks' macros cost isn't measured. | oocc | – |
+| 5 | **A4** a MIDI-style synthesiser | DOOM's own music from 853 KB of MUS, not 70 MB of MP3, and no streams at all. | the sound card's firmware: an OPL emulation, or GM samples | – |
+| 6 | **V3** brightness and gamma | Gamma and fades without rewriting the palette. A small gain: DOOM does both through the palette. | a multiplier and a table in the output path | **has the palette's:** `gsd_fade` fades by the palette today; the card's output stage is new |
+| 7 | **A3** samples over 32 KB | One of DOOM's sounds, `DSSPIDTH`, whole. | the ES5503's tables, the firmware's cache | – |
+| 8 | **F3** a program's own path | `DOOM.APP` found wherever it is installed. | OODOS | – |
+| 9 | **F4** `snd_cmd` giving back the stream's handle | The port's own `os_call` for `STREAM_OPEN` goes. | the SDK's `os.lib` | **has it:** `gsn_stream_open` gives the handle, for a program through OOGS |
+
+- **F1** (read speed) needs no ranking: S3 measured 1.8 MB/s (findings §11), so a level's 1-2 MB loads in about a
+  second. It becomes a requirement only if that changes.
+- **F2** (a load straight to the card from a file) looks met: SDK 0.6.0's `gst_fload` takes an open handle, from
+  its position, a length and an offset into the surface, by OODOS's `VID_FLOAD`. To be checked when X2 loads V6's
+  textures.
+
+### Delivered, not ranked
+
+**V1** (OODOS 2.14, used from D5), **A1** (OODOS 2.13, used from D8), **C2** (oocc 1.9), **C3** (oocc 1.13, used
+from #61), **C5** (oocc 1.13), **C6** (oocc 1.13, used from #61).
+
+### The port's own work
+
+Not requirements: the port's code, with no cost to the platform. Each is for the owner to take or leave.
+
+- **The span drawer in assembly.** `R_DrawSpanLow` is id's C, at 981-984 cycles a pixel; the column drawers in
+  assembly are 79-159. At about 150 a pixel (**an estimate**: the columns' upper end, as a span steps in two
+  directions) it takes 17.22 / 10.35 / 9.92 M off the frames: **0.85 / 0.93 / 0.63 frames a second** alone, most of
+  what V8 gives, on today's machine. V8 makes it unneeded once it lands; until then it is the step before the cards
+  (findings §24).
+- **The 2D screens as keyed blits,** through OOGS today (`gsl_keyed`): the patches made into keyed surfaces on the
+  card by a build tool. At most V5's 0.30 / 0.42 / 0.29 M, without its colour translation: **an estimate**.
+- **"Other" split:** P1's "Other", the loop, input and sound, is 0.87 / 0.43 / 0.95 M a frame and isn't split. After
+  the whole stack it is the largest part the CPU keeps in E1M1 and E3M6, and on its own more than a frame at 30
+  frames a second (0.341 M). It is the next part to profile.
+- **Fewer tics,** *a candidate for the owner to accept or strike:* the logic at less than 35 tics a second. It
+  changes the game: the demos wouldn't sync, and spec.md says the logic always runs at 35. And it isn't enough:
+  DEMO1's logic after M1, C4 and M5 is 0.620 M a tic, so even 17.5 tics a second is 10.9 M a second, about the
+  whole CPU.
+
+### How the X-units drive the card
+
+The X-units drive the card through **OOGS**, the SDK's library for games (`gs.h`): its draw lists (`gsl_`), the
+display (`gsd_`), surfaces (`gss_`) and transfers (`gst_`), not OODOS's `VID_` calls directly, as the port does now
+(the owner, 2026-12-25, #18: "as recommended", answer 3). A requirement that needs a new card command asks for it
+twice: the card's command, and the OOGS call that sends it. The OOGS column above says, for each video row, whether
+SDK 0.6.0's OOGS (`gs/*.h`) has the call today or it is new: V6 and V9 have theirs, and V2 and V3 the palette's
+side; V4, V5, V7, V8, V10, V11, V12 and V13 need new calls. The names given for new calls are placeholders, for
+oogs to choose.
+
+### What 30 frames a second takes
+
+**No stack of these requirements reaches 30 frames a second.** At 30 frames and 35 tics a second the CPU has 0.341 M
+cycles a frame, with 1.17 tics of logic in it; DEMO1's logic alone is 1.147 M a tic, 40 M cycles a second, 3.9 times
+the CPU's 10.23 M, before anything is drawn. With every row ranked here, the candidates M5 and V13 included, the
+CPU keeps in DEMO1 about 0.57 M a frame (the loop, input and sound 0.47, the flip 0.10) and 0.62 M a tic of logic:
+**8.6 frames a second at one tic a frame** (8.8 in E1M1, 6.5 in E3M6), and at 35 tics a second the logic alone is
+still 2.1 times the CPU (1.9 in E3M6; E1M1's standing player takes 42% of it, which leaves 5.7 frames a second).
+Without the candidates and M3 the stack stops at 3.2 frames a second in DEMO1 (4.0 in E1M1, 1.5 in E3M6), with the
+logic 3.5 times the CPU. To reach 30 at 35 tics a second, after the whole stack, the CPU must run about 39 M cycles a
+second in DEMO1 (36 M in E1M1, 50 M in E3M6): **3.8 times today's clock** (3.5, 4.9), or with M3's second 65816
+taking the logic, about 22 M a second on each, 2.1 times (3.0 in E1M1 and E3M6, where the rendering left is the
+larger). Without V13 the clock needed is 8.6 times (7.6, 19.9). So the gap is the CPU itself: the logic, and the
+parts of the frame left to it, need a CPU about four times today's (M4, of which a 65816 at its rated 14 MHz gives
+1.4), or two at about twice it (M3 and M4), on top of every card requirement here. Most of the figures behind this
+are estimates and bounds (above), and they favour the stack: the true gap is no smaller.
 
 ## What a requirement is not
 
