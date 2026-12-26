@@ -130,11 +130,11 @@ the wait: FXMUL 30 card cycles, FXDIV 45 and FXRECIP 40 (the emulator's `ooap.cp
 
 **Why DOOM needs it.** A FixedMul in the port's assembly costs 465-716 cycles and a FixedDiv 1,000-1,800 (S1,
 *measured*). At M1's target of about 30 cycles a call they take **5.4% of a tic**, 0.062 M cycles in DEMO1. That is
-*derived*: the measured samples in FixedMul and FixedDiv, at the assumed cycle count. They also take 0.73-1.24 M
-cycles of each frame's rendering set-up (*estimate*, from D6's profile). M1 is the ranking's fourth row: 0.79 M a
-frame off DEMO1 at the low end, and 24 M cycles a second at 30 frames and 35 tics (39 at the high end). At about 11
-µs a call, the protocol path findings §7 gives, the tic's part is about 5.0% (*derived* the same way). The
-rendering's part needs the faster path more, as it makes many more calls.
+*derived*: the measured samples in FixedMul and FixedDiv, at the assumed cycle count. They also take 0.73-1.24 M cycles
+of each frame's rendering set-up (*estimate*, from D6's profile). M1 is the ranking's fifth row, and third in the
+owner's order: 0.79 M a frame off DEMO1 at the low end, and 24 M cycles a second at 30 frames and 35 tics (39 at the
+high end). At about 11 µs a call, the protocol path findings §7 gives, the tic's part is about 5.0% (*derived* the same
+way). The rendering's part needs the faster path more, as it makes many more calls.
 
 **How the port proves it.** Every FixedMul and FixedDiv of the three demos computed both ways, by the card and by
 the port's C reference (`FixedMulC`, `FixedDivC`), and compared; any difference stops the game with both answers

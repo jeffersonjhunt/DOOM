@@ -248,9 +248,9 @@ fixed (#64).
 
 ## Where a tic goes (P2)
 
-P1's parts give the game logic as one figure, `G_Ticker`. P2 (#18) splits a tic by the program counter, on SDK 0.6.0,
-so that the requirements that shorten a tic (M1, C4 and the candidates, [requirements.md](requirements.md#p2-the-requirements-ranked))
-are counted from a measurement, not guessed.
+P1's parts give the game logic as one figure, `G_Ticker`. P2 (#18) splits a tic by the program counter, on SDK 0.6.0, so
+that the requirements that shorten a tic (M1, C4 and the new rows,
+[requirements.md](requirements.md#p2-the-requirements-ranked)) are counted from a measurement, not guessed.
 
 - **How:** `make profile`, D3's sampling (findings §16): `tools/ooprof.py` runs DEMO1 without drawing
   (`-timedemo demo1 -nodraw`, music on, as the plain card plays it), from the level's first tic (`-oolevel`) to the
@@ -313,11 +313,11 @@ are counted from a measurement, not guessed.
   `FixedDiv`'s 46 from `P_InterceptVector2` 26, `P_SightOpening` 13, `P_InterceptVector` 4, others 3. So half of
   them are sight's openings, and most of the rest the line-of-fire and movement traces (`P_PathTraverse`'s
   intercepts, `P_PointOnDivlineSide`).
-- **What M1 could take off a tic:** at M1's target, a FixedMul at about 30 cycles in place of 780 and a divide at
-  about 30 in place of 1,560-1,810, about **5.4% of the tic**, some 0.062 M cycles in DEMO1. By today's OO-AP
-  protocol path, about 11 µs (about 110 cycles) a call (findings §7), it is about 5.0%. Half of it is sight's: once
-  sight is off the CPU (M5, a candidate), M1's part of a tic is about 2.7%. Most of the tic is not in FixedMul, as
-  D3 found (§16), and that holds on SDK 0.6.0.
+- **What M1 could take off a tic:** at M1's target, a FixedMul at about 30 cycles in place of 780 and a divide at about
+  30 in place of 1,560-1,810, about **5.4% of the tic**, some 0.062 M cycles in DEMO1. By today's OO-AP protocol path,
+  about 11 µs (about 110 cycles) a call (findings §7), it is about 5.0%. Half of it is sight's: once sight is off the
+  CPU (M5, accepted 2026-12-26), M1's part of a tic is about 2.7%. Most of the tic is not in FixedMul, as D3 found
+  (§16), and that holds on SDK 0.6.0.
 
 **Against findings §16 and §22,** the same run on older SDKs:
 
