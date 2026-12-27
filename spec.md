@@ -27,7 +27,7 @@ until 2026-12-25, which the port never used.
 
 - **Default:** two 320×240 surfaces on the video card, 8 bits per pixel, each mapped at the start of a 64 KB bank
   with a pitch of exactly 320. Layer 0 shows one of them as bitmap 256 with the WIDE bit: 320 pixels across,
-  doubled, on the card's 640×480 screen (requirement V1; OODOS 2.14 and kit `oo2/0.15`, SDK 0.6.0). DOOM's 320×200 is the
+  doubled, on the card's 640×480 screen (requirement V1; OODOS 2.14 and kit `oo2/0.15`, from SDK 0.6.0). DOOM's 320×200 is the
   surface's rows 0-199, centred by the layer's vertical scroll, with 20 black rows above and below.
 - **The flip:** DOOM draws straight into the hidden surface, which `screens[0]` points at, so none of id's drawing
   changes. `I_FinishUpdate` shows it at vertical blank, and the card then copies it into the other surface (COPY):

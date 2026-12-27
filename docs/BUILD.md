@@ -17,9 +17,12 @@
   `brew install lame`. `tools/mkmusic.py` stops and says so without it.
 - The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
-- **0.6.0 carries all the port needs** (#61): OODOS 2.14 has the screen's `VSF_BANK`, the pitch promised and
-  `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's library POSIX's file
-  calls, so the port has no file layer of its own (requirement C6). Before #61 the port built with a copy of SDK
+- **0.9.0 carries all the port needs**, as 0.6.0 did (#61): OODOS 2.14 has the screen's `VSF_BANK`, the pitch
+  promised and `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's library
+  POSIX's file calls, so the port has no file layer of its own (requirement C6). 0.9.0 (#78) adds oocc 1.14 (C99's
+  `long long`, which the port doesn't use, and stdio's error checks), OODOS 2.14.1's card (one fix, to pictures after
+  a full-screen program) and OOGS's code in its own bank (the port links no `oogs.lib`); the kit and OODOS's headers
+  and `os.lib`'s source are 0.6.0's. Before #61 the port built with a copy of SDK
   0.3.0 with that OODOS work (oodos 704752a, then called 2.15) and kit 0.15 put in by hand; it is no longer needed.
   On kit 0.15 the headless emulator starts with Caps Lock off (the USB card's firmware 1.2), so the tests don't
   press it.
