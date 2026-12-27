@@ -196,10 +196,20 @@ make clean
 ## On a build host
 
 Heavy runs (the gate, the demos drawn, the profile's scenes) go to a build host through the fleet's gate tool,
-`~/.config/sdlc/tools/gate.sh --host NAME` (the owner, 2026-12-24; the `README.md` beside it, "Running a gate on a
+`~/.config/sdlc/tools/gate.sh --host any` (the owner, 2026-12-24; the `README.md` beside it, "Running a gate on a
 host"). It is installed on every machine with the skills, and was oocs's `tools/gate.sh` until 2026-12-25: no clone
-of oocs is needed to run it. The host's name and login are in the private settings `gate.sh` reads, never here. It
-copies this worktree and its repository's `.git` to the host, without `build/`, and runs the command there in a
+of oocs is needed to run it. The hosts' names and logins are in the private settings `gate.sh` reads, never here.
+
+- **`--host any`,** not a host's name (since 2026-12-27): it queues on every build host and takes the first to free.
+  A host is named only for a timed series that must stay on one machine, and the pull request says so. The
+  profile's figures are the card's machine time, so they need no fixed host.
+- **From the worktree only:** `cd` to it in the same command line. From any other folder `--host` is refused, with
+  `exit 2`, before it connects.
+- **A wait ends after 30 minutes** (`--wait S` sets another limit) with `exit 2`, and the log names who holds the
+  host. Status 2 from the tool means the run did not run, not that a test failed. `--max-time S` stops a hung run,
+  with 124.
+
+It copies this worktree and its repository's `.git` to the host, without `build/`, and runs the command there in a
 container of the session's image, with the root folder's copy of `$HOME` as `$HOME`. DOOM needs, besides that:
 
 - **An SDK for the host's CPU** (x86_64, the version pinned above) under the host's copy of `$HOME`, named by
@@ -214,7 +224,7 @@ container of the session's image, with the root folder's copy of `$HOME` as `$HO
 The command, from the worktree (with the path of the host's SDK):
 
 ```
-~/.config/sdlc/tools/gate.sh --host NAME --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
+cd <the worktree> && ~/.config/sdlc/tools/gate.sh --host any --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
     sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
 ```
 
