@@ -2,12 +2,12 @@
 
 ## The OO-2 SDK
 
-- **Version 0.6.0** (OODOS 2.14's card, oocc 1.13, kit `oo2/0.15`), pinned in [../README.md](../README.md).
+- **Version 0.9.0** (OODOS 2.14.1's card, oocc 1.14, kit `oo2/0.15`), pinned in [../README.md](../README.md).
   Nothing is built from the OOCS repos' sources.
 - Install it outside the repo, as stax does:
   ```
   mkdir -p ~/oo2-sdk && cd ~/oo2-sdk
-  V=0.6.0 P=linux-arm64          # or linux-x86_64, macos-universal
+  V=0.9.0 P=linux-arm64          # or linux-x86_64, macos-universal
   U=https://assets.oneoffendeavors.com/oo-2/sdk/$V
   curl -fLO $U/oo2-sdk-$V-$P.tar.gz && curl -fLO $U/oo2-sdk-$V-$P.tar.gz.sha256
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz

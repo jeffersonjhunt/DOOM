@@ -1,6 +1,6 @@
 # One Off Doom's build, card, run and test, by the OO-2 SDK. After oocs's examples/starter and stax.
 #
-#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.6.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
+#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.9.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
 #   make            build/DOOM.816, its map and its labels
 #   make wad        fetch the WAD from where DOOM_WAD_URI says into private/, and check it
 #   make card       build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot and made the
