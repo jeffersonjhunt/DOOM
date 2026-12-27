@@ -97,6 +97,7 @@ PATHS = [
     ("src/oo2/draw.s", cats("unit", "screen", "cards", "logic")),  # every frame drawn: videotest and the demos' windows
     # the logic's assembly (P3b): it runs in every level, so every test that plays one
     ("src/oo2/think.s", cats("input", "cards", "screen", "logic")),
+    ("src/oo2/point.s", cats("input", "cards", "screen", "logic")),  # and the renderer's R_PointOnSide
     ("src/oo2/fxtab.c", cats("unit", "cards", "logic")), ("tools/mkfxtab.py", cats("unit", "cards", "logic")),
     ("src/test/*", cats("unit")), ("test/doomtest.test", cats("unit")),
     ("src/oo2/i_input.c", cats("unit", "input", "cards", "logic")),  # every start and every tic

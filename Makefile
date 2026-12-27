@@ -73,8 +73,8 @@ OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/
 	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c host/i_savetest.c \
 	src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
-# p_sight.c's; the logic's (P3b): the thinkers' walk, with p_tick.c's and p_mobj.c's
-OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s src/oo2/think.s
+# p_sight.c's; the logic's (P3b): the thinkers' walk, with p_tick.c's and p_mobj.c's; a point's subsector, with r_main.c's
+OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s src/oo2/think.s src/oo2/point.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
 # printf and vprintf go to src/oo2/oosay.c, which copies what they print to COM1 (OODOS 2.13, #41)
 OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -Ihost \
@@ -398,9 +398,10 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
 
 # The logic's assembly against id's C on the card (P3b, #73): each demo without drawing with every compare mode on
-# (COMPARE; -oothinkcheck: the thinkers' walk and P_MobjThinker), its tic lines against the goldens. A compare stops
-# DOOM at the first difference ("Error: P_..."). By hand, for each routine (make comparetest), as a demo takes minutes.
-COMPARE := -oothinkcheck
+# (COMPARE; -oothinkcheck: the thinkers' walk and P_MobjThinker; -oopointcheck: R_PointInSubsector and R_PointOnSide),
+# its tic lines against the goldens. A compare stops DOOM at the first difference ("Error: P_...", "Error: R_..."). By
+# hand, for each routine (make comparetest), as a demo takes minutes.
+COMPARE := -oothinkcheck -oopointcheck
 comparetest: $(B)/doom.img $(B)/goldens/demo1.sum
 	@for d in 1 2 3; do \
 		echo "== demo$$d: $(COMPARE)"; \
