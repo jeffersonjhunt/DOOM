@@ -4,7 +4,8 @@
  * The time of each frame is cut into the parts of docs/requirements.md's table, by the clock (OODOS's TM_MS on the
  * card): each part runs from the point that enters it to the point that leaves it, and what runs between two such
  * points belongs to the part entered last. So the parts are nested: the view is the BSP's, and wall set-up, planes
- * and sprites are entered inside it; the pixel fill inside each of those. What no part claims is "other". Every
+ * and sprites are entered inside it; the pixel fill inside each of those. What no part claims is "other": since P3b
+ * (#73) only the main loop's own work, as input, the pacing's wait, sound effects and music have parts. Every
  * tick of the clock belongs to exactly one part, so the parts add up to the frame (docs/profile.md, "The method").
  *
  * A probe never has a line of its own: it shares the line of id's code it wraps, so no line moves and __LINE__
@@ -41,6 +42,12 @@ enum {
     PR_2D,	/* D_Display but the view and the flip: the status bar, the HUD, the menus, the border */
     PR_FLIP,	/* I_FinishUpdate: the frame shown, the wait for the vertical blank, the card's copy */
     PR_TEST,	/* the test options' work: -oosum's checksums, -oosaveat's save and -ooloadat's load */
+    /* P1's "other", split (P3b, #73): each entered from the main loop, and PR_OTHER is what is left, the loop's own
+       work: I_StartFrame, M_Ticker, the demo's advance, NetUpdate's clock, the profile's own frame line, a melt */
+    PR_INPUT,	/* I_StartTic, D_ProcessEvents, G_BuildTiccmd: OODOS's input events read, DOOM's posted, the tic built */
+    PR_WAIT,	/* I_StartTic's pacing: a quick frame waits for the next tic's time (never under -timedemo) */
+    PR_SFX,	/* S_UpdateSounds: the sound effects' positions and ends, once a frame */
+    PR_MUSIC,	/* the music's feeding: i_sound.c's Pace and its loads, from I_SubmitSound and the card's NEED */
     PR_PARTS
 };
 

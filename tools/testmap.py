@@ -95,6 +95,10 @@ PATHS = [
     # the port's assembly and its references (DOOMTEST), and what uses them
     ("src/oo2/fixed.s", cats("unit", "cards", "logic")), ("src/oo2/sight.s", cats("unit", "cards", "logic")),
     ("src/oo2/draw.s", cats("unit", "screen", "cards", "logic")),  # every frame drawn: videotest and the demos' windows
+    # the logic's assembly (P3b): it runs in every level, so every test that plays one
+    ("src/oo2/think.s", cats("input", "cards", "screen", "logic")),
+    ("src/oo2/point.s", cats("input", "cards", "screen", "logic")),  # and the renderer's R_PointOnSide
+    ("src/oo2/blocks.s", cats("input", "cards", "screen", "logic")),
     ("src/oo2/fxtab.c", cats("unit", "cards", "logic")), ("tools/mkfxtab.py", cats("unit", "cards", "logic")),
     ("src/test/*", cats("unit")), ("test/doomtest.test", cats("unit")),
     ("src/oo2/i_input.c", cats("unit", "input", "cards", "logic")),  # every start and every tic
@@ -141,7 +145,7 @@ RULES = [
     (r"\$\(B\)/host/mkmusic|\$\(B\)/music/made|MKMUSICSRC", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
     # run by the gate itself, or by hand: no test of theirs to choose; the profile build and its scenes (P1)
-    (r"demotest-full|profile|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
+    (r"demotest-full|comparetest|COMPARE|profile|profile-e3|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
     (r"scene-.*|\$\(P\)/.*", NONE),
     # what every test builds on
     (r"all|card|host|goldens|\$\(WAD\)|\$\(B\)(/.*)?|\$\(OOWAD\)|\$\(GEN\)/actions\.h|\.DELETE_ON_ERROR", ALL),

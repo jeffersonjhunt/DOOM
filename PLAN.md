@@ -399,7 +399,9 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - **Then the logic's hot paths:** `P_MobjThinker`, `P_RunThinkers`, the blockmap's iterators, `P_CheckPosition`,
   `PIT_CheckLine`, `PIT_CheckThing`, `R_PointInSubsector` and `R_PointOnSide`, 33% of DEMO1's tic; at twice the C's
   speed (an estimate) they take 0.19 M cycles off a tic.
-- Each routine keeps its C reference and a test that compares the two; the demos sync on the card with each.
+- Each routine keeps its C reference and a test that compares the two; the demos sync on the card with each. For
+  P3b the owner narrowed the test (2026-12-27, #73): a routine's proof is a planted fault caught by the existing
+  tests, and a compare mode is written only when that can't be shown, with the owner asked first.
 - **What the hardware will replace:** V8 (DRAWSPANS) takes the span drawer's work once it lands; M5, if it lands,
   takes the subsector walk and the box tests to the OO-AP; the thinkers stay on the CPU.
 - **Done:** both in, each compared with its C reference, the demos syncing, and the profile before and after
@@ -414,6 +416,23 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   - **The figures** (profile.md, "P3a's figures"): the span drawer 104-105 cycles a pixel against id's 981-984;
     E1M1's start 0.95 frames a second (P1 0.35), DEMO1 whole 1.00 (0.48), E3M6's fight 0.66 (0.39). The floors and
     ceilings are 5-17% of the frame, from 33-66%.
+- **As built, P3b** (#73), **and P3 done:**
+  - First a fresh profile: P2's split of DEMO1's tic again, E3M6's fight split the same way (`make profile-e3`), and
+    P1's "other" split, which is the music's feeding (profile.md, "P3b's starting profile").
+  - In assembly, id's C kept beside each as its reference and for every case it doesn't take: `P_RunThinkers` and
+    `P_MobjThinker`'s common case (`src/oo2/think.s`), `R_PointOnSide` and `R_PointInSubsector`
+    (`src/oo2/point.s`), `P_BlockLinesIterator` and `P_CheckPosition` (`src/oo2/blocks.s`). `P_UpdateSpecials`
+    steps its animations rather than divide, in C, exact at every leveltime (findings §34).
+  - `PIT_CheckThing`, `P_BlockThingsIterator` and `PIT_CheckLine` stay id's C: about 3% of DEMO1's tic at twice the
+    speed, next to nothing in E3M6 (the owner, 2026-12-27, #73: "as recommended").
+  - **The tests:** each routine shown by a planted fault the demos or `-ooanimtest` caught; `-oothinkcheck` and
+    `-oopointcheck` kept for `make comparetest`, by hand (docs/BUILD.md). The blockmap's compare mode was dropped
+    after two bugs in the check itself (the owner, 2026-12-27, #73; findings §34).
+  - **The figures** (profile.md, "P3b's figures"): DEMO1's tic from 1.197 M cycles to 0.992 M, 17.1% off; E3M6's
+    from 1.125 M to 1.029 M, 8.5% off. The thinkers 2.0 times faster, the point routines 3.5, the blockmap's 2.1,
+    the animations 2.0. The frame rate moves little (DEMO1 about 1.02 frames a second, from 1.00); on a CPU of its
+    own the logic would run 10.3 tics a second in DEMO1, from 8.5 (requirements.md, "The port's own work").
+  - P1's scenes were not run again for P3b, so the frame rates are from P3a's frames less the tic's gain.
 
 ## S4 — The sight check on the OO-AP (spike, #71)
 

@@ -48,7 +48,9 @@ until 2026-12-25, which the port never used.
   banks. The 11 lumps over 64 KB are split or re-cut at build time.
 - **Hot loops are assembly** (`.s`, oocc's ABI). Each one keeps its C version as a reference, and a test compares
   the two. The loops are `FixedMul`, `FixedDiv`, `R_DrawColumn`, `R_DrawSpan`, `R_DrawFuzzColumn` and the
-  translated column.
+  translated column, and in the logic (P3b) `P_RunThinkers`, `P_MobjThinker`, `R_PointOnSide`, `R_PointInSubsector`,
+  `P_BlockLinesIterator` and `P_CheckPosition`, whose test is the demos against the reference, each shown by a
+  planted fault (the owner, 2026-12-27, #73).
 - **Nothing from the WAD is committed** (README, "The game data"). Tools read the WAD from `private/` and write into
   `build/`.
 - **Requests, not patches:** when the port needs something from OODOS, a card or the emulator, it writes a request

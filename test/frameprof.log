@@ -1,7 +1,7 @@
 GAMES:/>DOOM -warp 1 1 -oodetail 1 -ooblocks 10 -ooprof 3 2 -ooquit 9
 V_Init: allocate screens.
 ooprof start hz 1000 every 3 skip 2 cal 2000 colfill 110 colpart 110 spanfill 115 spanpart 105
-ooprof frames 2 melts 1 tics 2 time 4525 other 180 logic 30 bsp 120 wall 400 planes 300 sprites 80 fillwall 250 fillplane 3000 fillsky 60 fillsprite 40 2d 40 flip 20 test 5 probes 2260 callwall 600 callplane 300 callsky 120 callsprite 80 pixwall 12000 pixplane 40000 pixsky 3000 pixsprite 1200 nsprites 14 nmonsters 4 nsegs 60 nplanes 40 bad 0 badfill 0
-ooprof frames 2 melts 0 tics 3 time 4608 other 170 logic 45 bsp 110 wall 380 planes 310 sprites 90 fillwall 240 fillplane 3100 fillsky 55 fillsprite 45 2d 38 flip 21 test 4 probes 2260 callwall 590 callplane 310 callsky 110 callsprite 90 pixwall 11800 pixplane 41000 pixsky 2800 pixsprite 1300 nsprites 16 nmonsters 5 nsegs 58 nplanes 42 bad 0 badfill 0
+ooprof frames 2 melts 1 tics 2 time 4525 other 60 logic 30 bsp 120 wall 400 planes 300 sprites 80 fillwall 250 fillplane 3000 fillsky 60 fillsprite 40 2d 40 flip 20 test 5 input 50 wait 0 sfx 30 music 40 probes 2260 callwall 600 callplane 300 callsky 120 callsprite 80 pixwall 12000 pixplane 40000 pixsky 3000 pixsprite 1200 nsprites 14 nmonsters 4 nsegs 60 nplanes 40 bad 0 badfill 0
+ooprof frames 2 melts 0 tics 3 time 4608 other 50 logic 45 bsp 110 wall 380 planes 310 sprites 90 fillwall 240 fillplane 3100 fillsky 55 fillsprite 45 2d 38 flip 21 test 4 input 55 wait 0 sfx 25 music 40 probes 2260 callwall 590 callplane 310 callsky 110 callsprite 90 pixwall 11800 pixplane 41000 pixsky 2800 pixsprite 1300 nsprites 16 nmonsters 5 nsegs 58 nplanes 42 bad 0 badfill 0
 ooprof end lines 2 frames 4 melts 1 time 9133
 GAMES:/>

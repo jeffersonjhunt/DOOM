@@ -468,6 +468,11 @@ P_SetThingPosition (mobj_t* thing)
 // to P_BlockLinesIterator, then make one or more calls
 // to it.
 //
+#ifdef __OOCC__
+/* OO-2: on the OO-2, P_BlockLinesIterator is assembly (src/oo2/blocks.s, P3b #73). id's C, below, is its reference,
+ * as P_BlockLinesIteratorC */
+#define P_BlockLinesIterator	P_BlockLinesIteratorC
+#endif
 boolean
 P_BlockLinesIterator
 ( int			x,
@@ -504,6 +509,10 @@ P_BlockLinesIterator
     }
     return true;	// everything was checked
 }
+
+#ifdef __OOCC__
+#undef P_BlockLinesIterator
+#endif
 
 
 //

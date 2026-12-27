@@ -103,7 +103,7 @@ make clean
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
-  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; the animated textures and flats, as many as id's table and the WAD give (`tools/animcount.py`, #61); games saved and loaded play on exactly | 36 s, 1 min |
+  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; the animated textures and flats, as many as id's table and the WAD give (`tools/animcount.py`, #61), and their frames against id's (`-ooanimtest`, P3b); games saved and loaded play on exactly | 36 s, 1 min |
   | logic | `demotest`, `cardsavetest` | the smoke test: the three demos on the card, tic for tic, drawn in windows; an E1M2 save on the card loads and plays on exactly | 26 min, 4.3 min |
   | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | not in the gate; 73 min at D11, as three emulators side by side (about 3 hours one after another: [PLAN.md](../PLAN.md), D11) |
 
@@ -172,12 +172,19 @@ make clean
   `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
   D11 and X7 are accepted.
+- `make comparetest` (P3b, #73; by hand, not in the gate) runs the three demos on the card without drawing, with
+  `-oothinkcheck` and `-oopointcheck`: id's C beside the assembly of the thinkers (`src/oo2/think.s`, every step of
+  the walk and every mobj both ways) and of `R_PointOnSide` and `R_PointInSubsector` (`src/oo2/point.s`), stopping
+  DOOM on the first difference (`Error: P_` or `Error: R_`). About 32 minutes here. It is a tool for debugging those
+  routines; their proof in the gate is the demos syncing (findings §34).
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
   checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
-  `-ooanims` prints how many animations `P_InitPicAnims` set up (`ooanims N`, #61);
+  `-ooanims` prints how many animations `P_InitPicAnims` set up (`ooanims N`, #61); `-ooanimtest` (the host build
+  only, in `make hosttest`) checks `P_UpdateSpecials`' frames against id's divide, 430,274 of them over five runs of
+  leveltimes, and prints `ooanimtest: N frames of M animations, as id's` (P3b, findings §34);
   `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`; `-oohold N [FILE]`
   stops at frame N + 1's start: the host writes frame N and its palette as shown to FILE, and the card keeps it on
   the screen; `-ookey F K` posts key K down at frame F and up at F + 1. `-oodetail D` and `-ooblocks N` (the port only,
@@ -196,10 +203,20 @@ make clean
 ## On a build host
 
 Heavy runs (the gate, the demos drawn, the profile's scenes) go to a build host through the fleet's gate tool,
-`~/.config/sdlc/tools/gate.sh --host NAME` (the owner, 2026-12-24; the `README.md` beside it, "Running a gate on a
+`~/.config/sdlc/tools/gate.sh --host any` (the owner, 2026-12-24; the `README.md` beside it, "Running a gate on a
 host"). It is installed on every machine with the skills, and was oocs's `tools/gate.sh` until 2026-12-25: no clone
-of oocs is needed to run it. The host's name and login are in the private settings `gate.sh` reads, never here. It
-copies this worktree and its repository's `.git` to the host, without `build/`, and runs the command there in a
+of oocs is needed to run it. The hosts' names and logins are in the private settings `gate.sh` reads, never here.
+
+- **`--host any`,** not a host's name (since 2026-12-27): it queues on every build host and takes the first to free.
+  A host is named only for a timed series that must stay on one machine, and the pull request says so. The
+  profile's figures are the card's machine time, so they need no fixed host.
+- **From the worktree only:** `cd` to it in the same command line. From any other folder `--host` is refused, with
+  `exit 2`, before it connects.
+- **A wait ends after 30 minutes** (`--wait S` sets another limit) with `exit 2`, and the log names who holds the
+  host. Status 2 from the tool means the run did not run, not that a test failed. `--max-time S` stops a hung run,
+  with 124.
+
+It copies this worktree and its repository's `.git` to the host, without `build/`, and runs the command there in a
 container of the session's image, with the root folder's copy of `$HOME` as `$HOME`. DOOM needs, besides that:
 
 - **An SDK for the host's CPU** (x86_64, the version pinned above) under the host's copy of `$HOME`, named by
@@ -214,7 +231,7 @@ container of the session's image, with the root folder's copy of `$HOME` as `$HO
 The command, from the worktree (with the path of the host's SDK):
 
 ```
-~/.config/sdlc/tools/gate.sh --host NAME --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
+cd <the worktree> && ~/.config/sdlc/tools/gate.sh --host any --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
     sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
 ```
 

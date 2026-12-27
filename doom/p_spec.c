@@ -29,6 +29,7 @@ static const char
 rcsid[] = "$Id: p_spec.c,v 1.6 1997/02/03 22:45:12 b1 Exp $";
 
 #include <stdlib.h>
+#include <string.h>	/* OO-2: memset, for P_AnimFrame */
 
 #include "doomdef.h"
 #include "doomstat.h"
@@ -84,6 +85,10 @@ typedef struct
 
 extern anim_t	anims[MAXANIMS];
 extern anim_t*	lastanim;
+
+#ifndef __OOCC__
+static void P_AnimTest (void);	/* OO-2: -ooanimtest, below (P3b) */
+#endif
 
 //
 // P_InitPicAnims
@@ -185,6 +190,10 @@ void P_InitPicAnims (void)
     }
     if (M_CheckParm ("-ooanims"))	/* OO-2: a test option: how many it set up (make hosttest, tools/animcount.py) */
 	printf ("ooanims %i\n", (int)(lastanim - anims));
+#ifndef __OOCC__
+    if (M_CheckParm ("-ooanimtest"))	/* OO-2: P_AnimFrame against id's (P3b, make hosttest) */
+	P_AnimTest ();
+#endif
 	
 }
 
@@ -1082,6 +1091,90 @@ void P_PlayerInSpecialSector (player_t* player)
 boolean		levelTimer;
 int32_t		levelTimeCount;	/* OO-2: 32 bits where an int is 16 */
 
+/* OO-2 (P3b, #73): an animation's frame, id's (leveltime/speed + basepic) % numpics, with no divide on a tic of play.
+ * Each animation keeps the leveltime it last saw, q = leveltime / speed and r = leveltime % speed, and its frame
+ * k = (q + basepic) % numpics. At the next leveltime, the last plus one, as each tic of play is (P_Ticker), r steps,
+ * and at speed it is 0 again and q steps: so q and r stay leveltime's quotient and remainder. And when q steps, k steps
+ * with a wrap at numpics: (q + 1 + basepic) % numpics is ((q + basepic) % numpics + 1) % numpics, since every term is
+ * 0 or more (leveltime counts up from 0; speed and numpics are 1 or more, basepic a lump's number), where C's % is the
+ * mathematical remainder. Any other leveltime (the first tic seen, a level's start, a game loaded) divides, as id's
+ * did. So the frame is id's for every leveltime an int32_t holds, 0 to 2^31 - 1, each tic or any jump. The host's
+ * -ooanimtest shows it (P_AnimTest, make hosttest). The 32-bit divide and remainder were 2.8% of DEMO1's tic on the
+ * OO-2 (docs/profile.md, "P3b's starting profile"). q itself is not kept: only r and k step. The state is a block of
+ * the zone, taken at the first frame, as the OO-2's data bank has no room for it. */
+typedef struct
+{
+    int32_t	time;		/* the leveltime last seen */
+    int		r;		/* time % speed */
+    int		k;		/* (time / speed + basepic) % numpics: the frame */
+    boolean	set;		/* time seen */
+} animat_t;
+static animat_t*	animat;	/* MAXANIMS of them */
+
+static int P_AnimFrame (anim_t* anim)
+{
+    int		i = (int)(anim - anims);
+
+    if (!animat)
+    {
+	animat = Z_Malloc (MAXANIMS * sizeof *animat, PU_STATIC, NULL);
+	memset (animat, 0, MAXANIMS * sizeof *animat);
+    }
+    if (animat[i].set && leveltime == animat[i].time + 1)
+    {
+	animat[i].time = leveltime;
+	if (++animat[i].r == anim->speed)
+	{
+	    animat[i].r = 0;
+	    if (++animat[i].k == anim->numpics)
+		animat[i].k = 0;
+	}
+    }
+    else if (!animat[i].set || leveltime != animat[i].time)
+    {
+	animat[i].time = leveltime;
+	animat[i].r = (int)(leveltime % anim->speed);
+	animat[i].k = (int)((leveltime / anim->speed + anim->basepic) % anim->numpics);
+	animat[i].set = true;
+    }
+    return animat[i].k;
+}
+
+#ifndef __OOCC__
+/* OO-2: -ooanimtest (P3b, #73; make hosttest): P_AnimFrame's frame against id's divide and remainder, for every
+ * animation, twice at each leveltime (a second call at the same time keeps the frame), over runs one after another:
+ * every leveltime from 0 past every animation's wrap, a jump on, a run up to the most an int32_t holds, a jump back as
+ * a game loaded does, and a new level's start. A difference is an I_Error; else it prints the frames compared. On the
+ * host only: the code it tests is the card's, and the card's data bank has no room for the test. */
+static void P_AnimTest (void)
+{
+    static const int32_t	run[][2] = { { 0, 4000 }, { 1000000L, 1004000L }, { 2147483647L - 4000, 2147483647L },
+					     { 1234, 5678 }, { 0, 100 } };
+    int32_t	saved = leveltime;
+    int32_t	t;
+    long	n = 0;
+    anim_t*	anim;
+    int		j, twice;
+
+    for (j = 0; j < (int)(sizeof run / sizeof run[0]); j++)
+	for (t = run[j][0]; ; t++)
+	{
+	    leveltime = t;
+	    for (anim = anims; anim < lastanim; anim++)
+		for (twice = 0; twice < 2; twice++, n++)
+		    if (P_AnimFrame (anim) != (int)((leveltime/anim->speed + anim->basepic) % anim->numpics))
+			I_Error ("P_AnimTest: animation %d at leveltime %ld: %d, id's %d", (int)(anim - anims),
+				 (long)leveltime, P_AnimFrame (anim),
+				 (int)((leveltime/anim->speed + anim->basepic) % anim->numpics));
+	    if (t == run[j][1])
+		break;
+	}
+    leveltime = saved;
+    memset (animat, 0, MAXANIMS * sizeof *animat);
+    printf ("ooanimtest: %ld frames of %d animations, as id's\n", n, (int)(lastanim - anims));
+}
+#endif
+
 void P_UpdateSpecials (void)
 {
     anim_t*	anim;
@@ -1102,9 +1195,10 @@ void P_UpdateSpecials (void)
     //	ANIMATE FLATS AND TEXTURES GLOBALLY
     for (anim = anims ; anim < lastanim ; anim++)
     {
-	/* OO-2: id's (leveltime/speed + i) % numpics, divided once an animation, then stepped with a wrap: the 32-bit
-	   divide and remainder were 3.7% of game logic's time on the OO-2 (#40) */
-	k = (int)((leveltime/anim->speed + anim->basepic) % anim->numpics);
+	/* OO-2: id's (leveltime/speed + i) % numpics, found once an animation, then stepped with a wrap: the 32-bit
+	   divide and remainder were 3.7% of game logic's time on the OO-2 (#40); and found with no divide at all on a
+	   tic of play (P_AnimFrame, P3b) */
+	k = P_AnimFrame (anim);
 	for (i=anim->basepic ; i<anim->basepic+anim->numpics ; i++)
 	{
 	    pic = anim->basepic + k;

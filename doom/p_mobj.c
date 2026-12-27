@@ -409,6 +409,73 @@ P_NightmareRespawn (mobj_t* mobj)
 }
 
 
+#ifdef __OOCC__
+/* OO-2: on the OO-2, P_MobjThinker is assembly (src/oo2/think.s, P3b #73): a mobj with no momentum, on its floor,
+ * whose state goes on this tic (its tics not 1) or never changes (-1, and no nightmare respawn to count), is done
+ * there, which is most of them every tic; any other is left untouched to id's C, below, as P_MobjThinkerC. Its
+ * common case alone, P_MobjThinkerFast, says whether it took the mobj (1: only its tics changed) or left it (0:
+ * nothing changed). The offsets it reads are checked here. */
+#include <stddef.h>
+#include <string.h>
+#define OO_AT(t, f, n)	typedef char oo_at_##t##_##f[offsetof (t, f) == (n) ? 1 : -1]
+OO_AT (thinker_t, next, 4);
+OO_AT (thinker_t, function, 8);
+OO_AT (mobj_t, z, 0x14);
+OO_AT (mobj_t, floorz, 0x35);
+OO_AT (mobj_t, momx, 0x45);
+OO_AT (mobj_t, momy, 0x49);
+OO_AT (mobj_t, momz, 0x4D);
+OO_AT (mobj_t, tics, 0x5A);
+OO_AT (mobj_t, flags, 0x60);
+typedef char oo_at_tics_size[sizeof (((mobj_t*)0)->tics) == 2 ? 1 : -1];
+typedef char oo_at_respawn_size[sizeof (respawnmonsters) == 1 ? 1 : -1];
+
+boolean P_MobjThinkerFast (mobj_t* mobj);
+void P_MobjThinkerC (mobj_t* mobj);
+extern thinker_t*	thinkmobj;	/* p_tick.c's -oothinkcheck */
+extern int	prndindex, rndindex;	/* m_random.c's */
+
+/* -oothinkcheck: the assembly's common case, then id's C on the mobj as it was, and the two must leave it the same,
+ * byte for byte, with P_Random's and M_Random's places; a mobj the assembly leaves must be untouched, and goes to id's
+ * C. Each is checked as the walk's (P_ThinkStep) */
+void* P_CheckAlloc (unsigned size);	/* p_tick.c's: the checks' block in the zone */
+
+static void P_MobjError (int n, mobj_t* mobj, int a, int c)
+{
+    I_Error ("P_MobjThinker %d: type %d tics %d, C's %d", n, mobj->type, a, c);
+}
+
+/* the cases: 1, out of turn; 2, the assembly's result not C's; 3, the assembly changed a mobj it left */
+void P_MobjThinkerCheck (mobj_t* mobj)
+{
+    static mobj_t*	save;	/* before and after, in the checks' block: the stack is small, the data bank full */
+    int			p = prndindex, r = rndindex;
+
+    if (!save)
+	save = P_CheckAlloc (2 * sizeof *save);
+    if (&mobj->thinker != thinkmobj)
+	P_MobjError (1, mobj, mobj->tics, 0);
+    thinkmobj = NULL;
+    save[0] = *mobj;
+    if (P_MobjThinkerFast (mobj))
+    {
+	save[1] = *mobj;
+	*mobj = save[0];
+	P_MobjThinkerC (mobj);
+	if (memcmp (mobj, &save[1], sizeof *mobj) || prndindex != p || rndindex != r)
+	    P_MobjError (2, mobj, save[1].tics, mobj->tics);
+    }
+    else
+    {
+	if (memcmp (mobj, &save[0], sizeof *mobj))
+	    P_MobjError (3, mobj, mobj->tics, save[0].tics);
+	P_MobjThinkerC (mobj);
+    }
+}
+
+#define P_MobjThinker	P_MobjThinkerC
+#endif
+
 //
 // P_MobjThinker
 //
@@ -471,6 +538,9 @@ void P_MobjThinker (mobj_t* mobj)
     }
 
 }
+#ifdef __OOCC__
+#undef P_MobjThinker
+#endif
 
 
 //

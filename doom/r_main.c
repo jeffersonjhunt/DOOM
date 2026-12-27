@@ -154,6 +154,12 @@ R_AddPointToBox
 	box[BOXTOP] = y;
 }
 
+#ifdef __OOCC__
+/* OO-2: on the OO-2, R_PointOnSide and R_PointInSubsector are assembly (src/oo2/point.s, P3b #73). id's C, below, is
+ * their reference, as R_PointOnSideC and R_PointInSubsectorC */
+#define R_PointOnSide		R_PointOnSideC
+#define R_PointInSubsector	R_PointInSubsectorC
+#endif
 
 //
 // R_PointOnSide
@@ -843,6 +849,74 @@ R_PointInSubsector
 	
     return &subsectors[nodenum & ~NF_SUBSECTOR];
 }
+
+#ifdef __OOCC__
+#undef R_PointOnSide
+#undef R_PointInSubsector
+#include "m_argv.h"
+#include "i_system.h"
+
+/* OO-2: -oopointcheck (P3b, #73): every call of the assembly's R_PointOnSide and R_PointInSubsector goes to these
+ * (point.s tests oopoint, -1 until it is read here), which run the assembly and then id's C, and stop DOOM on a
+ * difference: R_Point 1, a side; 2, a side on R_PointInSubsector's walk, node by node as id's walks; 3, its
+ * subsector. Without the option they only read it, once. */
+int		oopoint = -1;
+
+int R_PointOnSideA (fixed_t x, fixed_t y, node_t* node);
+subsector_t* R_PointInSubsectorA (fixed_t x, fixed_t y);
+void P_CheckSame (int check);	/* p_tick.c's */
+
+static void R_PointOptions (void)
+{
+    if (oopoint < 0)
+	oopoint = M_CheckParm ("-oopointcheck") != 0;
+}
+
+static void R_PointError (int n, fixed_t x, fixed_t y, int at, int a, int c)
+{
+    I_Error ("R_Point %d: %lx %lx at %d: %d, C's %d", n, (long)x, (long)y, at, a, c);
+}
+
+int R_PointOnSideCheck (fixed_t x, fixed_t y, node_t* node)
+{
+    int		a, c;
+
+    R_PointOptions ();
+    a = R_PointOnSideA (x, y, node);
+    if (!oopoint)
+	return a;
+    c = R_PointOnSideC (x, y, node);
+    if (a != c)
+	R_PointError (1, x, y, (int)(node - nodes), a, c);
+    P_CheckSame (1);
+    return a;
+}
+
+subsector_t* R_PointInSubsectorCheck (fixed_t x, fixed_t y)
+{
+    subsector_t*	a;
+    subsector_t*	c;
+    node_t*		node;
+    int			n, side;
+
+    R_PointOptions ();
+    a = R_PointInSubsectorA (x, y);
+    if (!oopoint)
+	return a;
+    for (n = numnodes - 1; numnodes && !(n & NF_SUBSECTOR); n = node->children[side])
+    {
+	node = &nodes[n];
+	side = R_PointOnSideC (x, y, node);
+	if (R_PointOnSideA (x, y, node) != side)
+	    R_PointError (2, x, y, n, !side, side);
+    }
+    c = R_PointInSubsectorC (x, y);
+    if (a != c)
+	R_PointError (3, x, y, 0, (int)(a - subsectors), (int)(c - subsectors));
+    P_CheckSame (1);
+    return a;
+}
+#endif
 
 
 

@@ -371,6 +371,23 @@ boolean PIT_CheckThing (mobj_t* thing)
 //  speciallines[]
 //  numspeciallines
 //
+#ifdef __OOCC__
+/* OO-2: on the OO-2, P_CheckPosition is assembly (src/oo2/blocks.s, P3b #73). id's C, below, is its reference, as
+ * P_CheckPositionC. The offsets the assembly reads are checked here. */
+#include <stddef.h>
+#define OO_AT(t, f, n)	typedef char oo_at_##t##_##f[offsetof (t, f) == (n) ? 1 : -1]
+OO_AT (mobj_t, radius, 0x3D);
+OO_AT (mobj_t, flags, 0x60);
+OO_AT (line_t, validcount, 0x33);
+OO_AT (subsector_t, sector, 0);
+OO_AT (sector_t, floorheight, 0);
+OO_AT (sector_t, ceilingheight, 4);
+typedef char oo_at_numspechit[sizeof (numspechit) == 2 ? 1 : -1];
+typedef char oo_at_tmflags[sizeof (tmflags) == 4 ? 1 : -1];
+typedef char oo_at_linelog[LINELOG == 6 ? 1 : -1];	/* blocks.s's LINELOG: a line is 64 bytes (r_state.h) */
+
+#define P_CheckPosition	P_CheckPositionC
+#endif
 boolean
 P_CheckPosition
 ( mobj_t*	thing,
@@ -440,6 +457,10 @@ P_CheckPosition
 
     return true;
 }
+
+#ifdef __OOCC__
+#undef P_CheckPosition
+#endif
 
 
 //
