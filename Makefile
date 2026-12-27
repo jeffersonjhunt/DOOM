@@ -73,8 +73,9 @@ OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/
 	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c host/i_savetest.c \
 	src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
-# p_sight.c's; the logic's (P3b): the thinkers' walk, with p_tick.c's and p_mobj.c's; a point's subsector, with r_main.c's
-OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s src/oo2/think.s src/oo2/point.s
+# p_sight.c's; the logic's (P3b): the thinkers' walk, with p_tick.c's and p_mobj.c's; a point's subsector, with r_main.c's;
+# a block's lines and P_CheckPosition, with p_maputl.c's and p_map.c's
+OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s src/oo2/think.s src/oo2/point.s src/oo2/blocks.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
 # printf and vprintf go to src/oo2/oosay.c, which copies what they print to COM1 (OODOS 2.13, #41)
 OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -Ihost \

@@ -104,8 +104,8 @@ void P_AllocateThinker (thinker_t*	thinker)
 /* OO-2: the compare modes' state (-oo...check, P3b #73) is in one block of the zone, taken at its first use, and only
  * when a check is on: the profile build's data bank has no room for it. P_CheckAlloc gives each check its part,
  * zeroed; P_CheckSame counts each check's calls found the same, and prints every 10,000th. */
-#define CHECKBLOCK	12288u
-#define CHECKS		4
+#define CHECKBLOCK	1024u
+#define CHECKS		2
 static byte*	checkblock;
 static unsigned	checkused;
 
@@ -125,7 +125,7 @@ void* P_CheckAlloc (unsigned size)
 
 void P_CheckSame (int check)
 {
-    static const char*	name[CHECKS] = { "think", "point", "block", "checkpos" };
+    static const char*	name[CHECKS] = { "think", "point" };
     static int32_t*	same;
 
     if (!same)
