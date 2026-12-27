@@ -73,8 +73,8 @@ OO2SRC   := $(GAMESRC) doom/i_main.c src/oo2/i_system.c src/oo2/i_net.c src/oo2/
 	src/oo2/oosay.c src/oo2/i_input.c src/oo2/i_video.c src/oo2/i_sound.c host/i_video_host.c host/i_savetest.c \
 	src/port/oodata.c
 # The port's own assembly (D3): FixedMul and FixedDiv, with m_fixed.c's C as their reference; P_DivlineSide, with
-# p_sight.c's
-OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s
+# p_sight.c's; the logic's (P3b): the thinkers' walk, with p_tick.c's and p_mobj.c's
+OO2OWN   := src/oo2/fixed.s src/oo2/sight.s src/oo2/draw.s src/oo2/think.s
 OO2ASM   := $(addprefix $(B)/oo2/,$(notdir $(OO2SRC:.c=.s))) $(OO2OWN)
 # printf and vprintf go to src/oo2/oosay.c, which copies what they print to COM1 (OODOS 2.13, #41)
 OO2FLAGS := -t oodos -O -DNORMALUNIX -DOO_STACKSIZE=$(STACK)UL -Idoom -Isrc/compat -Isrc/port -Isrc/oo2 -Ihost \
@@ -397,6 +397,21 @@ demotest: $(B)/doom.img $(B)/host/doom $(B)/host/title.log $(B)/goldens/demo1.su
 	@for t in smoke1 smoke2 smoke3; do \
 		echo "$$t: $$(tr -d '\r' < $(B)/$$t.log | grep -a 'bytes below main')"; done
 
+# The logic's assembly against id's C on the card (P3b, #73): each demo without drawing with every compare mode on
+# (COMPARE; -oothinkcheck: the thinkers' walk and P_MobjThinker), its tic lines against the goldens. A compare stops
+# DOOM at the first difference ("Error: P_..."). By hand, for each routine (make comparetest), as a demo takes minutes.
+COMPARE := -oothinkcheck
+comparetest: $(B)/doom.img $(B)/goldens/demo1.sum
+	@for d in 1 2 3; do \
+		echo "== demo$$d: $(COMPARE)"; \
+		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" \
+			"usb DOOM -timedemo demo$$d -nodraw -oosum $(COMPARE)\\r" "wait realtics" "wait above)" > $(B)/compare$$d.test; \
+		$(OO2SDK)/bin/oo2-test --timeout 3600 --transcript $(B)/compare$$d.log $(B)/doom.img $(B)/compare$$d.test \
+			|| exit 1; \
+		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/compare$$d.log || exit 1; \
+		tr -d '\r' < $(B)/compare$$d.log | grep -a -o 'oo[a-z]* [0-9]* the same' | tail -3; \
+	done
+
 # D10's Done line (#15): on the card, tools/mkdemo.py's E1M2 run (OOE1M2.LMP, beside DOOM.APP) played and saved at
 # tic line SAVEAT, then played again from that save (-ooloadat) to the demo's end, in one boot; both runs' tic lines
 # against the host build saving at the same tic (tools/savetest.py --card), the second from the save's tic on. DOOM
@@ -541,6 +556,6 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full profile profile-e3 profile-draw \
+.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full comparetest profile profile-e3 profile-draw \
 	scene-e1m1 scene-demo1 scene-e3 \
 	host goldens hosttest savetest cardsavetest settingstest oocheck proftest clean
