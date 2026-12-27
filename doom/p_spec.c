@@ -1099,7 +1099,7 @@ int32_t		levelTimeCount;	/* OO-2: 32 bits where an int is 16 */
  * 0 or more (leveltime counts up from 0; speed and numpics are 1 or more, basepic a lump's number), where C's % is the
  * mathematical remainder. Any other leveltime (the first tic seen, a level's start, a game loaded) divides, as id's
  * did. So the frame is id's for every leveltime an int32_t holds, 0 to 2^31 - 1, each tic or any jump. The host's
- * -ooanimtest shows it (P_AnimTest, make hosttest). The 32-bit divide and remainder were 2.7% of DEMO1's tic on the
+ * -ooanimtest shows it (P_AnimTest, make hosttest). The 32-bit divide and remainder were 2.8% of DEMO1's tic on the
  * OO-2 (docs/profile.md, "P3b's starting profile"). q itself is not kept: only r and k step. The state is a block of
  * the zone, taken at the first frame, as the OO-2's data bank has no room for it. */
 typedef struct

@@ -424,7 +424,7 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     (`src/oo2/point.s`), `P_BlockLinesIterator` and `P_CheckPosition` (`src/oo2/blocks.s`). `P_UpdateSpecials`
     steps its animations rather than divide, in C, exact at every leveltime (findings §34).
   - `PIT_CheckThing`, `P_BlockThingsIterator` and `PIT_CheckLine` stay id's C: about 3% of DEMO1's tic at twice the
-    speed, nothing in E3M6 (the owner, 2026-12-27, #73: "as recommended").
+    speed, next to nothing in E3M6 (the owner, 2026-12-27, #73: "as recommended").
   - **The tests:** each routine shown by a planted fault the demos or `-ooanimtest` caught; `-oothinkcheck` and
     `-oopointcheck` kept for `make comparetest`, by hand (docs/BUILD.md). The blockmap's compare mode was dropped
     after two bugs in the check itself (the owner, 2026-12-27, #73; findings §34).

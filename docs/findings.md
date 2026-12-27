@@ -1103,7 +1103,7 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
     (`doom/p_map.c`). Every offset the assembly reads is checked by an `OO_AT` typedef in the C when it compiles.
   - **`P_UpdateSpecials`' animations** are stepped rather than divided, in C (below).
 - **What stays id's C:** `PIT_CheckThing`, `P_BlockThingsIterator` and `PIT_CheckLine`, about 62 k cycles of DEMO1's
-  tic at the start, 31 k at twice the speed, 3% of the tic, and nothing in E3M6's fight (the owner, 2026-12-27, #73:
+  tic at the start, 31 k at twice the speed, 3% of the tic, and 4 samples (about 1 k at twice the speed) in E3M6's fight (the owner, 2026-12-27, #73:
   "as recommended"; requirements.md, "The port's own work").
 - **The gain** (profile.md, "P3b's figures"): DEMO1's tic from 1.197 M cycles to 0.992 M, 17.1% off; E3M6's from 1.125
   M to 1.029 M, 8.5%. The thinkers are 2.0 times faster, the point routines 3.5, the blockmap's routines 2.1 and the
@@ -1128,7 +1128,14 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   assembly and stopping DOOM on the first difference (`Error: P_RunThinkers`, `P_MobjThinker`, `R_Point`). Their
   state is one block of the zone, as the profile build's data bank had no room for it. They run by hand, `make
   comparetest` (all three demos with both checks, about 32 minutes here), not in the gate (BUILD.md). All three
-  demos passed it, about a million thinker steps among them.
+  demos passed it, about 2.1 million thinker steps among them (DEMO3 alone a million).
+- **The nightmare respawn's branch is checked by hand:** no demo runs with `respawnmonsters` on, so the fast path's
+  test for a monster's corpse (tics -1) at nightmare goes to id's C in none of them. One run of `-oothinkcheck` on the
+  card covers it: tools/mkdemo.py's E1M2 run of 3,000 tics with its header's skill byte made 4 (nightmare, `-skill 5`),
+  a scratch demo not committed. It passed on 12109fe's code (e18e991's, and the checks' shrunk zone block since
+  a7db3c4): 800,000 thinker steps the same, and its 3,000 tics match the host build's (`tools/demosum.py --logic`). The branch made to ignore
+  `respawnmonsters` was caught at `Error: P_M` (the thinker check's message) after 50,000 steps, and taken out. `-oopointcheck` last ran,
+  in `make comparetest`, on 98818c8's code, before the block shrank.
 - **The faults planted,** each caught and then taken out (the binary after was the clean one's):
   - `think.s`: a compare against 1 made 2: `comparetest` stopped at `Error: P_`.
   - `point.s`: a side's branch to 1 made a branch to 0: `comparetest` stopped at `Error: R_`.

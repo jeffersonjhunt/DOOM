@@ -494,7 +494,9 @@ a few samples of P2's: `P_CrossBSPNode` 619 (P2 618), `P_MobjThinker` 174 (172),
 ### The logic's candidates, ranked
 
 Each routine's cycles a tic are its samples times the machine time between two, over the tics; an oocc helper's
-samples are its caller's (`n816_mul16` and `n816_smod32`, by `tools/ooprof.py`'s caller reading). A sample is
+samples are its caller's (`n816_mul16` and `n816_smod32`, by `tools/ooprof.py`'s caller reading): a routine's
+samples are its own and those of every helper read as called from it, the one rule for this table and the next
+section's. A sample is
 0.05% of DEMO1's tic and 0.05% of E3M6's, so a figure under about 1% is rough. "At 2×" is half the routine's cycles
 a tic, the plan's estimate (requirements.md, "The port's own work").
 
@@ -503,22 +505,22 @@ a tic, the plan's estimate (requirements.md, "The port's own work").
 | `P_MobjThinker` | 174 | 104.1 k | 8.7% | 249.2 | 418 | 52.0 k | 222 | 129.7 k | 11.5% | 304.1 | 64.9 k |
 | `P_RunThinkers` (with its `n816_smod32`) | 118 | 70.6 k | 5.9% | 1 | 70,574 | 35.3 k | 127 | 74.2 k | 6.6% | 1 | 37.1 k |
 | `R_PointInSubsector` (with its `n816_mul16`) | 99 | 59.2 k | 4.9% | 15.6 | 3,796 | 29.6 k | 11 | 6.4 k | 0.6% | 1.3 | 3.2 k |
-| `P_BlockLinesIterator` (with its `n816_smod32`) | 75 | 44.9 k | 3.7% | 16.8 | 2,670 | 22.4 k | 6 | 3.5 k | 0.3% | 3.2 | 1.8 k |
-| `P_CheckPosition` | 62 | 37.1 k | 3.1% | 9.6 | 3,863 | 18.5 k | 0 | 0 | 0% | 0.6 | 0 |
+| `P_BlockLinesIterator` (with its helpers) | 77 | 46.1 k | 3.8% | 16.8 | 2,741 | 23.0 k | 6 | 3.5 k | 0.3% | 3.2 | 1.8 k |
+| `P_CheckPosition` | 62 | 37.1 k | 3.1% | 9.6 | 3,863 | 18.5 k | 3 | 1.8 k | 0.2% | 0.6 | 0.9 k |
 | `R_PointOnSide` | 60 | 35.9 k | 3.0% | 136.7 | 263 | 17.9 k | 18 | 10.5 k | 0.9% | 14.1 | 5.3 k |
-| `PIT_CheckThing` | 43 | 25.7 k | 2.1% | 36.0 | 714 | 12.9 k | 0 | 0 | 0% | 0.7 | 0 |
-| `P_BlockThingsIterator` (with its helpers) | 34 | 20.3 k | 1.7% | 34.1 | 596 | 10.2 k | 0 | 0 | 0% | 3.8 | 0 |
+| `PIT_CheckThing` | 43 | 25.7 k | 2.1% | 36.0 | 714 | 12.9 k | 2 | 1.2 k | 0.1% | 0.7 | 0.6 k |
+| `P_BlockThingsIterator` (with its helpers) | 34 | 20.3 k | 1.7% | 34.1 | 596 | 10.2 k | 2 | 1.2 k | 0.1% | 3.8 | 0.6 k |
 | `PIT_CheckLine` | 26 | 15.6 k | 1.3% | 66.6 | 233 | 7.8 k | 0 | 0 | 0% | 0.6 | 0 |
-| **The nine** | **691** | **413.3 k** | **34.5%** | | | **206.6 k** | **384** | **224.4 k** | **19.9%** | | **112.2 k** |
+| **The nine** | **693** | **414.5 k** | **34.6%** | | | **207.2 k** | **391** | **228.5 k** | **20.3%** | | **114.3 k** |
 
 - **At twice the C's speed the nine take 0.207 M cycles off DEMO1's tic** (17.3% of it), against P2's 0.19 M (660
-  samples then, 691 now: the helpers are counted with their callers here); **0.112 M off E3M6's** (10.0%).
+  samples then, 693 now: the helpers are counted with their callers here); **0.114 M off E3M6's** (10.2%).
 - **E3M6's fight is sight's:** its monsters mostly look (`A_Look` 12.2 calls a tic, `A_Chase` 0.1), so movement and
   the blockmap hardly run, and the thinkers and sight are most of the tic.
 - **The sight check, in assembly already** (`src/oo2/sight.s`), is still the largest part of both: `P_CrossBSPNode`
   619 samples in DEMO1 (30.9%) and 738 in E3M6 (38.3%); with `P_CheckSight`, its `pnum` multiply, `P_SightOpening`
   and `P_InterceptVector2`, 709 (35.4%, 0.42 M) and 895 (46.5%, 0.52 M), before their `FixedMul` and `FixedDiv`.
-- **Others worth a look:** `P_UpdateSpecials` with its divide and modulo helpers, 55 samples in DEMO1 (2.7%) and 57 in
+- **Others worth a look:** `P_UpdateSpecials` with its divide and modulo helpers, 57 samples in DEMO1 (2.8%) and 57 in
   E3M6 (3.0%): `leveltime / anim->speed` and `% anim->numpics` each tic for each animation, a C change rather than
   assembly; `P_SetMobjState` with its multiply, 30 (1.5%) and 32 (1.7%); `P_LookForPlayers` 30 and 29;
   `P_PointOnDivlineSide` 25 in DEMO1; `P_SetThingPosition` 23 in DEMO1.
@@ -675,7 +677,7 @@ animations stepped rather than divided, in C (findings §34). `PIT_CheckThing`, 
   start), left out. The 1,760 left, over 35 tics, are E3M6's tic. The same rule applied to the start's samples gives
   the start's 5,564 and 1,925 again.
 - **A group's samples** are its routines', in C or assembly (a fast path's own labels and the C it falls back to,
-  `P_MobjThinkerC` and the rest), with the oocc helpers they call.
+  `P_MobjThinkerC` and the rest), with the oocc helpers read as called from them: the starting profile's rule.
 
 ### The tic
 
@@ -694,23 +696,23 @@ Cycles a tic (samples in brackets), and how many times faster than at the start:
 
 | Routine | DEMO1, start | DEMO1, end | faster | E3M6, start | E3M6, end | faster |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `P_RunThinkers`, `P_MobjThinker` | 173.4 k (290) | 86.1 k (144) | 2.0× | 201.0 k (344) | 101.7 k (174) | 2.0× |
+| `P_RunThinkers`, `P_MobjThinker` | 174.6 k (292) | 86.1 k (144) | 2.0× | 204.0 k (349) | 101.7 k (174) | 2.0× |
 | `R_PointOnSide`, `R_PointInSubsector` | 95.1 k (159) | 27.5 k (46) | 3.5× | 16.9 k (29) | 4.1 k (7) | (4×) |
 | `P_BlockLinesIterator`, `P_CheckPosition` | 83.1 k (139) | 38.9 k (65) | 2.1× | 5.3 k (9) | 1.2 k (2) | (4×) |
 | `P_UpdateSpecials` | 34.1 k (57) | 16.7 k (28) | 2.0× | 33.3 k (57) | 16.9 k (29) | 2.0× |
-| **The four** | **385.7 k (645)** | **169.2 k (283)** | **2.3×** | **256.5 k (439)** | **123.9 k (212)** | **2.1×** |
+| **The four** | **387.0 k (647)** | **169.2 k (283)** | **2.3×** | **259.5 k (444)** | **123.9 k (212)** | **2.1×** |
 
 - **Good to about ±15%** for a group, from the sampling alone: a sample is one in 1,658-2,002, and code that
   didn't change moves by as much between runs. Step b's run, with the blockmap's routines and the animations still id's C, gave them 156 and
   68 samples (93.3 k and 40.7 k), against the start's 139 and 57; and the sight walk, unchanged, is 558 samples at the
   end against 619 at the start in DEMO1 (771 against 738 in E3M6). E3M6's point and blockmap figures, under 30
   samples, are rough: their "faster" is in brackets.
-- **The four took 0.217 M off DEMO1's tic, and the tic fell 0.205 M;** in E3M6, 0.133 M and 0.096 M. The rest is the
+- **The four took 0.218 M off DEMO1's tic, and the tic fell 0.205 M;** in E3M6, 0.136 M and 0.096 M. The rest is the
   noise above, most of it the sight walk's.
 - **What was left in C:** `P_MobjThinkerC`, the fallback for a mobj that moves, falls or changes state this tic, is 14
   samples of the end's DEMO1 and 23 of E3M6's; the other fallbacks have none. `PIT_CheckThing`,
   `P_BlockThingsIterator` and `PIT_CheckLine` are 34, 35 and 24 samples of the end's DEMO1 (55.6 k cycles a tic,
-  start 61.6 k), and 0, 3 and 0 in E3M6.
+  start 61.6 k), and 0, 3 and 0 in E3M6's (1.8 k; start 2, 2 and 0, 2.3 k).
 
 ## The trial on SDK 0.3.0
 

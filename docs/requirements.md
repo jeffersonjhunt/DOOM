@@ -431,13 +431,13 @@ are not counted. Each is for the owner to take or leave.
   33%, at 2× (the stack's) to 4× from what assembly gave elsewhere (findings §16, §22, §24), 0.19 M (0.28 at 4×) off
   DEMO1's tic. **As measured** (profile.md, "P3b's figures"), DEMO1's tic went from 1.197 M cycles to **0.992 M,
   0.205 M off (17.1%)**, and E3M6's from 1.125 M to **1.029 M, 0.096 M off (8.5%)**:
-  - **In assembly:** the thinkers, 2.0 times faster than id's C (173 k cycles a tic to 86 k in DEMO1); the point
+  - **In assembly:** the thinkers, 2.0 times faster than id's C (175 k cycles a tic to 86 k in DEMO1); the point
     routines, 3.5 times (95 k to 28 k); `P_BlockLinesIterator` and `P_CheckPosition`, 2.1 times (83 k to 39 k). And
-    `P_UpdateSpecials`, found to be 2.7% of the tic at P3b's start, steps its animations rather than divide, in C:
+    `P_UpdateSpecials`, found to be 2.8% of the tic at P3b's start, steps its animations rather than divide, in C:
     2.0 times (34 k to 17 k). Each figure is good to about ±15% (findings §34).
   - **Left in id's C:** `PIT_CheckThing`, `P_BlockThingsIterator` and `PIT_CheckLine`, 62 k cycles of DEMO1's tic at
-    P3b's start. At twice the speed they would have taken about 31 k more off, 3% of the tic, and nothing in E3M6's
-    fight, where they hardly run. They were left out for that (the owner, 2026-12-27, #73: "as recommended"):
+    P3b's start. At twice the speed they would have taken about 31 k more off, 3% of the tic, and about 1 k in E3M6's
+    fight (4 samples), where they hardly run. They were left out for that (the owner, 2026-12-27, #73: "as recommended"):
     `PIT_CheckThing` picks things up and does damage, so it is the hardest to show exact, and the check that tried to
     replay it was what failed (findings §34).
   - **The frame rate today** moves little: the logic is one tic of a frame of 10 M cycles or more. By the
@@ -447,7 +447,10 @@ are not counted. Each is for the owner to take or leave.
     E3M6's, so their figures stand (not re-ranked here).
   - **For X6, the logic on its own CPU (M3):** there the logic's tic is the game's speed. A 65816 at 10.23 MHz has
     0.292 M cycles a tic at 35 tics a second; DEMO1's tic of 0.992 M runs at **10.3 tics a second** on a CPU of its
-    own (8.5 at P3b's start), and E3M6's at 9.9 (9.1), each still about 3.4-3.5 times short of 35. The frame's CPU
+    own (8.5 at P3b's start), and E3M6's at 9.9 (9.1), each still about 3.4-3.5 times short of 35. These rest on the
+    sampled tic (`make profile` and `make profile-e3`), whose E3M6 figure still holds about 0.16 M of `-oosum`'s tic
+    lines' printing; the "3.2 times the CPU" elsewhere rests on the drawn scenes' `G_Ticker` (P1's 1.147 M and
+    1.018 M) less the measured gain, 0.942 M and 0.922 M against 0.292 M. The frame's CPU
     keeps the 1.0 frames a second above, so with two CPUs the frame, not the logic, sets the frame rate until
     the rendering is about ten times faster; the logic's own rate sets how fast the game's time runs. What is left
     of the logic is mostly the sight walk, in assembly already (558 of DEMO1's 1,658 samples), which M5 would take.
@@ -495,7 +498,7 @@ a smaller view with floors and ceilings left untextured; and it didn't keep id's
 - **What the port can do itself:** the span drawer and the logic's hot paths in assembly, both done (P3, #73). The
   estimate took DEMO1 from 0.48 to 0.95 frames a second (0.86 in E1M1, 0.64 in E3M6), and its logic from 3.9 to 3.3
   times the CPU (3.0 at 4×). **As measured, DEMO1 goes to about 1.02 frames a second** (0.95 in E1M1, 0.66 in E3M6),
-  and its logic to 3.2 times the CPU (3.2 in E3M6). "Other" is split: it is the music's feeding, which A5 takes away
+  and its logic to 3.2 times the CPU (3.2 in E3M6; the scenes' `G_Ticker` less the measured gain). "Other" is split: it is the music's feeding, which A5 takes away
   ("The port's own work").
 - **What it needs of the platform:** the video card's tiers (V6-V12, and the new V13), the OO-AP (M1, and the
   new M5-M8), oocc (C4) and OODOS (F5). With all of them on the port's work, DEMO1 makes **10.5 frames a second

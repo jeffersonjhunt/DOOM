@@ -384,6 +384,7 @@ OO_AT (sector_t, floorheight, 0);
 OO_AT (sector_t, ceilingheight, 4);
 typedef char oo_at_numspechit[sizeof (numspechit) == 2 ? 1 : -1];
 typedef char oo_at_tmflags[sizeof (tmflags) == 4 ? 1 : -1];
+typedef char oo_at_linelog[LINELOG == 6 ? 1 : -1];	/* blocks.s's LINELOG: a line is 64 bytes (r_state.h) */
 
 #define P_CheckPosition	P_CheckPositionC
 #endif
