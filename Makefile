@@ -495,7 +495,8 @@ $(B)/goldens/demo1.sum: tools/ref/goldens.sh tools/ref/REF tools/ref/ref.patch t
 	tools/ref/goldens.sh $(REF) $(WAD) $(B)/goldens
 
 # The three demos on the host build, each compared with the goldens on every tic. And (#61) the animated textures and
-# flats: as many set up as id's animdefs table and the WAD give (tools/animcount.py).
+# flats: as many set up as id's animdefs table and the WAD give (tools/animcount.py). And (P3b) their frames, found with
+# no divide, against id's divide over every wrap, large leveltimes and jumps (p_spec.c's P_AnimTest).
 hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log tools/animcount.py
 	@mkdir -p $(B)/host/wad
 	@ln -sf $(abspath $(WAD)) $(B)/host/wad/doom.wad
@@ -518,6 +519,8 @@ hosttest: $(B)/host/doom $(B)/goldens/demo1.sum $(OOWAD) $(B)/host/title.log too
 	@echo "== the animations"; HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) $(B)/host/doom \
 		-ooanims -ooquit 1 > $(B)/host/anims.log 2>&1; \
 		python3 -I tools/animcount.py doom/p_spec.c $(B)/host/anims.log $(WAD) $(OOWAD)
+	@echo "== the animations' frames"; t=$$(HOME=$(abspath $(B)/host) DOOMWADDIR=$(abspath $(B)/host/wad) \
+		$(B)/host/doom -ooanimtest -ooquit 1 2>&1 | grep '^ooanimtest: '); echo "$$t"; test -n "$$t"
 
 # Saves (D10, #15): a game saved and loaded plays on exactly as it would have, tic for tic, on the host build and on
 # it built with a 1 KB save buffer, so each save is written and read in many pieces (tools/savetest.py): E1M2 by
