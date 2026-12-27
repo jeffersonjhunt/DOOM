@@ -1078,3 +1078,85 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   and none drawn by anything else. The frame before the fix was the uninstrumented build's, byte for byte.
 - **What it gains:** low detail's spans draw half the steps: 996 cycles a pixel to 507 in C, and 210 to 112 in the
   assembly (§32).
+
+## 34. The logic's hot paths in assembly (P3b, #73)
+
+- **What is assembly,** to oocc's LARGE convention, each with id's C kept beside it as its reference and as the path
+  for every case the assembly doesn't take:
+  - **`P_RunThinkers` and `P_MobjThinker`** (`src/oo2/think.s`): the walk is id's, from `thinkercap.next` to
+    `thinkercap`, freeing a thinker whose function is -1 and reading the next after the call. A mobj's thinker is
+    taken in the walk with no call; any other function is called as oocc calls through a pointer. `P_MobjThinker`
+    takes the common case: no momentum and no lost soul's flight, on its floor with no momentum up or down, and its
+    tics neither 1 (a new state) nor -1, or -1 when no nightmare respawn is counted. Anything else goes to id's C,
+    `P_MobjThinkerC` (`doom/p_mobj.c`), with nothing changed, so the slow cases are id's exactly. id's walk is kept as
+    `P_RunThinkersC` (`doom/p_tick.c`).
+  - **`R_PointOnSide` and `R_PointInSubsector`** (`src/oo2/point.s`): id's side test, the axis cases, the sign test,
+    then the two `FixedMul`s; the walk down the nodes finds a node at 52 n bytes and a subsector at 8 n by shifts and
+    adds, where the C called oocc's multiply. id's C is kept as `R_PointOnSideC` and `R_PointInSubsectorC`
+    (`doom/r_main.c`).
+  - **`P_BlockLinesIterator` and `P_CheckPosition`** (`src/oo2/blocks.s`): the block's bounds as unsigned compares,
+    the blockmap's offset by a 16-bit multiply of shifts and adds, a line's address in its bank as `lines + (n << 6)`
+    (§4: a line is padded to 64 bytes), `validcount` checked and marked, and the function called through a pointer.
+    `P_CheckPosition` sets the `tm` globals and the box, finds the subsector, and walks the blocks as id's does,
+    calling id's `P_BlockThingsIterator` with `PIT_CheckThing` and its own `P_BlockLinesIterator` with
+    `PIT_CheckLine`. id's C is kept as `P_BlockLinesIteratorC` (`doom/p_maputl.c`) and `P_CheckPositionC`
+    (`doom/p_map.c`). Every offset the assembly reads is checked by an `OO_AT` typedef in the C when it compiles.
+  - **`P_UpdateSpecials`' animations** are stepped rather than divided, in C (below).
+- **What stays id's C:** `PIT_CheckThing`, `P_BlockThingsIterator` and `PIT_CheckLine`, about 62 k cycles of DEMO1's
+  tic at the start, 31 k at twice the speed, 3% of the tic, and nothing in E3M6's fight (the owner, 2026-12-27, #73:
+  "as recommended"; requirements.md, "The port's own work").
+- **The gain** (profile.md, "P3b's figures"): DEMO1's tic from 1.197 M cycles to 0.992 M, 17.1% off; E3M6's from 1.125
+  M to 1.029 M, 8.5%. The thinkers are 2.0 times faster, the point routines 3.5, the blockmap's routines 2.1 and the
+  animations 2.0, in DEMO1.
+
+### How each is shown to be id's
+
+- **The owner's ruling** (2026-12-27, #73): a routine's proof is a planted fault caught by the existing tests; a
+  compare mode is written only when that can't be shown, and the owner is asked first. The demos syncing on the card
+  is already the proof the logic works (CLAUDE.md, "What verify means here"): a routine whose every result a demo
+  depends on is shown by a fault the demos catch.
+- **How it came to that:** the first two steps were written with compare modes, and step c's, `-ooblockcheck`, which
+  ran id's C after the assembly on every `P_CheckPosition` and compared the two, failed twice on bugs in the check,
+  not in the assembly:
+  1. **`validcount` stepped twice:** C's replay started from the assembly's end, without `validcount` put back, and
+     stepped it again, so the two noted counts always differed by 1. Fixed (put back before the replay), then:
+  2. **A pickup between the two:** at DEMO3's tic 3000 the player's `PIT_CheckThing` picked up an item in the
+     assembly's pass, which changed the player's flags before C's replay read them. A check that replays a routine
+     with side effects has to undo them first, which is more code to check than the routine.
+  The owner then ruled the check out of scope, and it was taken out.
+- **What is kept:** `-oothinkcheck` and `-oopointcheck`, written before the ruling, each running id's C beside the
+  assembly and stopping DOOM on the first difference (`Error: P_RunThinkers`, `P_MobjThinker`, `R_Point`). Their
+  state is one block of the zone, as the profile build's data bank had no room for it. They run by hand, `make
+  comparetest` (all three demos with both checks, about 32 minutes here), not in the gate (BUILD.md). All three
+  demos passed it, about a million thinker steps among them.
+- **The faults planted,** each caught and then taken out (the binary after was the clean one's):
+  - `think.s`: a compare against 1 made 2: `comparetest` stopped at `Error: P_`.
+  - `point.s`: a side's branch to 1 made a branch to 0: `comparetest` stopped at `Error: R_`.
+  - `blocks.s`: `P_CheckPosition`'s upper block bound for the things made the box's own, without `MAXRADIUS`: DEMO1 out of sync at tic 335;
+    `P_BlockLinesIterator` going on when the line's function says stop: DEMO1 out of sync at tic 108 (`make
+    demotest`).
+  - `P_UpdateSpecials`: a wrap to 1 rather than 0: `-ooanimtest` stopped at `P_AnimTest: animation 3 at leveltime 8:
+    1, id's 0`.
+
+### `P_UpdateSpecials` without a divide
+
+- **id's frame** for an animation is `(leveltime / speed + i) % numpics`. #40 found it once an animation and stepped
+  it over the pictures; P3b takes the divide out of a tic of play too.
+- **Why it is exact:** each animation keeps the last leveltime seen, its remainder `r = leveltime % speed`, and its
+  frame `k = (leveltime / speed + basepic) % numpics`. At leveltime one more than the last, as each tic of play is
+  (`P_Ticker`), r steps, and at speed it goes to 0 and the quotient steps: so r stays the remainder. When the quotient
+  steps, k steps with a wrap at numpics, since `(q + 1 + b) % n` is `((q + b) % n + 1) % n` when every term is 0 or
+  more: leveltime counts up from 0, speed and numpics are 1 or more, basepic is a lump's number, so C's `%` is the
+  mathematical remainder. Any other leveltime (the first seen, a level's start, a game loaded) divides, as id's did.
+  So the frame is id's at every leveltime an `int32_t` holds, each tic or after any jump.
+- **The test:** `-ooanimtest`, on the host only (the card's data bank has no room for it), in `make hosttest`:
+  every animation, twice at each leveltime, over 0-4,000, 1,000,000-1,004,000, the last 4,000 an `int32_t` holds, a
+  jump back to 1,234-5,678 as a game loaded does, and 0-100 as a new level: 430,274 frames of 13 animations, as id's.
+  The code it runs is the card's C.
+
+### "Other" is the music's feeding
+
+P3b's start split P1's "other" (profile.md, "P1's "other", split"): 88-97% of it is the music's feeding, the
+synchronous 128 KB `SND_FLOAD`s the card's stream asks for: 55.1 of E1M1's 58.3 ms a frame, 20.8 of DEMO1's 23.6 and
+90.8 of E3M6's 93.9. That is the CPU waiting on a load, which A5 (#14: the song held and looped on the card) takes
+away; the loop's own work, input and the sound effects are 0.02 M cycles a frame or less each.

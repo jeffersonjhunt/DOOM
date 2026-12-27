@@ -660,6 +660,58 @@ effects and the music's feeding ("The method"). The scenes' tables (below) give 
 
 The logs of the runs, their samples and their `.raw` stay on this machine and the build host, outside the repo.
 
+## P3b's figures: the logic's hot paths in assembly
+
+After P3b (#73): `P_RunThinkers` and `P_MobjThinker` (`src/oo2/think.s`), `R_PointOnSide` and `R_PointInSubsector`
+(`src/oo2/point.s`), `P_BlockLinesIterator` and `P_CheckPosition` (`src/oo2/blocks.s`), and `P_UpdateSpecials`'
+animations stepped rather than divided, in C (findings §34). `PIT_CheckThing`, `P_BlockThingsIterator` and
+`PIT_CheckLine` stay id's C (the owner, 2026-12-27, #73: "as recommended"; requirements.md, "The port's own work").
+
+- **How:** `make profile` and `make profile-e3` as at P3b's start ("P3b's starting profile"), on the branch's last
+  code, run on this machine's emulator. The figures are the card's machine time, which doesn't depend on the host.
+  P1's three scenes were not run again: the logic is a small part of a drawn frame (requirements.md).
+- **E3M6's run was trimmed as at the start:** it again stopped at its 50,000 samples' limit. The last sample in
+  DOOM's code is the 5,398th; of those, 3,638 are `-oosum`'s checksums and printing (the same functions as at the
+  start), left out. The 1,760 left, over 35 tics, are E3M6's tic. The same rule applied to the start's samples gives
+  the start's 5,564 and 1,925 again.
+- **A group's samples** are its routines', in C or assembly (a fast path's own labels and the C it falls back to,
+  `P_MobjThinkerC` and the rest), with the oocc helpers they call.
+
+### The tic
+
+| | DEMO1: samples | cycles a tic | ms a tic | E3M6: samples | cycles a tic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| P3b's start | 2,002 | 1.197 M | 117.1 | 1,925 | 1.125 M |
+| P3b's end | 1,658 | 0.992 M | 97.0 | 1,760 | 1.029 M |
+| **Off a tic** | | **0.205 M (17.1%)** | | | **0.096 M (8.5%)** |
+
+DEMO1 after each step, on this machine's runs: 1.197 M at the start; 1.111 M with the thinkers (step a); 1.032 M with
+the point routines (b); 0.992 M with the blockmap's routines and the animations (c and d, measured together).
+
+### Each routine
+
+Cycles a tic (samples in brackets), and how many times faster than at the start:
+
+| Routine | DEMO1, start | DEMO1, end | faster | E3M6, start | E3M6, end | faster |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `P_RunThinkers`, `P_MobjThinker` | 173.4 k (290) | 86.1 k (144) | 2.0× | 201.0 k (344) | 101.7 k (174) | 2.0× |
+| `R_PointOnSide`, `R_PointInSubsector` | 95.1 k (159) | 27.5 k (46) | 3.5× | 16.9 k (29) | 4.1 k (7) | (4×) |
+| `P_BlockLinesIterator`, `P_CheckPosition` | 83.1 k (139) | 38.9 k (65) | 2.1× | 5.3 k (9) | 1.2 k (2) | (4×) |
+| `P_UpdateSpecials` | 34.1 k (57) | 16.7 k (28) | 2.0× | 33.3 k (57) | 16.9 k (29) | 2.0× |
+| **The four** | **385.7 k (645)** | **169.2 k (283)** | **2.3×** | **256.5 k (439)** | **123.9 k (212)** | **2.1×** |
+
+- **Good to about ±15%** for a group, from the sampling alone: a sample is one in 1,658-2,002, and code that
+  didn't change moves by as much between runs. Step b's run, with the blockmap's routines and the animations still id's C, gave them 156 and
+  68 samples (93.3 k and 40.7 k), against the start's 139 and 57; and the sight walk, unchanged, is 558 samples at the
+  end against 619 at the start in DEMO1 (771 against 738 in E3M6). E3M6's point and blockmap figures, under 30
+  samples, are rough: their "faster" is in brackets.
+- **The four took 0.217 M off DEMO1's tic, and the tic fell 0.205 M;** in E3M6, 0.133 M and 0.096 M. The rest is the
+  noise above, most of it the sight walk's.
+- **What was left in C:** `P_MobjThinkerC`, the fallback for a mobj that moves, falls or changes state this tic, is 14
+  samples of the end's DEMO1 and 23 of E3M6's; the other fallbacks have none. `PIT_CheckThing`,
+  `P_BlockThingsIterator` and `PIT_CheckLine` are 34, 35 and 24 samples of the end's DEMO1 (55.6 k cycles a tic,
+  start 61.6 k), and 0, 3 and 0 in E3M6.
+
 ## The trial on SDK 0.3.0
 
 **The trial, not P1's figures:** part 1's short runs, to show that the counting works and the parts add up. Run on

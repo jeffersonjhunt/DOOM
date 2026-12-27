@@ -186,8 +186,9 @@ assembly work after P2".
   30 frames a second, the measure this ranking's "At the target" and "What 30 frames a second takes" use, is a later
   release's target.
 - **The next unit after P2 is the port's own assembly work** (PLAN.md, P3): the span drawer first, then the logic's
-  hot paths, the first two rows of the stack below. The span drawer is done (P3a, #73): 0.95 / 1.00 / 0.66 frames a
-  second, measured ("The port's own work", below).
+  hot paths, the first two rows of the stack below. Both are done (#73): the span drawer (P3a), 0.95 / 1.00 / 0.66
+  frames a second, measured; and the logic's hot paths (P3b), 0.205 M cycles off DEMO1's tic and 0.096 M off E3M6's,
+  measured ("The port's own work", below).
 
 **How to read it:**
 
@@ -249,7 +250,7 @@ are measured again once kit oo2/0.16 is out.
 | ---: | --- | --- | --- | --- | --- | ---: | --- | --- | --- |
 | | P1 | | 0.35 / 0.48 / 0.39 | | 0.48 / 3.93 / 3.48 | | | | the frame as measured |
 | port | **The span drawer in assembly**, *done, P3a* | 18.44 / 11.11 / 10.47, *measured* (estimate 17.22 / 10.35 / 9.92) | 0.95 / 1.00 / 0.66 | 0.95 / 1.00 / 0.66 | 0.48 / 3.93 / 3.48 | 333 (estimate 311) | the port's own: `R_DrawSpan` and `R_DrawSpanLow` in assembly, with their C references and a compare test, and low detail's count fixed (findings §32-33) | – | The frame rate twice over and more, on today's machine (profile.md, "P3a's figures"). V8 makes it unneeded once it lands. |
-| port | **The logic's hot paths in assembly** | 0.02 / 0.19 / 0.17, *an estimate* (4×: 0.03 / 0.28 / 0.25) | 0.35 / 0.48 / 0.39 | 0.86 / 0.95 / 0.64 | 0.40 / 3.28 / 2.91 | 6.6 (4×: 9.9) | the port's own: `P_MobjThinker`, `P_RunThinkers`, the blockmap iterators, `P_CheckPosition`, `PIT_CheckLine`, `PIT_CheckThing`, `R_PointInSubsector` and `R_PointOnSide`, each with its C reference and a compare test | – | A sixth of the tic at twice the C's speed, a quarter at four times, with no one else's work; the demos check it. |
+| port | **The logic's hot paths in assembly**, *done, P3b* | 0.02 / 0.21 / 0.10, *measured* in DEMO1 and E3M6 (E1M1's start not measured: the estimate's 0.02; estimate 0.02 / 0.19 / 0.17) | 0.35 / 0.48 / 0.39 | 0.95 / 1.02 / 0.66, on P3a's measured frames | 0.40 / 3.22 / 3.16 | 7.2 (estimate 6.6) | the port's own: `P_RunThinkers`, `P_MobjThinker`, `R_PointOnSide`, `R_PointInSubsector`, `P_BlockLinesIterator` and `P_CheckPosition` in assembly, each with its C reference, and `P_UpdateSpecials` without a divide (findings §34) | – | A sixth of DEMO1's tic, a twelfth of E3M6's, with no one else's work; the demos check it (profile.md, "P3b's figures"). |
 | 1 | **M3** a second 65816, also at 10.23 MHz: picked second, after P3 | the logic, onto the other CPU | – | 0.86 / 1.04 / 0.68, on the port's work | 0.40 / 3.28 / 2.91, of its own CPU | 33.5 moved to the other CPU after the port's work (13.8 at the end of the stack) | oo-2 issue 11, and the dual-816 card (oo-2 issues 55 and 56: kit oo2/0.16, OODOS 2.16) | – | The frame becomes the larger of the two CPUs' shares. The owner's picks put it second, after P3, as the dual-816 card is coming (above, "Two CPUs"). The rows below stack on one CPU, as before; with M3, the full stack's figures are in "What 30 frames a second takes". After every row the logic on a CPU of its own is still a third more than one 65816 runs at 35 tics a second in DEMO1. |
 | 2 | **V6** textures resident | 0, alone | 0.35 / 0.48 / 0.39 | 0.86 / 0.95 / 0.64 | 0.40 / 3.28 / 2.91 | 0 | memory only; the cooking is a build tool's | **has it:** `gss_alloc`'s surfaces, loaded from the file by `gst_fload` (DMA) | No gain alone, at almost no cost: V7, V8 and V10-V12 stand on it. |
 | 3 | **V8** DRAWSPANS | 20.27 / 12.17 / 11.66 | 1.15 / 1.12 / 0.71 | 1.15 / 1.14 / 0.72 | 0.40 / 3.28 / 2.91 | 365 | V7's loop, stepping in two directions | **new:** a draw list's spans (say `gsl_spans`) | The largest gain here, 45-70% of every frame (`R_DrawSpanLow`, C, 981-984 cycles a pixel), for one draw-engine loop. Stacked on the port's span drawer it takes what that leaves, 1.8-3.1 M a frame by the estimate, 1.2-2.2 M as P3a measured it. |
@@ -369,6 +370,7 @@ Each scene's logic at 35 tics a second, against the CPU's 10.227 M cycles a seco
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | P1, as measured | 1.147 | 40.1 | 3.93× | 1.018 | 3.48× | 0.140 | 0.48× |
 | The port's hot paths in assembly, 2× | 0.958 | 33.5 | 3.28× | 0.850 | 2.91× | 0.117 | 0.40× |
+| *As measured* (P3b; the rows below stack on the 2× row) | 0.942 | 33.0 | 3.22× | 0.922 | 3.16× | not measured | |
 | M1 | 0.896 | 31.4 | 3.07× | 0.795 | 2.72× | 0.109 | 0.37× |
 | C4 | 0.831 | 29.1 | 2.84× | 0.738 | 2.52× | 0.101 | 0.35× |
 | M5, 50 µs a question | 0.393 | 13.8 | 1.34× | 0.349 | 1.19× | 0.101 | 0.35× |
@@ -423,14 +425,32 @@ are not counted. Each is for the owner to take or leave.
     shorter in each scene (1.05 / 1.00 / 1.52 s against 1.18 / 1.08 / 1.59), so the rows below would each stack a
     little higher; nothing they take off changes, and their order stands (not re-ranked here). V8 has less left to
     take: the spans' fill is now 2.17 / 1.31 / 1.24 M a frame, against the 3.10 / 1.87 / 1.79 M the estimate left.
-- **The logic's hot paths in assembly:** `P_MobjThinker` and `P_RunThinkers` (288 samples), `R_PointInSubsector`
-  with its `R_PointOnSide` and its 16-bit multiply (151), and the blockmap's iterators, `P_CheckPosition`,
-  `PIT_CheckLine` and `PIT_CheckThing` (221): 660 of the tic's 2,002 samples, 33%. **An estimate, at 2× (the stack's)
-  to 4×:** assembly made the column drawers 3.2 to 4.0 times faster than id's C (findings §24: 200 columns in 252 ms
-  against 801, 273 against 1,081 in low detail), `P_DivlineSide` 4.5 times (§16), `FixedMul` 5.1 and `FixedDiv` 7
-  (§16), and the sight walk, branchy code like these, 1.8 times (§22: 1,074 samples to 600). The thinkers are
-  branchy, so the stack takes the low end. It takes 0.19 M (0.28 at 4×) off DEMO1's tic. Where M5 takes the walk
-  and the box tests to the card, the assembly's gain on them goes with them; the thinkers' stays.
+- **The logic's hot paths in assembly: done (P3b, #73), measured.** The estimate, before: `P_MobjThinker` and
+  `P_RunThinkers` (288 samples), `R_PointInSubsector` with its `R_PointOnSide` and its 16-bit multiply (151), and the
+  blockmap's iterators, `P_CheckPosition`, `PIT_CheckLine` and `PIT_CheckThing` (221): 660 of the tic's 2,002 samples,
+  33%, at 2× (the stack's) to 4× from what assembly gave elsewhere (findings §16, §22, §24), 0.19 M (0.28 at 4×) off
+  DEMO1's tic. **As measured** (profile.md, "P3b's figures"), DEMO1's tic went from 1.197 M cycles to **0.992 M,
+  0.205 M off (17.1%)**, and E3M6's from 1.125 M to **1.029 M, 0.096 M off (8.5%)**:
+  - **In assembly:** the thinkers, 2.0 times faster than id's C (173 k cycles a tic to 86 k in DEMO1); the point
+    routines, 3.5 times (95 k to 28 k); `P_BlockLinesIterator` and `P_CheckPosition`, 2.1 times (83 k to 39 k). And
+    `P_UpdateSpecials`, found to be 2.7% of the tic at P3b's start, steps its animations rather than divide, in C:
+    2.0 times (34 k to 17 k). Each figure is good to about ±15% (findings §34).
+  - **Left in id's C:** `PIT_CheckThing`, `P_BlockThingsIterator` and `PIT_CheckLine`, 62 k cycles of DEMO1's tic at
+    P3b's start. At twice the speed they would have taken about 31 k more off, 3% of the tic, and nothing in E3M6's
+    fight, where they hardly run. They were left out for that (the owner, 2026-12-27, #73: "as recommended"):
+    `PIT_CheckThing` picks things up and does damage, so it is the hardest to show exact, and the check that tried to
+    replay it was what failed (findings §34).
+  - **The frame rate today** moves little: the logic is one tic of a frame of 10 M cycles or more. By the
+    arithmetic (the scenes not run again), DEMO1's frame goes from 1.00 frames a second to about 1.02, E3M6's stays
+    at 0.66, and E1M1's start, where the player stands and the logic is 0.14 M a tic, at 0.95. The rows below stack
+    on the estimate's frame, as after P3a: the measured row takes 0.02 M more off DEMO1's frame and 0.07 M less off
+    E3M6's, so their figures stand (not re-ranked here).
+  - **For X6, the logic on its own CPU (M3):** there the logic's tic is the game's speed. A 65816 at 10.23 MHz has
+    0.292 M cycles a tic at 35 tics a second; DEMO1's tic of 0.992 M runs at **10.3 tics a second** on a CPU of its
+    own (8.5 at P3b's start), and E3M6's at 9.9 (9.1), each still about 3.4-3.5 times short of 35. The frame's CPU
+    keeps the 1.0 frames a second above, so with two CPUs the frame, not the logic, sets the frame rate until
+    the rendering is about ten times faster; the logic's own rate sets how fast the game's time runs. What is left
+    of the logic is mostly the sight walk, in assembly already (558 of DEMO1's 1,658 samples), which M5 would take.
 - **Fewer or cheaper sight checks, kept exact:** id calls `P_CheckSight` from `P_CheckMeleeRange` and
   `P_CheckMissileRange` (both in `A_Chase`, before it attacks); from `P_LookForPlayers` (a monster's look, in
   `A_Look`, and in `A_Chase` when it has no target); from `A_Look` for an ambusher's sound target; from `A_Chase` in a
@@ -444,9 +464,11 @@ are not counted. Each is for the owner to take or leave.
   not measured (a count on the host would say). **No estimate:** not counted.
 - **The 2D screens as keyed blits,** through OOGS today (`gsl_keyed`): the patches made into keyed surfaces on the
   card by a build tool. At most V5's 0.30 / 0.42 / 0.29 M, without its colour translation: **a bound**, not counted.
-- **"Other" split:** P1's "Other", the loop, input and sound, is 0.87 / 0.43 / 0.95 M a frame and isn't split. After
-  the whole stack it is most of the frame the CPU keeps, and on its own more than a frame at 30 frames a second
-  (0.341 M). It is the next part to profile.
+- **"Other" split:** P1's "Other", the loop, input and sound, is 0.87 / 0.43 / 0.95 M a frame. After the whole stack
+  it is most of the frame the CPU keeps, and on its own more than a frame at 30 frames a second (0.341 M). **Split at
+  P3b's start** (profile.md, "P1's "other", split"): 88-97% of it is the music's feeding, the CPU waiting on its
+  synchronous 128 KB loads (55.1 / 20.8 / 90.8 ms a frame of 58.3 / 23.6 / 93.9), which A5 (#14) takes away; the
+  loop's own work, input and the sound effects are 0.02 M a frame or less each (findings §34).
 - **Fewer tics** (the logic at less than 35 tics a second) is struck: the owner, 2026-12-26 (#18), "as recommended".
 
 ### How the X-units drive the card
@@ -470,9 +492,11 @@ to our understanding, a reimplementation in assembly, with a Super FX 2 in the c
 a smaller view with floors and ceilings left untextured; and it didn't keep id's demos in sync, which this port must
 (spec.md). The figures split it three ways: the port's part, the platform's, and what is left at 10.23 MHz:
 
-- **What the port can do itself:** the span drawer and the logic's hot paths in assembly. DEMO1 goes from 0.48 to
-  **0.95 frames a second** (0.86 in E1M1, 0.64 in E3M6), and its logic from 3.9 to 3.3 times the CPU (3.0 at 4×).
-  Splitting "Other" and profiling the rest of the logic are its next steps, not yet counted.
+- **What the port can do itself:** the span drawer and the logic's hot paths in assembly, both done (P3, #73). The
+  estimate took DEMO1 from 0.48 to 0.95 frames a second (0.86 in E1M1, 0.64 in E3M6), and its logic from 3.9 to 3.3
+  times the CPU (3.0 at 4×). **As measured, DEMO1 goes to about 1.02 frames a second** (0.95 in E1M1, 0.66 in E3M6),
+  and its logic to 3.2 times the CPU (3.2 in E3M6). "Other" is split: it is the music's feeding, which A5 takes away
+  ("The port's own work").
 - **What it needs of the platform:** the video card's tiers (V6-V12, and the new V13), the OO-AP (M1, and the
   new M5-M8), oocc (C4) and OODOS (F5). With all of them on the port's work, DEMO1 makes **10.5 frames a second
   at one tic a frame** (9.0 in E1M1, 7.5 in E3M6). Without the new rows it stops at 3.1 (3.7, 1.4). At 35 tics a
@@ -513,7 +537,7 @@ Those that favour the stack act on the large parts of the frame, the bounds on 1
 logic, where the remainder above is what decides. On balance the frame the CPU keeps is more likely larger than shown,
 and the logic's remainder more likely smaller (the hot paths at 2×, the shares counting OODOS's music in the tic): the
 conclusion holds either way, as the gap at 10.23 MHz is in the logic's remainder and "Other", and S4 and a profile of
-"Other" are what would size it.
+"Other" are what would size it. "Other" is now split (P3b's start): the music's feeding, 88-97% of it.
 
 ## What a requirement is not
 

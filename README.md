@@ -13,7 +13,9 @@ those figures, and the owner picked the order ([docs/requirements.md](docs/requi
 Tier 2, the OO-AP's array side ([docs/ooap-requests.md](docs/ooap-requests.md)), Tier 3 and the scene on the card.
 Beside P3, a spike: the sight check on the OO-AP (S4). P3's first part, the span drawers in assembly (P3a), takes
 the three scenes to 0.95, 1.00 and 0.66 frames a second ([docs/profile.md](docs/profile.md), "P3a's figures"), and
-fixes linuxdoom's low detail, which drew the floors over the walls.
+fixes linuxdoom's low detail, which drew the floors over the walls. Its second, the logic's hot paths (P3b), takes a
+sixth off DEMO1's tic (1.197 M cycles to 0.992 M) and a twelfth off E3M6's ("P3b's figures"): the game logic is
+still about 3.2 times what the CPU can run at DOOM's 35 tics a second.
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.

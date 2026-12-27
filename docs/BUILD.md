@@ -103,7 +103,7 @@ make clean
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
-  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; the animated textures and flats, as many as id's table and the WAD give (`tools/animcount.py`, #61); games saved and loaded play on exactly | 36 s, 1 min |
+  | host | `hosttest`, `savetest` | the host build against the reference: demos, title, 27 levels, pages; the animated textures and flats, as many as id's table and the WAD give (`tools/animcount.py`, #61), and their frames against id's (`-ooanimtest`, P3b); games saved and loaded play on exactly | 36 s, 1 min |
   | logic | `demotest`, `cardsavetest` | the smoke test: the three demos on the card, tic for tic, drawn in windows; an E1M2 save on the card loads and plays on exactly | 26 min, 4.3 min |
   | slow | `demotest-full` | the whole demos drawn on the card: only before D11 and X7 are accepted | not in the gate; 73 min at D11, as three emulators side by side (about 3 hours one after another: [PLAN.md](../PLAN.md), D11) |
 
@@ -172,12 +172,19 @@ make clean
   `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
   D11 and X7 are accepted.
+- `make comparetest` (P3b, #73; by hand, not in the gate) runs the three demos on the card without drawing, with
+  `-oothinkcheck` and `-oopointcheck`: id's C beside the assembly of the thinkers (`src/oo2/think.s`, every step of
+  the walk and every mobj both ways) and of `R_PointOnSide` and `R_PointInSubsector` (`src/oo2/point.s`), stopping
+  DOOM on the first difference (`Error: P_` or `Error: R_`). About 32 minutes here. It is a tool for debugging those
+  routines; their proof in the gate is the demos syncing (findings §34).
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
   checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
-  `-ooanims` prints how many animations `P_InitPicAnims` set up (`ooanims N`, #61);
+  `-ooanims` prints how many animations `P_InitPicAnims` set up (`ooanims N`, #61); `-ooanimtest` (the host build
+  only, in `make hosttest`) checks `P_UpdateSpecials`' frames against id's divide, 430,274 of them over five runs of
+  leveltimes, and prints `ooanimtest: N frames of M animations, as id's` (P3b, findings §34);
   `-oolevel` prints `oolevel: loaded` once, at the level's first frame, for `make profile`; `-oohold N [FILE]`
   stops at frame N + 1's start: the host writes frame N and its palette as shown to FILE, and the card keeps it on
   the screen; `-ookey F K` posts key K down at frame F and up at F + 1. `-oodetail D` and `-ooblocks N` (the port only,
