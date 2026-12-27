@@ -438,27 +438,37 @@ extern int	prndindex, rndindex;	/* m_random.c's */
 /* -oothinkcheck: the assembly's common case, then id's C on the mobj as it was, and the two must leave it the same,
  * byte for byte, with P_Random's and M_Random's places; a mobj the assembly leaves must be untouched, and goes to id's
  * C. Each is checked as the walk's (P_ThinkStep) */
+void* P_CheckAlloc (unsigned size);	/* p_tick.c's: the checks' block in the zone */
+
+static void P_MobjError (int n, mobj_t* mobj, int a, int c)
+{
+    I_Error ("P_MobjThinker %d: type %d tics %d, C's %d", n, mobj->type, a, c);
+}
+
+/* the cases: 1, out of turn; 2, the assembly's result not C's; 3, the assembly changed a mobj it left */
 void P_MobjThinkerCheck (mobj_t* mobj)
 {
-    static mobj_t	before, after;	/* static: the stack is small */
+    static mobj_t*	save;	/* before and after, in the checks' block: the stack is small, the data bank full */
     int			p = prndindex, r = rndindex;
 
+    if (!save)
+	save = P_CheckAlloc (2 * sizeof *save);
     if (&mobj->thinker != thinkmobj)
-	I_Error ("P_MobjThinker: a mobj run out of turn");
+	P_MobjError (1, mobj, mobj->tics, 0);
     thinkmobj = NULL;
-    before = *mobj;
+    save[0] = *mobj;
     if (P_MobjThinkerFast (mobj))
     {
-	after = *mobj;
-	*mobj = before;
+	save[1] = *mobj;
+	*mobj = save[0];
 	P_MobjThinkerC (mobj);
-	if (memcmp (mobj, &after, sizeof after) || prndindex != p || rndindex != r)
-	    I_Error ("P_MobjThinker: the assembly's tics %d, C's %d, type %d", after.tics, mobj->tics, mobj->type);
+	if (memcmp (mobj, &save[1], sizeof *mobj) || prndindex != p || rndindex != r)
+	    P_MobjError (2, mobj, save[1].tics, mobj->tics);
     }
     else
     {
-	if (memcmp (mobj, &before, sizeof before))
-	    I_Error ("P_MobjThinker: the assembly changed a mobj it left");
+	if (memcmp (mobj, &save[0], sizeof *mobj))
+	    P_MobjError (3, mobj, mobj->tics, save[0].tics);
 	P_MobjThinkerC (mobj);
     }
 }

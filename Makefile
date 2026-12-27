@@ -409,7 +409,7 @@ comparetest: $(B)/doom.img $(B)/goldens/demo1.sum
 		$(OO2SDK)/bin/oo2-test --timeout 3600 --transcript $(B)/compare$$d.log $(B)/doom.img $(B)/compare$$d.test \
 			|| exit 1; \
 		python3 -I tools/demosum.py --logic $(B)/goldens/demo$$d.sum $(B)/compare$$d.log || exit 1; \
-		tr -d '\r' < $(B)/compare$$d.log | grep -a -o 'oo[a-z]* [0-9]* the same' | tail -3; \
+		tr -d '\r' < $(B)/compare$$d.log | grep -a -o 'oo[a-z]* [0-9]* the same' | awk '{n[$$1] = $$0} END {for (k in n) print n[k]}'; \
 	done
 
 # D10's Done line (#15): on the card, tools/mkdemo.py's E1M2 run (OOE1M2.LMP, beside DOOM.APP) played and saved at
