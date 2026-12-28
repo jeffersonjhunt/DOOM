@@ -1030,6 +1030,32 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   the same. A flat is kept inside one bank, at the data bank or a bank's last 4,096 bytes: no object crosses a bank
   (§4), and id's C indexes within the bank, so a flat across one would read differently in the two (the first run
   of the test put one there, and failed on it).
+- **The hand-off to id's C, at its edges** (A6, #74): a call id's `RANGECHECK` refuses goes to id's C, which calls
+  I_Error. DOOMTEST's I_Error printed FAIL, so no case had tested the boundaries. It has an expected mode now, which
+  longjmps back to the case, and each drawer, assembly and C, is run at the edges, each case's expectation read
+  from `r_draw.c`, not from `draw.s`:
+  - the columns, both details: `dc_x` 319, 320 and -1; `dc_yl` 0 and -1; `dc_yh` 199 and 200; `dc_yh` one less
+    than `dc_yl`, which draws nothing, and two such with `dc_yl` -1 and `dc_x` 320, which return before the check,
+    as id's count comes first; and 32-bit values with their high words set, which `draw.s` decides on: `dc_yh`
+    65586 and 40000, `dc_yl` and `dc_yh` 65546 and 65556 (each refused), and `dc_yl` 100000 over `dc_yh` 150 (a
+    count under 0: it returns);
+  - the spans, both details: `ds_y` 199, 200, 201 and -1; `ds_x2` 319 and 320; `ds_x1` 0 and -1; `ds_x2` one less
+    than `ds_x1`; `ds_x2` 32767; and `ds_x2 - ds_x1` past 16 bits, both ways. Those two are refused by another of
+    id's tests (`ds_x1 < 0`, `ds_x2 >= 320`) whatever the subtraction gives, so they don't show `draw.s`'s overflow
+    correction.
+  - Then the two screens are compared whole, and a case that draws has its first pixel checked, set to another
+    colour first. A failure names what failed: I_Error, the screens or the first pixel.
+  - **What it shows:** each case reaches I_Error where id's check does, and not where it doesn't. A bound made too
+    tight, sending a call id draws to the C, draws the same and isn't caught by this test: it costs only speed.
+  - The low-detail column at `dc_x` 319 is let through by id's check, which tests the full width, and reads
+    `columnofs[638]` and `[639]`, past its 320, as id's C does; the test's tables are one array, row after row, so
+    it draws at the screen's columns 319 and 320, inside the screen. The low-detail span at `ds_x2` 319 reads
+    `columnofs[0]` only and runs on by its count, 640 bytes, into the next row.
+  - **`ds_y` 200** is id's own edge: `(unsigned)ds_y > SCREENHEIGHT` lets it through, one row past the screen, and
+    `draw.s` does the same. The test's row tables have a 201st entry for it, row 200 of each screen's bank (at most
+    row 203 with the view's offset, inside the bank and the screens' compare), and it draws there without I_Error.
+  - Shown to fail: with the span's `cmp #SCREENWIDTH` made `SCREENWIDTH + 1`, DOOMTEST failed at `ds_x2` 320 (the
+    assembly drew the span, the C stopped), then put back.
 - **The cost,** DOOMTEST's timing at 10,227 cycles a ms, 200 spans each, from passing runs: the gate's for the first
   two rows, and for the third a run before the fix (§33) with the flat in the data bank:
 
