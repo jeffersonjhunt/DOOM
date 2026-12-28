@@ -41,7 +41,7 @@ it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
   - **A platform need:** first search the owning repository's issues for it. Then write it on this repo's issue for
     the need, ready to file, with a link to [docs/requirements.md](docs/requirements.md), and stop for the owner. The
     coordinator files it in the owning repository once the owner gives the word on that issue.
-  - The owner, 2026-12-28 (#84, item 4): "as recommended".
+  - The coordinator's recommendation, accepted by the owner, 2026-12-28 (#84, item 4): "as recommended".
 
 ## Where work is tracked
 
@@ -91,10 +91,10 @@ it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
 - **A routine's proof is a planted fault caught by the existing tests.** The owner, 2026-12-27 (#73; quoted on #84),
   when P3b's compare modes failed on bugs in their own replay: "what are we actually trying to prove here, this is
   starting to smell like testing scope creep."
-  - The rule accepted the same day (#73, and #84's harvest): a routine is proved by a planted fault that the
-    existing tests catch (the demos' sync, the save test, the host's sync). A compare mode is written only when that
-    can't be shown, and only after asking the owner. Cheap host tests that reach values the demos can't are fine, as
-    P3b's of `P_UpdateSpecials` over a range of `leveltime`s.
+  - The coordinator's recommendation, accepted by the owner the same day (#73, and #84's harvest): a routine is
+    proved by a planted fault that the existing tests catch (the demos' sync, the save test, the host's sync). A
+    compare mode is written only when that can't be shown, and only after asking the owner. Cheap host tests that
+    reach values the demos can't are fine, as P3b's of `P_UpdateSpecials` over a range of `leveltime`s.
 - **A pixel test that compares nothing fails.** Check that the sampled points differ in colour.
 - **Test by category** (#45): `make check` as you go, the categories the diff selects; `make gate`, every category
   from clean, once at the branch's end, before claiming a unit ([docs/BUILD.md](docs/BUILD.md)).
