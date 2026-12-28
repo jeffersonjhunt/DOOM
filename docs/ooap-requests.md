@@ -64,12 +64,12 @@ The questions a tic, DEMO1 (P2; requirements.md, "The questions a tic, and the g
 | Sight (`P_CheckSight`'s walk) | 761 samples, 38.0%, 0.436 M cycles, *measured* | 22.0 checks, *measured* (37,618 calls in DEMO1, on the host); 17.2 past REJECT, the card's questions (S4, *measured*) | 19,800 cycles, about 1.9 ms | 0.002 / 0.011 / 0.045 M |
 | A point's subsector (`R_PointInSubsector`) | 151 samples, 7.5%, 0.087 M, *measured* | about 12, *derived*, rough; 15.5 (S4, *measured*) | about 7,200 cycles | 0.001 / 0.006 / 0.025 M |
 | A box against the blockmap's lines | half of 221 samples, 0.063 M, *estimate* (half the iterators' time is the pure test) | about 13, *derived*, rough; 8.1 line passes (S4, *measured*) | about 4,900 cycles | 0.001 / 0.007 / 0.027 M |
-| **All** | 0.586 M a tic | about 47, about 1,650 a second; **40.8, 1,427 a second** (S4, *measured*) | | 0.005 / 0.024 / 0.096 M; at S4's counts 0.004 / 0.021 / 0.083 M (*derived*) |
+| **All** | 0.586 M a tic | about 47, about 1,650 a second; **at most 40.8, 1,427 a second** (S4, *measured*, an upper bound) | | 0.005 / 0.024 / 0.096 M; at S4's counts at most 0.004 / 0.021 / 0.083 M (*derived*) |
 
 **S4's counts** (*measured* on the host, in tics of play, findings §35; DEMO1 / DEMO2 / DEMO3): sight questions past
 REJECT 17.2 / 11.8 / 13.5 a tic, at most 34 / 38 / 33; a point's subsector 15.5 / 14.3 / 6.0 walks, by every caller,
 `P_CheckPosition` only part of them (9.6 / 8.7 / 3.4 checks); the blockmap's line passes 8.1 / 7.9 / 3.0. In all 40.8 /
-34.1 / 22.4 questions a tic. At DEMO1's 1,427 questions a second, the waiting alone is 28.5% of the CPU's second at
+34.1 / 22.4 questions a tic, an upper bound: `P_TryMove`'s `P_SetThingPosition` walks the point its `P_CheckPosition` just walked, and the CPU has that answer already. At DEMO1's 1,427 questions a second at most, the waiting alone is at most 28.5% of the CPU's second at
 200 µs a question, 7.1% at 50 µs and 1.4% at 10 µs (*derived*; the latency an *estimate*).
 
 ## M1: FixedMul and FixedDiv by the scalar registers
@@ -227,7 +227,7 @@ the small questions (7,200 and 4,900 cycles) lose a quarter to nearly half of th
 kit oo2/0.15, which runs jobs: the card says so (`OOAP_F_JOBS`). But JOB is a command of the device protocol, in its
 ring, with its operands in vector memory by handles, and OODOS 2.14's group `$15` gives the program the scalar unit
 only: "its jobs, isn't a device in 2.14", and the holder never writes the protocol's registers. So no program can
-send a job today, and today's latency is unknown. **Asked as well:** a program's way to the job path and to vector
+send a job today, and today's latency is unknown. DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land. **Asked as well:** a program's way to the job path and to vector
 memory, by the registers proposed above, or by OODOS (a job call, or the ring given to the holder), and `oo2-test`
 able to turn the emulator's OO-AP on (it runs without `--ooap`).
 
@@ -469,8 +469,9 @@ any difference; and the edge cases tested on their own: dx or dy of 0, a point o
 **What is asked:** that the OO-AP keeps at least its 256 KB of vector memory, and that a level's cooked geometry
 can be loaded into it from a file by DMA, as the OO-2's other cards load bulk data.
 
-**What DOOM puts in it** (*measured* by S4 for all 27 maps, from the WAD's lumps, in this layout, which S4's model
-walks exactly; a KB is 1,024 bytes).
+**What DOOM puts in it** (*measured* by S4 for all 27 maps, from the WAD's lumps, in this layout; a KB is 1,024 bytes).
+S4's sight model reads the nodes, subsectors, segs and sectors and the lines' points, flags, sides' sectors and mark,
+and gives id's answers on them; a line's box and slope type and the blockmap are laid out and sized, not yet read.
 All fields are little-endian. "Map units" are the WAD's own 16-bit integers: id's loader makes each one 16.16 by
 shifting it left 16 bits (`P_LoadVertexes`, `P_LoadNodes`), so the card does the same, exactly, when it reads one.
 Each table is an array of records in consecutive slots, packed as the record's size allows:
@@ -493,8 +494,8 @@ a node's are stored. REJECT stays on the CPU and isn't counted; nor are the thin
 | E2M2 | 724 | 725 | 2,268 | 1,610 | 245 | 12,382 B | 75.2 KB | 87.3 KB |
 | E1M6 | 605 | 606 | 1,862 | 1,352 | 250 | 15,804 B | 63.3 KB | 78.7 KB |
 
-Every map fits: the largest, E2M7, with 162.9 KB left for the overlay's working space and the questions; 14 of the 27
-need under 56 KB (S4's README has them all). The CPU's writes of sectors' heights are few: 0.05-0.20 sectors a tic
+Every map fits: the largest, E2M7, with 162.9 KB left for the overlay's working space and the questions; the median map
+is 54.4 KB, and 16 of the 27 need under 56 KB (S4's README has them all). The CPU's writes of sectors' heights are few: 0.05-0.20 sectors a tic
 changed between questions in the three demos (S4, *measured*). More memory, as
 the OO-AP is still being designed, would let the level stay nearer id's own layout (E2M7's map lumps are 183.8 KB
 raw) with REJECT beside it, and less cooking; it is not needed for the gains above.
