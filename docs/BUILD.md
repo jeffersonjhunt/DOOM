@@ -102,7 +102,7 @@ make clean
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
   | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
-  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans |
+  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans; 4.8 min at #78's gate (288 s), with its row and column tables made once, not for every case (#74): 344 s before that and 274 s after, on SDK 0.9.0 by `make unittest` and `make check` |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
