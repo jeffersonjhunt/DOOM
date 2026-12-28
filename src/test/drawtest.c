@@ -7,9 +7,9 @@
  * dc_yh), steps of every size and sign, any texture middle, a random texture and colour map. The assembly draws on
  * one screen and the C on the other, from the same dc_ values; then the column's screen columns and one either side
  * are compared, top to bottom, and dc_x after each, which neither changes. Each case puts the view at its own
- * place on the screen (columnofs, the row table), and some low-detail cases have columnofs's two columns apart, which
- * the assembly hands to the C. After each low-detail case, low detail's fuzz or translated column (C) is checked
- * against full detail's drawn at 2x and 2x + 1.
+ * place on the screen (columnofs, the row table, each made once for every place), and some low-detail cases have
+ * columnofs's two columns apart, which the assembly hands to the C. After each low-detail case, low detail's fuzz or
+ * translated column (C) is checked against full detail's drawn at 2x and 2x + 1.
  *
  * The spans the same way: each case sets the ds_ globals at random, spans of every length at every place in the
  * view's width (low detail's half of it), on any row, steps of every size and sign, any starting fraction, a random
@@ -61,8 +61,10 @@ void V_MarkRect (int x, int y, int width, int height) { (void)x; (void)y; (void)
 #define ROWS	200
 
 static byte*	screen[2];
-static byte*	rows[2][ROWS];
-static int	cols[SCREENWIDTH];
+static byte*	rowsat[4][2][ROWS];	/* the row tables for each offy and screen, made once (tables) */
+static int	colsat[8][SCREENWIDTH];	/* and columnofs for each offx */
+static byte**	rows[2];		/* a case's: its offy's two */
+static int*	cols;			/* and its offx's */
 static byte	texture[256];
 static byte	colormap[256];
 static byte	fuzzmaps[7 * 256];	/* colormaps for the fuzz column, which uses map 6 */
@@ -98,18 +100,37 @@ static int32_t step (void)
     return (rnd () & 4u) ? -s : s;
 }
 
-/* columnofs and the row tables for a view at offx, offy, as R_InitBuffer makes them */
+/* columnofs and the row tables for a view at every offx and offy a case can take, as R_InitBuffer makes them: once,
+   not for every case, whose drawing cost less than making them (#74) */
+static void tables (void)
+{
+    int	o, k, y, x;
+
+    for (o = 0; o < 4; ++o)
+        for (k = 0; k < 2; ++k)
+            for (y = 0; y < ROWS; ++y)
+                rowsat[o][k][y] = screen[k] + (unsigned long)(y + o) * SCREENWIDTH;
+    for (o = 0; o < 8; ++o)
+        for (x = 0; x < SCREENWIDTH; ++x)
+            colsat[o][x] = o + x;
+}
+
+/* A case's place for the view, offx and offy, and its tables */
+static void at (int x, int y)
+{
+    offx = x;
+    offy = y;
+    rows[0] = rowsat[y][0];
+    rows[1] = rowsat[y][1];
+    cols = colsat[x];
+    columnofs = cols;
+}
+
 static void place (void)
 {
-    int	k, y, x;
+    int	x = (int)(rnd () & 7u);
 
-    offx = (int)(rnd () & 7u);
-    offy = (int)(rnd () & 3u);
-    for (k = 0; k < 2; ++k)
-        for (y = 0; y < ROWS; ++y)
-            rows[k][y] = screen[k] + (unsigned long)(y + offy) * SCREENWIDTH;
-    for (x = 0; x < SCREENWIDTH; ++x)
-        cols[x] = offx + x;
+    at (x, (int)(rnd () & 3u));
 }
 
 /* The two screens the same from screen column from to to, on every row the view can reach */
@@ -284,7 +305,7 @@ unsigned long DrawTest (unsigned long* checks)
     unsigned long	failed = 0, t0, ta, tc;
     void*		addr;
     unsigned		i, k;
-    int			y, x, c, low, xa, xc;
+    int			x, c, low, xa, xc;
     int32_t		yl, yh, iscale, mid;
 
     if (mem_alloc (512u, MAF_CROSS | MAF_BANK, 0, &addr) != 0)	/* two banks, 256 bytes a unit */
@@ -300,7 +321,7 @@ unsigned long DrawTest (unsigned long* checks)
             screen[k][i] = 0;
             screen[k][i + 0x8000u] = 0;
         }
-    columnofs = cols;
+    tables ();
     for (i = 0; i < 256u; ++i)
     {
         texture[i] = (byte)rnd ();
@@ -339,7 +360,7 @@ unsigned long DrawTest (unsigned long* checks)
         k = 0;
         if (xa != x || xc != x)     /* dc_x as it was: sprites loop on it, a call per post (r_draw.c) */
             k = 1;
-        if (!same ((low ? 2 * x : x) - 1, (low ? 2 * x + 2 : x + 1) + (cols[2 * x + 1] != offx + 2 * x + 1)))
+        if (!same ((low ? 2 * x : x) - 1, (low ? 2 * x + 2 : x + 1) + (low && cols[2 * x + 1] != offx + 2 * x + 1)))
             k = 1;
         if (k && failed++ < 5)
             printf ("doomtest: R_DrawColumn%s(x %d, %ld to %ld, step %ld, mid %ld, centery %d) differs from its C\n",
@@ -371,12 +392,7 @@ unsigned long DrawTest (unsigned long* checks)
 
     failed += SpanTest (checks);
 
-    offx = offy = 0;
-    for (k = 0; k < 2u; ++k)
-        for (y = 0; y < ROWS; ++y)
-            rows[k][y] = screen[k] + (unsigned long)y * SCREENWIDTH;
-    for (x = 0; x < SCREENWIDTH; ++x)
-        cols[x] = x;
+    at (0, 0);
     for (k = 0; k < 2u; ++k)
     {
         void	(*f[2]) (void);

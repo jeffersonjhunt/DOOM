@@ -841,8 +841,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
 - **Lost events** (D9's review, D9-1): a lost TRACK would have left DOOM holding a stream the card had closed, and
   the song would have stopped looping. After any loss DOOM asks each stream's state (`STREAM_STATUS`), lets go of
   one closed or played out, and queues the next pass if none is.
-- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (0.6.0's too: its `osl_ptr` gets no place for A), so `i_sound.c` makes
-  that call with `os_call` (F4).
+- **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (0.6.0's and 0.9.0's too: its `osl_ptr` gets no place for
+  A), so `i_sound.c` makes that call with `os_call` (F4).
 - **The counters:** the songs started, and a sum of their numbers, match the host's on all three demos (one song
   each, its number the sum: E1M5's, E2M2's and E3M5's). On the card each song played, and looped as it should: DEMO1
   fed 142 chunks (17.8 MB) and went round 5 times, DEMO2 168 (21.6 MB) and 7, DEMO3 206 (26.2 MB) and 9, with no

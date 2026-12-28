@@ -714,6 +714,22 @@ Cycles a tic (samples in brackets), and how many times faster than at the start:
   `P_BlockThingsIterator` and `PIT_CheckLine` are 34, 35 and 24 samples of the end's DEMO1 (55.6 k cycles a tic,
   start 61.6 k), and 0, 3 and 0 in E3M6's (1.8 k; start 2, 2 and 0, 2.3 k).
 
+### On SDK 0.9.0
+
+The move to SDK 0.9.0 (#78; oocc 1.14, OODOS 2.14.1), with P3b's code unchanged: `make profile` and `make profile-e3`
+again, on this machine's emulator, the samples counted by P3b's rule.
+
+| | DEMO1: samples | cycles a tic | ms a tic | E3M6: samples | cycles a tic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| P3b's end, SDK 0.6.0 | 1,658 | 0.992 M | 97.0 | 1,760 | 1.029 M |
+| SDK 0.9.0 | 1,659 | 0.992 M | 97.0 | 1,736 | 1.015 M |
+
+- **The tic didn't move:** DEMO1 by one sample, E3M6 by 1.4%, inside the sampling's noise. E3M6's run again stopped
+  at its 50,000 samples' limit; the last sample in DOOM's code is the 5,379th, and of those, 3,643 are `-oosum`'s
+  checksums and printing, left out (printf's own `strtol`, for a field's width, counted with printf).
+- **The data bank** has 1,436 bytes free in the plain build and 491 in the profile build (P3b: 1,448 and 503): 12
+  fewer in each, the library's.
+
 ## The trial on SDK 0.3.0
 
 **The trial, not P1's figures:** part 1's short runs, to show that the counting works and the parts add up. Run on

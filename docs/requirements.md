@@ -136,6 +136,7 @@ of oo-2 issue 5, and it should wait until the measurements ask for it.
 | **M1** | **A fast multiply and divide**, reachable in about 20-40 CPU cycles a 16.16 FixedMul. The SNES had a multiplier in its I/O space; the OO-2 has none on the CPU card. | It takes FixedMul and FixedDiv everywhere, game logic included, from 465-716 cycles a FixedMul and 1,000-1,800 a divide (assembly, measured by S1) down to about 30. D3 measured game logic at 3.8 tics a second with S1's assembly (findings §16), so the logic is too slow, but most of its time is not in FixedMul. | **The OO-AP's register path:** operands written to its scalar registers, the result read back with /WAIT, with no ring and no reply event. Its 11 µs per call today is the protocol's, not the arithmetic's (1.2 µs). Or a small multiply/divide unit on a card. The north bridge is already tight in its CPLDs (oo-2 `hw/design.md`). |
 | **M2** | **The OO-AP fitted and reachable** (oo-2 issue 1, APO2; ooap's APE6; OODOS's device group `$15`). | M1, and later the batch jobs (WALLCOLS, PLANEROWS, SPRITEPROJ) if the video card doesn't take that work (V10, V11). | Already on the roadmap. DOOM gives it a measured case. |
 | **M3** | **A second 65816** (oo-2 issue 11, SMP). | The game logic on one CPU and the BSP walk on the other, about doubling what Tier 3 leaves. DOOM's split between tics and frames is clean, and a demo checks it. | Already an open issue. DOOM gives it a workload and a test. |
+| **M3.1** | **One program on both CPUs:** a call that starts a second thread of the calling program on the other CPU, from an entry point in its code with a stack of its own, in the program's own memory and banks, with its own direct page; a way to wait for it and to end it; and a lock the two share (one of the card's LOCK0-LOCK3 for the program's use, or a kernel lock or semaphore call; one handover a tic, so hundreds of cycles a call is fine). With CPU 1 absent or off, the call runs the thread on CPU 0, or says there is no second CPU so the program runs both parts itself: either, if documented. And whether a thread on CPU 1 may make OODOS calls, or only compute (DOOM's logic needs only memory; `Z_Malloc` is the port's own). Drafted on issue 1 for the owner to file (the owner, 2026-12-27: "as recommended"). | M3 for DOOM: its logic on CPU 1 and its frame, input and sound on CPU 0, on the same game state in its own memory, tic N+1's logic beside tic N's frame, from a snapshot or a handover (X6, #77). OODOS 2.16's two-CPU stage (oodos issues 252 and 253) runs two programs at once and leaves a program choosing its CPU out of scope; two programs can't share DOOM's state, so without this the second CPU gives DOOM nothing. Today the logic is about 0.1 s of DEMO1's 1 s frame (about 1.0 to 1.1 frames a second); once the video card takes the drawing, the logic sets the pace. The demos must still sync: the logic's tics, and its `P_Random` draws, keep their order. | oodos: a thread call and a lock. Done when a program can start a thread on CPU 1 that writes into its memory, the two hand over through the lock, and the same program runs correctly with CPU 1 off. |
 
 ## Requirements for sound
 
@@ -165,7 +166,7 @@ of oo-2 issue 5, and it should wait until the measurements ask for it.
 | --- | --- | --- |
 | **F1** | **Read speed is known and good:** `fs_read` of the WAD's lumps at a rate that loads a level in a few seconds. S3 measures it first; this becomes a requirement only if it is slow. | Level loads read about 1-2 MB of lumps. |
 | **F3** | **A program's own path:** a call (or `PROC_SELF`'s answer) giving the running program the path it was run from, a `.816` or a bundle. OODOS gives none, so EDIT.APP and DOOM.APP each guess where their bundle is: `DOOM.APP` in the current folder, else in `SYSTEM:/System/Commands`. | `DOOM.APP` finds its WADs, and later its settings, wherever it is installed and however it was started (by path, from another folder). Every bundled program gains. |
-| **F4** | **`snd_cmd` gives back `STREAM_OPEN`'s handle** (SDK 0.3.0's `lib/os.c`, and 0.6.0's still, passes no place for OODOS's A, so a C program loses the stream it opened). | D9 makes that one call through `os_call` itself (`src/oo2/i_sound.c`). A wrapper with an out argument, or a `snd_stream_open`, in the SDK's `os.lib` (oodos's `oodos2/lib/os.c`), ends that. |
+| **F4** | **`snd_cmd` gives back `STREAM_OPEN`'s handle** (SDK 0.3.0's `lib/os.c`, and 0.6.0's and 0.9.0's still, passes no place for OODOS's A, so a C program loses the stream it opened). | D9 makes that one call through `os_call` itself (`src/oo2/i_sound.c`). A wrapper with an out argument, or a `snd_stream_open`, in the SDK's `os.lib` (oodos's `oodos2/lib/os.c`), ends that. |
 | **F5** | **`SND_FLOAD` that returns at once,** with an event when the load is done (or a flag asking for it). | The load is DMA end to end, but the caller sleeps until it is in: about 130 ms for 128 KB of music, 4.0% of DEMO1 (findings §26). With it, a NEED costs DOOM one call, and the textures of V6 could load while a level runs. |
 | **F2** | **A load straight to a card from a file**, for textures (`vid_fload` exists; check it takes a handle and an offset for many lumps from one file). | V6's per-level uploads go straight from the WAD volume to the video card by DMA, never through program RAM. |
 
@@ -281,11 +282,12 @@ the CPU (1.19, 0.35). Without M5: 7.29 frames a second (5.84; 8.98, as M5 is lef
 
 ### M5 in detail: sight and collision on the OO-AP's array side
 
-**What the OO-AP has** (SDK 0.6.0, `ooap/ooap.h`, host contract 0.2): 256 KB of vector memory (`OOAP_MEMSIZE` 4), in
-8-byte slots; vector jobs over it, among them VFXMUL, VFXDIV and VFXRECIP (16.16, as `m_fixed.c`), VADD, VSUB,
-VCLAMP, VDOT, SAXPY, VMIN and VMAX with the index, and VGATHER (D = T[A]), with strides, packed 4-byte elements (two a
-slot) and a 16.16 format (`OOAP_FMT_FIXED`); and microcode overlays, job operations $80-$BF loaded by UCLOAD. A job
-goes by the device protocol, a ring and a reply; a scalar command by the registers, about 11 µs (findings §7).
+**What the OO-AP has** (SDK 0.6.0, `ooap/ooap.h` the same in 0.9.0, host contract 0.2): 256 KB of vector memory
+(`OOAP_MEMSIZE` 4), in 8-byte slots; vector jobs over it, among them VFXMUL, VFXDIV and VFXRECIP (16.16, as
+`m_fixed.c`), VADD, VSUB, VCLAMP, VDOT, SAXPY, VMIN and VMAX with the index, and VGATHER (D = T[A]), with strides,
+packed 4-byte elements (two a slot) and a 16.16 format (`OOAP_FMT_FIXED`); and microcode overlays, job operations
+$80-$BF loaded by UCLOAD. A job goes by the device protocol, a ring and a reply; a scalar command by the registers,
+about 11 µs (findings §7).
 
 **What the emulator runs of it** (kit oo2/0.15, the emulator's OO-AP source, `ooap_jobs.cpp`): the jobs, but not the
 overlays. Every overlay op answers `E_NOUCODE` ("UCLOAD is APE4's": ooap's overlay work). Of the jobs on 16.16, only

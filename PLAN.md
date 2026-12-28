@@ -310,7 +310,7 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     starts the music before the level loads. A loop is a second stream on the same file, queued with
     `STREAM_NEXT`.
   - The whole song held on the card, loaded once and looped there, waits on requirement A5 (looping on the card, the
-    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.6.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4).
+    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.9.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4).
   - In `make demotest`, the songs started (and a sum of their numbers) match the host's, and the card must play as
     many and load at least one chunk.
 

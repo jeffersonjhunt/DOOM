@@ -2,12 +2,12 @@
 
 ## The OO-2 SDK
 
-- **Version 0.6.0** (OODOS 2.14's card, oocc 1.13, kit `oo2/0.15`), pinned in [../README.md](../README.md).
+- **Version 0.9.0** (OODOS 2.14.1's card, oocc 1.14, kit `oo2/0.15`), pinned in [../README.md](../README.md).
   Nothing is built from the OOCS repos' sources.
 - Install it outside the repo, as stax does:
   ```
   mkdir -p ~/oo2-sdk && cd ~/oo2-sdk
-  V=0.6.0 P=linux-arm64          # or linux-x86_64, macos-universal
+  V=0.9.0 P=linux-arm64          # or linux-x86_64, macos-universal
   U=https://assets.oneoffendeavors.com/oo-2/sdk/$V
   curl -fLO $U/oo2-sdk-$V-$P.tar.gz && curl -fLO $U/oo2-sdk-$V-$P.tar.gz.sha256
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz
@@ -17,9 +17,12 @@
   `brew install lame`. `tools/mkmusic.py` stops and says so without it.
 - The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
-- **0.6.0 carries all the port needs** (#61): OODOS 2.14 has the screen's `VSF_BANK`, the pitch promised and
-  `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's library POSIX's file
-  calls, so the port has no file layer of its own (requirement C6). Before #61 the port built with a copy of SDK
+- **0.9.0 carries all the port needs**, as 0.6.0 did (#61): OODOS 2.14 has the screen's `VSF_BANK`, the pitch
+  promised and `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's library
+  POSIX's file calls, so the port has no file layer of its own (requirement C6). 0.9.0 (#78) adds oocc 1.14 (C99's
+  `long long`, which the port doesn't use, and stdio's error checks), OODOS 2.14.1's card (one fix, to pictures after
+  a full-screen program) and OOGS's code in its own bank (the port links no `oogs.lib`); the kit and OODOS's headers
+  and `os.lib`'s source are 0.6.0's. Before #61 the port built with a copy of SDK
   0.3.0 with that OODOS work (oodos 704752a, then called 2.15) and kit 0.15 put in by hand; it is no longer needed.
   On kit 0.15 the headless emulator starts with Caps Lock off (the USB card's firmware 1.2), so the tests don't
   press it.
@@ -99,7 +102,7 @@ make clean
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
   | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
-  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans |
+  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans; 4.8 min at #78's gate (288 s, against P3b's 366 s), with its row and column tables made once, not for every case (#74) |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
