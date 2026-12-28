@@ -20,11 +20,19 @@
  * pixel is checked against the flat and the colour map, so a case that drew nothing fails. After them all, the two
  * screens are compared whole, for a stray write anywhere.
  *
+ * Then the range check's edges (#74), each drawer's: dc_x 319 and 320 (and -1), dc_yl 0 and -1, dc_yh 199 and 200,
+ * and dc_yh one less than dc_yl; ds_y 199 and 201 (and -1), ds_x2 319 and 320, ds_x1 0 and -1, ds_x2 one less than
+ * ds_x1, and ds_x2 - ds_x1 past 16 bits. Each, the assembly and the C, reaches I_Error (doomtest.c's, in its expected
+ * mode, which longjmps back) where id's RANGECHECK does, and only there; then the screens are compared whole, and a
+ * case that draws has its first pixel checked. ds_y 200, one row past the screen, which id's check lets through, is
+ * left out: the row tables end at row 199.
+ *
  * Then, as a record, not a test: the time for full-height columns and full-width spans, the assembly against the
  * C. */
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <setjmp.h>
 #include <os.h>
 #include "doomdef.h"
 #include "r_local.h"
@@ -37,6 +45,9 @@ void R_DrawColumnC (void);	/* r_draw.c's, id's */
 void R_DrawColumnLowC (void);
 void R_DrawSpanC (void);
 void R_DrawSpanLowC (void);
+
+extern jmp_buf*	ierror_expect;	/* doomtest.c's I_Error: set, it longjmps back and sets ierror_reached */
+extern int	ierror_reached;
 
 extern byte**	ylookup;	/* r_draw.c's */
 extern int*	columnofs;
@@ -300,6 +311,122 @@ static unsigned long SpanTest (unsigned long* checks)
     return failed;
 }
 
+/* The range check's edges (#74): each case's id is what id's RANGECHECK (r_draw.c) decides, read from it, not from
+   draw.s: 1 where it calls I_Error. A column checks its count first, so one under a pixel returns before it. */
+typedef struct
+{
+    int	a, b, c;	/* a column's dc_x, dc_yl and dc_yh; a span's ds_y, ds_x1 and ds_x2 */
+    int	id;
+} edge_t;
+
+static const edge_t cedge[] =
+{
+    { 319, 0, 199, 0 }, { 320, 10, 20, 1 }, { -1, 10, 20, 1 },
+    { 100, 0, 50, 0 }, { 100, -1, 50, 1 }, { 100, 150, 199, 0 }, { 100, 150, 200, 1 },
+    { 100, 50, 49, 0 },				/* dc_yh one less than dc_yl: draws nothing */
+    { 100, -1, -2, 0 }, { 320, 5, 4, 0 },	/* and returns before the check */
+};
+/* ds_y 200, which id's check lets through, is left out: the row tables have rows 0-199 (#74) */
+static const edge_t sedge[] =
+{
+    { 199, 10, 100, 0 }, { 201, 10, 100, 1 }, { -1, 10, 100, 1 },
+    { 100, 0, 319, 0 }, { 100, 0, 320, 1 }, { 100, 0, 50, 0 }, { 100, -1, 50, 1 }, { 100, 50, 49, 1 },
+    { 100, 0, 32767, 1 }, { 100, -32767 - 1, 32767, 1 }, { 100, 32767, -32767 - 1, 1 },	/* ds_x2 - ds_x1 overflows */
+};
+
+static jmp_buf	back;
+
+/* f called in I_Error's expected mode: 1 if it reached I_Error */
+static int reaches (void (*f) (void))
+{
+    ierror_reached = 0;
+    ierror_expect = &back;
+    if (setjmp (back) == 0)
+        f ();
+    ierror_expect = NULL;
+    return ierror_reached;
+}
+
+/* One edge on screen which, in I_Error's expected mode: 1 if it reached I_Error */
+static int edge (int which, void (*f) (void), const edge_t* e, int span)
+{
+    span_t	s;
+
+    ylookup = rows[which];
+    if (span)
+    {
+        s.y = e->a;
+        s.x1 = e->b;
+        s.x2 = e->c;
+        s.xfrac = s.yfrac = 0;
+        s.xstep = 0x10000L;
+        s.ystep = 0x4000L;
+        s.source = flats[0];
+        s.colormap = colormap;
+        spanset (&s);
+    }
+    else
+    {
+        dc_x = e->a;
+        dc_yl = e->b;
+        dc_yh = e->c;
+        dc_iscale = 0x10000L;
+        dc_texturemid = 5L << 16;
+        centery = e->b;
+        dc_source = texture;
+        dc_colormap = colormap;
+    }
+    return reaches (f);
+}
+
+/* Each edge both ways, from the view at 0, 0: each reaches I_Error as id's check says, the screens are the same
+   whole, and one that draws has its first pixel, set to another colour first, as the texel and colour map give.
+   A low-detail column or span past the view's 160 reads columnofs past 320, as id's C does: colsat[0][638] is
+   colsat[1][318], 319, so it draws on into the next row, inside the screen. */
+static unsigned long EdgeTest (unsigned long* checks)
+{
+    static void		(*const f[4][2]) (void) =
+    {
+        { R_DrawColumn, R_DrawColumnC }, { R_DrawColumnLow, R_DrawColumnLowC },
+        { R_DrawSpan, R_DrawSpanC }, { R_DrawSpanLow, R_DrawSpanLowC },
+    };
+    static const char*	name[4] = { "R_DrawColumn", "R_DrawColumnLow", "R_DrawSpan", "R_DrawSpanLow" };
+    unsigned long	failed = 0;
+    unsigned		i, n, k;
+    int			span, got[2], row, draws, good;
+    const edge_t*	e;
+    byte		want;
+    unsigned long	px;
+
+    at (0, 0);
+    for (k = 0; k < 4u; ++k)
+    {
+        span = (int)(k >> 1);
+        n = span ? sizeof sedge / sizeof sedge[0] : sizeof cedge / sizeof cedge[0];
+        for (i = 0; i < n; ++i)
+        {
+            e = span ? &sedge[i] : &cedge[i];
+            row = span ? e->a : e->b;
+            draws = !e->id && (span || e->b <= e->c);
+            want = span ? colormap[flats[0][0]] : colormap[texture[5]];	/* the fractions at 0; the middle 5.0 */
+            px = draws ? (unsigned long)row * SCREENWIDTH
+                         + (unsigned long)cols[((k & 1u) + 1) * (span ? e->b : e->a)] : 0;
+            if (draws)
+                screen[0][px] = screen[1][px] = (byte)~want;
+            got[0] = edge (0, f[k][0], e, span);
+            got[1] = edge (1, f[k][1], e, span);
+            ++*checks;
+            good = got[0] == e->id && got[1] == e->id && samerows (0, 204)
+                && (!draws || screen[0][px] == want);
+            if (!good && failed++ < 5)
+                printf ("doomtest: %s at the edge (%d, %d, %d): I_Error %s, its C %s; id's check: %s\n", name[k],
+                        e->a, e->b, e->c, got[0] ? "reached" : "not",
+                        got[1] ? "reached" : "not", e->id ? "reached" : "not");
+        }
+    }
+    return failed;
+}
+
 unsigned long DrawTest (unsigned long* checks)
 {
     unsigned long	failed = 0, t0, ta, tc;
@@ -391,6 +518,7 @@ unsigned long DrawTest (unsigned long* checks)
     }
 
     failed += SpanTest (checks);
+    failed += EdgeTest (checks);
 
     at (0, 0);
     for (k = 0; k < 2u; ++k)

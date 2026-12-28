@@ -17,10 +17,12 @@
  * low 32 bits; DOOM never divides INT_MIN in play (spikes/s1/README.md).
  *
  * And the card's input driver, src/oo2/i_input.c, fed scripted events (src/test/inputtest.c, D7), and the renderer's
- * column drawers, src/oo2/draw.s, against id's C (src/test/drawtest.c, D6). */
+ * column drawers, src/oo2/draw.s, against id's C (src/test/drawtest.c, D6), and its span drawers (P3a), and at their
+ * range check's edges, each reaching id's I_Error or not as id's RANGECHECK decides (#74). */
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
+#include <setjmp.h>
 #include <stdint.h>
 #include <os.h>
 #include "m_fixed.h"
@@ -50,11 +52,23 @@ int32_t		validcount;
 #define NTIME	2000u
 #define INTMIN	(-0x7FFFFFFFL - 1)
 
-/* m_fixed.c's FixedDiv2 calls I_Error where a quotient doesn't fit: a check that reaches it fails */
+/* m_fixed.c's FixedDiv2 calls I_Error where a quotient doesn't fit: a check that reaches it fails. Unless a case
+   expects it may (drawtest.c's edges, the drawers' hand-off to id's range check, #74): with ierror_expect set,
+   I_Error records that it was reached and longjmps back to the case, once. */
+jmp_buf*	ierror_expect;
+int		ierror_reached;
+
 void I_Error (char* error, ...)
 {
     va_list	ap;
+    jmp_buf*	back = ierror_expect;
 
+    if (back)
+    {
+        ierror_expect = NULL;
+        ierror_reached = 1;
+        longjmp (*back, 1);
+    }
     printf ("doomtest: FAIL I_Error: ");
     va_start (ap, error);
     vprintf (error, ap);
