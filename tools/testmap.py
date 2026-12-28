@@ -99,12 +99,14 @@ PATHS = [
     ("src/oo2/think.s", cats("input", "cards", "screen", "logic")),
     ("src/oo2/point.s", cats("input", "cards", "screen", "logic")),  # and the renderer's R_PointOnSide
     ("src/oo2/blocks.s", cats("input", "cards", "screen", "logic")),
-    ("src/oo2/fxtab.c", cats("unit", "cards", "logic")), ("tools/mkfxtab.py", cats("unit", "cards", "logic")),
+    # the port's own C in DOOM.816 is checked by oocheck too (#68), so each file of it selects static: those above
+    # select every category, and these four add it
+    ("src/oo2/fxtab.c", cats("static", "unit", "cards", "logic")), ("tools/mkfxtab.py", cats("unit", "cards", "logic")),
     ("src/test/*", cats("unit")), ("test/doomtest.test", cats("unit")),
-    ("src/oo2/i_input.c", cats("unit", "input", "cards", "logic")),  # every start and every tic
-    ("src/oo2/i_video.c", cats("screen", "cards", "logic")),  # the wipe and the flip demotest compares
+    ("src/oo2/i_input.c", cats("static", "unit", "input", "cards", "logic")),  # every start and every tic
+    ("src/oo2/i_video.c", cats("static", "screen", "cards", "logic")),  # the wipe and the flip demotest compares
     # the sound effects (D8): loaded at every start on the card, and compared in demotest
-    ("src/oo2/i_sound.c", cats("input", "cards", "screen", "logic")),
+    ("src/oo2/i_sound.c", cats("static", "input", "cards", "screen", "logic")),
     ("tools/mksfx.py", cats("input", "cards", "screen", "logic")),
     # the music (D9): the songs' MP3s on every card, a song started at every level on the card, compared in demotest
     ("tools/mkmusic.py", cats("input", "cards", "screen", "logic")),
