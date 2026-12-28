@@ -31,8 +31,8 @@ and nothing for it is committed. What was found, on SDK 0.9.0 (kit oo2/0.15, OOD
 - `oo2-test` has no way to turn the switch on: it runs the emulator without `--ooap`. A card test of the OO-AP runs
   the emulator directly.
 
-So M6's latency, and what M5's questions cost at it, stay estimates. Driving the protocol's registers from the program
-would go against the guide, and is the owner's to decide (#71).
+So M6's latency, and what M5's questions cost at it, stay estimates. The protocol's registers aren't driven from the
+program (the owner, 2026-12-27, #71: "as recommended"): DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land.
 
 ## 2. The overlay's walk, modelled on the host
 
@@ -42,8 +42,10 @@ would go against the guide, and is the owner's to decide (#71).
 - **Its tables** are ooap-requests.md's M7 layout, packed into a 256 KB array of 8-byte slots, as the card's vector
   memory: a node 16 bytes, a subsector 4, a seg 4, a line 32, a sector 8, then the WAD's BLOCKMAP as it is. Every field
   is read by its offset, little-endian. They are cooked from the WAD's map lumps when a level loads, not from DOOM's
-  structures, so the layout is checked too: the map units made 16.16 as id's loaders make them, a seg's sectors
-  through its line's sides, a line's mark for `validcount`.
+  structures, so the fields sight's walk reads are checked too: a node's partition and children, a subsector, a
+  seg's line and side, a line's points, flags, sides' sectors and mark, a sector's heights; the map units made 16.16
+  as id's loaders make them. A line's box and slope type and the BLOCKMAP copy are laid out and sized, but the model
+  doesn't read them: the line pass is counted on id's structures (below), so nothing here checks those fields.
 - **Its arithmetic** is 32-bit integers as the card's exact ops give it: add and subtract that wrap (M8.1), FixedMul as
   VFXMUL, FixedDiv as VFXDIV (id's first test, then `a * 65536 / b` truncated), and `P_DivlineSide`'s 32-bit products.
 - **What stays on the CPU** is the CPU's: REJECT, the question's operands (`strace`, `t2x`, `t2y`, `sightzstart`, the
@@ -60,10 +62,21 @@ Makefile fails. The game itself is unchanged: DEMO1's 1,710 tic checksums (`DOOM
 `P_TeleportMove`, `P_BlockLinesIterator` (from `p_map.c`) and `R_PointInSubsector` (from each of its four callers'
 files). id's files aren't edited.
 
-**Seen to fail:** the model's side test made `right <= left` where id's has `right < left`: DEMO1 stopped at its
-11,531st sight check, tic 463, with the model's answer 1 and id's 0. Then taken out. Before the fault, the first
-version's Makefile passed that run: its report, printed at exit, printed the "same" line after a difference too. Now
-a difference prints no report, and the Makefile fails on `s4 DIFFERENT` as well.
+**A demo cut short fails too:** the Makefile wants the timedemo's own `timed N gametics` line, with N the model's tics
+of play, so a run ended by an error or an exit before the demo's end fails.
+
+**Seen to fail,** each planted, caught, then taken out (one at a time, nothing of it committed):
+- **the answer:** the model's side test made `right <= left` where id's has `right < left`: DEMO1 stopped at its
+  11,531st sight check, tic 463, the model's answer 1 and id's 0, the slopes and counts the same. Before it, the first
+  version's Makefile passed that run: its report, printed at exit, printed the "same" line after a difference too. Now
+  a difference prints no report, and the Makefile fails on `s4 DIFFERENT` as well;
+- **a slope alone:** the top slope's update made `slope + 1`: DEMO1 stopped at its 89th check, tic 5, top `ffa48d85`
+  against id's `ffa48d84`, the answer, the bottom slope and the counts the same;
+- **`sightcounts` alone:** a REJECT answer counted as 2: DEMO1 stopped at its 3rd check, tic 0, counts +2 +0 against
+  id's +1 +0, the answer and slopes the same. REJECT's bit order reversed was caught at the same check, on both the
+  counts and the slopes, as the model then walked a check id's rejected;
+- **a demo cut short:** an exit after 500 tics of play: the report said "the same" for 12,394 checks, and the Makefile
+  failed on DEMO1 with no `timed` line (`cut short: timed '' gametics, the model's tics of play '500'`).
 
 ### Result (2026-12-27, the host build at 9907c00, the WAD's three demos)
 
@@ -79,7 +92,7 @@ Every sight check the same: **37,618 in DEMO1, 48,403 in DEMO2, 65,014 in DEMO3*
 | A point's subsector (`R_PointInSubsector`, every caller) | **15.46** (61) | 14.32 (43) | 5.95 (44) |
 | `P_CheckPosition` | 9.62 (49) | 8.69 (37) | 3.44 (32) |
 | Its line passes (BLOCKLINES questions) | **8.13** (32) | 7.89 (32) | 2.96 (20) |
-| **M5's questions** (sight, subsector, line passes) | **40.8** | 34.1 | 22.4 |
+| **M5's questions** (sight, subsector, line passes), an upper bound | **40.8** | 34.1 | 22.4 |
 
 **What each question visits** (*measured*, on average, and the most in one):
 
@@ -104,8 +117,10 @@ Every sight check the same: **37,618 in DEMO1, 48,403 in DEMO2, 65,014 in DEMO3*
   card is asked 17.2 sight questions a tic in DEMO1, not the 22.0 the stack assumed.
 - **The line pass's answer is small:** at most 7 hits in any question of the three demos, so M6's 18-byte reply of 8
   line numbers never overflowed.
-- **The subsector walks are more than the checks:** `P_CheckPosition` makes one, and `P_SetThingPosition`,
-  `P_SpawnMobj` and `G_CheckSpot` the rest. P2 derived about 12 walks and about 13 box checks a tic; measured, 15.5
+- **The subsector walks are more than the checks:** `P_CheckPosition` makes one, and `P_SetThingPosition` (from
+  `P_TryMove`, `P_SpawnMobj` and the rest) the others. `p_mobj.c`'s own walks (`P_NightmareRespawn`,
+  `P_RespawnSpecials`) and `G_CheckSpot`'s are counted too, and give none in these demos.
+- **So M5's 40.8 is an upper bound: `P_TryMove`'s `P_SetThingPosition` walks the point its `P_CheckPosition` just walked, and the CPU has that answer already.** How many of the walks repeat that way isn't counted. P2 derived about 12 walks and about 13 box checks a tic; measured, 15.5
   and 9.6 (8.1 reaching the lines).
 - **The sector writes are few:** a fifth of a sector a tic, written only before a question and only where the heights
   changed.
@@ -147,7 +162,8 @@ bytes). The model's own cooking gives the same bytes for the three demos' maps (
 | E3M8 | 77 | 78 | 204 | 122 | 17 | 6,808 B | 6.2 KB | 12.9 KB | 243.1 KB |
 | E3M9 | 212 | 213 | 649 | 474 | 71 | 14,778 B | 22.1 KB | 36.5 KB | 219.5 KB |
 
-**Every map fits the 256 KB**, the largest, E2M7, in 93.1 KB, with 162.9 KB left; half the maps need under 56 KB.
+**Every map fits the 256 KB**, the largest, E2M7, in 93.1 KB, with 162.9 KB left. The median map is 54.4 KB, and 16 of
+the 27 need under 56 KB (`vecmem.py` prints both).
 
 ## Run it
 
