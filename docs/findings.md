@@ -146,6 +146,8 @@ emulator; everything else is from the documents.
   32-bit integers; VADD, VSUB, VCLAMP and the rest go through the card's float value, rounded under SINGLE and
   saturating, not wrapping as C's `int` does (the emulator's `ooap_jobs.cpp`). What DOOM would ask of the OO-AP is in
   [ooap-requests.md](ooap-requests.md).
+- **Since then (2026-12-27, S4, #71):** a program can't reach the jobs under OODOS 2.14. Group `$15` gives the holder
+  the scalar unit only, and JOB goes in the card's protocol ring, which the holder may not write (§35).
 
 ## 8. Measured: the first benchmark (spike S0)
 
@@ -1167,3 +1169,45 @@ P3b's start split P1's "other" (profile.md, "P1's "other", split"): 88-97% of it
 synchronous 128 KB `SND_FLOAD`s the card's stream asks for: 55.1 of E1M1's 58.3 ms a frame, 20.8 of DEMO1's 23.6 and
 90.8 of E3M6's 93.9. That is the CPU waiting on a load, which A5 (#14: the song held and looped on the card) takes
 away; the loop's own work, input and the sound effects are 0.02 M cycles a frame or less each.
+
+## 35. The sight check on the OO-AP (spike S4, #71)
+
+[spikes/s4/README.md](../spikes/s4/README.md) has the method, the check and every count. Each figure is marked
+*measured* (a run), *derived* (computed from measured figures, with what it assumes) or *estimate* (resting on a figure
+no one has measured).
+
+- **A program can't send the OO-AP a job under OODOS 2.14,** so the job's round trip wasn't timed (*measured*: a probe
+  on SDK 0.9.0, kit oo2/0.15, OODOS 2.14.1). With the emulator's `--ooap` the card is fitted, `AP_INFO` gives its
+  firmware the host contract 0.2 and its feature byte 2 `OOAP_F_JOBS`, and `AP_OPEN` and `AP_CLOSE` work. But JOB is a
+  command of the card's device protocol, sent in its ring with its operands in vector memory by handles, and OODOS's
+  group `$15` gives the holder the scalar unit only: "its jobs, isn't a device in 2.14", and the holder "never writes
+  ... the protocol's registers, from `+$080`" (the Programmer's Guide, chapter 7). `oo2-test` can't turn the switch on
+  either: it runs the emulator without `--ooap`. So M6's latency stays an *estimate*, and M6 gains a need: a program's
+  way to the job path at all, by OODOS or by the low-latency registers M6 proposes (ooap-requests.md, M6).
+- **The overlay's walk is exact on the card's layout and arithmetic** (*measured*, on the host). The model,
+  `P_CrossBSPNode`, `P_CrossSubsector`, `P_DivlineSide` and `P_SightOpening`'s slopes on M7's packed tables, cooked
+  from the WAD's lumps, in wrapping 32-bit integers with FixedMul and FixedDiv as VFXMUL and VFXDIV, gave id's answer,
+  both slopes and `sightcounts` on every sight check of the three demos: 37,618 in DEMO1, 48,403 in DEMO2 and 65,014 in
+  DEMO3. A planted fault in its side test (`right <= left`) was caught at DEMO1's 11,531st check.
+- **The questions a tic** (*measured*, in tics of play; DEMO1 / DEMO2 / DEMO3):
+  - sight: 22.0 / 20.6 / 16.8 checks, of which REJECT answers 22% / 43% / 20% on the CPU, so **17.2 / 11.8 / 13.5
+    questions** reach the card; at most 34 / 38 / 33 in a tic;
+  - a point's subsector: **15.5 / 14.3 / 6.0 walks** (every caller: `P_CheckPosition`, `P_SetThingPosition`,
+    `P_SpawnMobj`, `G_CheckSpot`), 8.8-9.4 nodes a walk;
+  - the blockmap: 9.6 / 8.7 / 3.4 `P_CheckPosition`s, of which **8.1 / 7.9 / 3.0 reach the line pass**, BLOCKLINES's
+    question: 1.5-1.8 cells and 5.7-9.3 lines tested a question, and 0.3-0.5 hits, at most 7. No question of the three
+    demos had more than 8 hits, so M6's 18-byte reply never overflowed;
+  - **in all, 40.8 / 34.1 / 22.4 questions a tic**, where P2 derived about 47 in DEMO1. P2's two derived counts, about
+    12 subsector walks and about 13 box checks, measure 15.5 and 9.6.
+- **What a sight question visits** (*measured*, on average; the most in one): 11.5-13.0 nodes (77), 2.5-3.7
+  subsectors, 7.3-10.3 segs (174), 6.7-9.2 lines tested (145), 30.6-40.2 side tests (445), 1.1-1.4 lines crossed, and
+  0.3-1.0 divides. So the overlay's walk is about 40 side tests in DEMO1: each a subtract pair, two 32-bit multiplies
+  and a compare (M8.3).
+- **The sector writes are few** (*measured*): 0.05-0.20 sectors' heights a tic changed between questions, written to
+  the card before the next.
+- **The waiting, at M6's latencies** (*derived*: the measured 40.8 questions a tic in DEMO1, the latency an
+  *estimate*): 1,427 questions a second at 35 tics, so 1.4% of the CPU's second at 10 µs a question, 7.1% at 50 and
+  28.5% at 200: 0.004 / 0.021 / 0.083 M cycles a tic left on the CPU, where the stack has 0.005 / 0.024 / 0.096.
+- **Vector memory, every map** (*measured* from the WAD's lumps, in M7's layout): all 27 maps fit the 256 KB. The
+  largest is E2M7, 93.1 KB (162.9 KB left), then E2M2 87.3 and E1M6 78.7; 14 of the 27 need under 56 KB. E3M6's
+  blockmap is the largest, 21,418 bytes.
