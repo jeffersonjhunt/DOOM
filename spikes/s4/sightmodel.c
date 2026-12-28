@@ -15,7 +15,10 @@
  * ooap-requests.md's M7 lays them out, packed into a 256 KB vector memory of 8-byte slots, and read from it by offset,
  * little-endian. Its arithmetic is 32-bit integers as the card's exact ops would give it: wrapping add and subtract
  * (M8.1), FixedMul as VFXMUL, FixedDiv as VFXDIV, and P_DivlineSide's 32-bit products. The tables are cooked from the
- * WAD's lumps, not from DOOM's structures, so the layout is checked too. The CPU's part stays the CPU's: REJECT, the
+ * WAD's lumps, not from DOOM's structures, so the fields sight's walk reads are checked too (a node's partition and
+ * children, a subsector, a seg's line and side, a line's points, flags, sides' sectors and mark, a sector's heights).
+ * A line's box and slope type and the BLOCKMAP copy are laid out and sized but not read: the line pass's counts below
+ * are taken on id's structures. The CPU's part stays the CPU's: REJECT, the
  * start of P_CheckSight (sightzstart, the slopes, strace, t2x, t2y) and validcount, which the card's question carries.
  * The sectors' heights are written to the card's table before a question, where they have changed since the last.
  *
@@ -507,9 +510,9 @@ static subsector_t* pointsub (fixed_t x, fixed_t y)
     return R_PointInSubsector (x, y);
 }
 
-subsector_t* S4_PIS_maputl (fixed_t x, fixed_t y) { return pointsub (x, y); }	/* P_SetThingPosition */
-subsector_t* S4_PIS_mobj (fixed_t x, fixed_t y) { return pointsub (x, y); }	/* P_SpawnMobj, P_SpawnPuff's? */
-subsector_t* S4_PIS_game (fixed_t x, fixed_t y) { return pointsub (x, y); }	/* G_CheckSpot */
+subsector_t* S4_PIS_maputl (fixed_t x, fixed_t y) { return pointsub (x, y); }	/* P_SetThingPosition: from P_TryMove, P_SpawnMobj and the rest */
+subsector_t* S4_PIS_mobj (fixed_t x, fixed_t y) { return pointsub (x, y); }	/* P_NightmareRespawn, P_RespawnSpecials: none in the three demos */
+subsector_t* S4_PIS_game (fixed_t x, fixed_t y) { return pointsub (x, y); }	/* G_CheckSpot: net and deathmatch respawns, from G_Ticker, outside P_Ticker */
 subsector_t* S4_PIS_map (fixed_t x, fixed_t y)	/* P_CheckPosition, and P_TeleportMove */
 {
     if (intic && !inteleport)

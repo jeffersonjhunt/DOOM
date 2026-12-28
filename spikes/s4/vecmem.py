@@ -5,7 +5,7 @@
 Each table is a run of 8-byte slots (ooap.h's OOAP_SLOT), its records packed as the record's size allows, as
 sightmodel.c lays them out: nodes 16 bytes, subsectors 4, segs 4, lines 32, sectors 8; then the WAD's BLOCKMAP as it
 is. REJECT and the things stay on the CPU and aren't counted. Prints one row a map, its sizes in bytes and KB (1,024
-bytes), against the card's 256 KB; and the largest. The records' counts come from the lumps' lengths: a mapnode_t is
+bytes), against the card's 256 KB; then the median map, and the largest. The records' counts come from the lumps' lengths: a mapnode_t is
 28 bytes, a mapsubsector_t 4, a mapseg_t 12, a maplinedef_t 14, a mapsector_t 26 (doom/doomdata.h).
 """
 
@@ -64,6 +64,9 @@ def main(argv):
         print(f"| {name} | {c['NODES']:,} | {c['SSECTORS']:,} | {c['SEGS']:,} | {c['LINEDEFS']:,} | {c['SECTORS']:,}"
               f" | {bm:,} B | {sight / 1024:.1f} KB | {allb / 1024:.1f} KB | {(VMEM - allb) / 1024:.1f} KB"
               f" | {raw / 1024:.1f} KB |")
+    sizes = sorted(r[4] for r in rows)
+    print(f"vecmem: the median map {sizes[len(sizes) // 2] / 1024:.1f} KB;"
+          f" {sum(1 for b in sizes if b < 56 * 1024)} of {len(sizes)} under 56 KB")
     big = max(rows, key=lambda r: r[4])
     print(f"vecmem: {len(rows)} maps; the largest, {big[0]}, {big[4]:,} B ({big[4] / 1024:.1f} KB) of {VMEM:,}")
     over = [r[0] for r in rows if r[4] > VMEM]

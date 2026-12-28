@@ -5,7 +5,9 @@
 #   make -f spikes/s4/Makefile vecmem   the packed layout's bytes for every map of the WAD (vecmem.py)
 #
 # Never part of DOOM.APP or of build/host/doom: seven of id's files are compiled here with a name changed on the
-# command line, so that sightmodel.c's wrappers see the calls (sightmodel.c says which).
+# command line, so that sightmodel.c's wrappers see the calls (sightmodel.c says which). A demo passes when its log has
+# the model's "s4 the same" line, no "s4 DIFFERENT", and the timedemo's own "timed N gametics" with N the model's tics
+# of play: so a demo cut short, by an error or an exit, fails.
 
 B       := build
 S       := $(B)/s4
@@ -35,6 +37,10 @@ demos: $(S)/doom
 		echo "== demo$$d"; grep '^s4 ' $(S)/demo$$d.log; \
 		if grep -q '^s4 DIFFERENT' $(S)/demo$$d.log || ! grep -q '^s4 the same: ' $(S)/demo$$d.log; then \
 			echo "demo$$d: the model and id's differ, or no report"; exit 1; fi; \
+		n=$$(sed -n 's/^Error: timed \([0-9]*\) gametics.*/\1/p' $(S)/demo$$d.log); \
+		t=$$(sed -n 's/^s4 \([0-9]*\) tics of play.*/\1/p' $(S)/demo$$d.log); \
+		if [ -z "$$n" ] || [ "$$n" != "$$t" ]; then \
+			echo "demo$$d: cut short: timed '$$n' gametics, the model's tics of play '$$t'"; exit 1; fi; \
 	done
 
 $(S)/doom: $(OBJ)
