@@ -49,8 +49,9 @@ fixed_t FixedDivC (fixed_t a, fixed_t b);
 
 // Fixme. __USE_C_FIXED__ or something.
 
-/* OO-2: FixedMul and FixedDiv in 32-bit arithmetic only, as oocc has no long long and no double. The same code on
-   the host and the OO-2, so the host build tests what the card runs. Spike S1 checked both against 64-bit
+/* OO-2: FixedMul and FixedDiv in 32-bit arithmetic only. oocc had no long long before 1.14, and has no double; from
+   1.14 it has long long, but its 64-bit multiply is a library call, and the port's code doesn't use it. The same code
+   on the host and the OO-2, so the host build tests what the card runs. Spike S1 checked both against 64-bit
    arithmetic and linuxdoom's double on tens of millions of inputs (spikes/s1). */
 
 /* The middle 32 bits of the unsigned 64-bit product: bits 16-47. */
