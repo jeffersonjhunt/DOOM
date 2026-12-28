@@ -1,6 +1,7 @@
 """testmap: the tests by category, chosen from the branch's diff (#45).
 
-    python3 -I tools/testmap.py --self-test          every tracked file is placed, and every category's target exists
+    python3 -I tools/testmap.py --self-test          every tracked file is placed, every category's target exists, and
+                                                     each file of the Makefile's PORTSRC selects static (#68)
     python3 -I tools/testmap.py --show [BASE]        what the diff from BASE (origin/main's merge base) selects
     python3 -I tools/testmap.py --check MAKE [BASE]  the self-test, then the selected categories, each timed
     python3 -I tools/testmap.py --gate MAKE          make clean, then every category but slow, each timed
@@ -300,6 +301,24 @@ def select(base):
     return frozenset(sel), report
 
 
+def portsrc(lines, stmts):
+    """The Makefile's PORTSRC, the port's own C that oocheck checks (#68): OO2SRC's files without GAMESRC, read from
+    OO2SRC's assignment; and what it can't read there"""
+    src = [s for s in stmts if s[0] == "var" and s[1] == "OO2SRC"]
+    if not src:
+        return [], ["Makefile: no OO2SRC, so PORTSRC can't be read"]
+    text = " ".join(lines[src[0][2]:src[0][3] + 1]).replace("\\", " ")
+    files, errors = [], []
+    for t in ASSIGN.sub("", text, count=1).split():
+        if t == "$(GAMESRC)":
+            continue
+        if "$" in t or "%" in t or "*" in t:
+            errors.append(f"Makefile:{src[0][2] + 1}: OO2SRC has {t}, which this can't read as PORTSRC's files")
+        else:
+            files.append(t)
+    return files, errors
+
+
 def selftest():
     errors = []
     files = (set(git("ls-files", "-z").split("\0")) | set(git("ls-files", "-z", "--others", "--exclude-standard").split("\0"))) - {""}
@@ -318,6 +337,13 @@ def selftest():
                 errors.append(f"Makefile:{s[2] + 1}: the rule for {s[1]} is in no category (add it to RULES)")
         if s[0] == "other":
             errors.append(f"Makefile:{s[2] + 1}: a statement this can't read: {s[1]}")
+    # oocheck checks the port's own C in DOOM.816 (PORTSRC, #68), so a change to any of it must select static
+    port, unread = portsrc(lines, stmts)
+    errors += unread
+    for f in port:
+        c = pathcats(f)
+        if c is not None and "static" not in c:
+            errors.append(f"{f}: in PORTSRC, which oocheck checks, but selects no static (add it to its PATHS entry)")
     for c, ts in CATEGORIES:
         for t in ts:
             if t not in targets:
@@ -328,7 +354,7 @@ def selftest():
         print(f"testmap: self-test FAILED, {len(errors)} problems")
         return 1
     print(f"testmap: self-test passed: {len(files)} files placed, {len(stmts)} Makefile statements read, "
-          f"{len(CATEGORIES)} categories")
+          f"{len(port)} of PORTSRC selecting static, {len(CATEGORIES)} categories")
     return 0
 
 

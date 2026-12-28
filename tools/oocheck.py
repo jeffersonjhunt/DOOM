@@ -171,6 +171,7 @@ def main(argv):
         print("oocheck: no files", file=sys.stderr)
         return 1
     os.makedirs(out, exist_ok=True)
+    tag = "oocheck --fatal-only" if fatalonly else "oocheck"  # one prefix for a pass's lines, failures and summary
     bad, other = 0, Counter()
     known = {} if fatalonly else reviewed()
     matched = set()
@@ -192,7 +193,7 @@ def main(argv):
                 other[re.sub(r"'[^']*'|\d+", "_", m.group(1))] += 1
         if p.returncode or errors or fatal:
             bad += 1
-            print("oocheck: %s: %d errors, %d failing warnings" % (f, len(errors) or (p.returncode != 0), len(fatal)))
+            print("%s: %s: %d errors, %d failing warnings" % (tag, f, len(errors) or (p.returncode != 0), len(fatal)))
             for l in errors + fatal:
                 print("   " + l)
     stale = sorted((f, t) for f in known for t in known[f]
@@ -200,7 +201,7 @@ def main(argv):
     for f, t in stale:
         print("oocheck: reviewed.txt: %s: matches no warning now (delete it): %s" % (f, t))
     if fatalonly:
-        print("oocheck --fatal-only: %d files, %d failing; other warnings: %d" % (len(files), bad, sum(other.values())))
+        print("%s: %d files, %d failing; other warnings: %d" % (tag, len(files), bad, sum(other.values())))
     else:
         print("oocheck: %d files, %d failing; %d stale reviewed entries; other warnings: %d"
               % (len(files), bad, len(stale), sum(other.values())))

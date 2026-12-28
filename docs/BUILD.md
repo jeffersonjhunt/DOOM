@@ -276,7 +276,11 @@ make oocheck    # every game file compiled with oocc (-W +port32): no error, no 
   file is checked without being added: `doom/i_main.c`, `src/oo2/*.c`, `src/port/oodata.c` and the two of `host/`
   it links) is compiled too, with `DOOM.816`'s own flags, by `tools/oocheck.py --fatal-only`: it fails on an error
   and on the rules above, the pointer of the wrong type and the format among them, but not on port32, for that C is
-  written for oocc's 16-bit `int`. When #68 added it, none of the 11 files tripped a rule.
+  written for oocc's 16-bit `int`. When #68 added it, none of the 11 files tripped a rule. `tools/testmap.py`'s
+  self-test reads that list from `OO2SRC` and fails when one of its files doesn't select the static category.
+  - **The profile build's C is not checked:** the port's C compiled with `-DOO_PROFILE`, where the `PROF_` probes
+    become calls, and `src/port/ooprof.c`. The profile build is a measuring tool, never shipped, and #68's scope is
+    `DOOM.816`; the static category only links it (`make proftest`).
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with
