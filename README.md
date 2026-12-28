@@ -5,18 +5,20 @@ and music. The OO-2 is a W65C816S at 10.23 MHz with 16 MB of RAM, running OODOS 
 with assembly for the hot loops, and built with the OO-2 SDK.
 
 **Status:** the software baseline is built (PLAN.md, Phase A): the game plays on the OO-2 with sound, music and saves,
-in slow motion, a picture every second or two. The owner accepted it on 2026-12-24, and it is tagged `baseline-1`. Now:
-the requirements (Phase B). The profile is measured on SDK 0.6.0 (P1, [docs/profile.md](docs/profile.md)): 0.35 to 0.48
-frames a second on its three scenes, about 45-70% of it the floors' and ceilings' spans. P2 ranked the requirements by
-those figures, and the owner picked the order ([docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked),
-"The owner's picks"): the port's own assembly work (P3) next, then two CPUs, the OO-AP's fast multiply, the video card's
-Tier 2, the OO-AP's array side ([docs/ooap-requests.md](docs/ooap-requests.md)), Tier 3 and the scene on the card.
-Beside P3, a spike: the sight check on the OO-AP (S4). P3's first part, the span drawers in assembly (P3a), takes
-the three scenes to 0.95, 1.00 and 0.66 frames a second ([docs/profile.md](docs/profile.md), "P3a's figures"), and
-fixes linuxdoom's low detail, which drew the floors over the walls. Its second, the logic's hot paths (P3b), takes a
-sixth off DEMO1's tic (1.197 M cycles to 0.992 M) and a twelfth off E3M6's ("P3b's figures"): the game logic is
-still about 3.2 times what the CPU can run at DOOM's 35 tics a second (the drawn scenes' game logic less the
-gain; requirements.md, "The port's own work").
+in slow motion, a picture every second or two. The owner accepted it on 2026-12-24, and it is tagged `baseline-1`. Then
+the requirements (Phase B), done on 2026-12-28; now One Off Doom 1.0 (Phase C). The profile is measured on SDK 0.6.0
+(P1, [docs/profile.md](docs/profile.md)): 0.35 to 0.48 frames a second on its three scenes, about 45-70% of it the
+floors' and ceilings' spans. P2 ranked the requirements by those figures, and the owner picked the order
+([docs/requirements.md](docs/requirements.md#p2-the-requirements-ranked), "The owner's picks"): the port's own assembly
+work (P3) first, then two CPUs, the OO-AP's fast multiply, the video card's Tier 2, the OO-AP's array side
+([docs/ooap-requests.md](docs/ooap-requests.md)), Tier 3 and the scene on the card. Beside P3, a spike, S4, modelled the
+OO-AP's sight check on the host: it matched id's C on every sight check of the three demos, and all 27 maps fit the
+card's vector memory (PLAN.md, S4). Its round trip of a job on the card waits on the platform (issue 80). P3's first
+part, the span drawers in assembly (P3a), takes the three scenes to 0.95, 1.00 and 0.66 frames a second
+([docs/profile.md](docs/profile.md), "P3a's figures"), and fixes linuxdoom's low detail, which drew the floors over the
+walls. Its second, the logic's hot paths (P3b), takes a sixth off DEMO1's tic (1.197 M cycles to 0.992 M) and a twelfth
+off E3M6's ("P3b's figures"): the game logic is still about 3.2 times what the CPU can run at DOOM's 35 tics a second
+(the drawn scenes' game logic less the gain; requirements.md, "The port's own work").
 
 It is also a **real-world test of the OO-2**. It runs in software first, on what the machine has today. As the
 video card, the sound card and the machine gain new features, it moves onto each one and measures what it gained.

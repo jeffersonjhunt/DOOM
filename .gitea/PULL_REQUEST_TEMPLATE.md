@@ -7,6 +7,14 @@
 <!-- What ran and what it showed: the categories `make check` chose, the branch's one `make gate`, and each
 planted fault. -->
 
+## Tests added
+
+<!-- Required. One line for each test this change adds, or "none added":
+guards: <what it protects> | plausible: <the fault it would catch> | gate: <its category>
+(harvest #84, item 1) -->
+
+Tests added:
+
 ## Documents checked
 
 <!-- Required. Which documents this change made untrue, and were corrected here, each with what changed; or
