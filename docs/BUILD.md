@@ -102,7 +102,7 @@ make clean
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
   | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
-  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans; 4.8 min at #78's gate (288 s, against P3b's 366 s), with its row and column tables made once, not for every case (#74) |
+  | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans; 4.8 min at #78's gate (288 s, against P3b's 366 s), with its row and column tables made once, not for every case (#74); 5.0 min at A6's gate (301 s), with the range check's edges (#74) |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
   | screen | `videotest`, `pagetest` | four frames' pixels against the host's; the ten full-screen pictures | 1.9 min |
@@ -130,7 +130,9 @@ make clean
 - **unit:** `test/doomtest.test`, DOOMTEST (it also checks the input driver with scripted events,
   `src/test/inputtest.c`, and the renderer's column drawers, `src/oo2/draw.s`, against id's C on 1,500 random
   columns each, low detail's fuzz and translated columns against full detail's, and the span drawers against id's
-  C on 1,000 random spans of each detail, `src/test/drawtest.c`).
+  C on 1,000 random spans of each detail, `src/test/drawtest.c`; then each of the four drawers at its range
+  check's edges, each reaching id's I_Error, or not, as id's `RANGECHECK` decides, through an expected mode of
+  DOOMTEST's I_Error that longjmps back, #74; findings §32).
   - **Where its time goes** (P3a, the card's machine time, from a scratch run with each part timed): the column
     cases 578 s, the span cases 100 s, of which the span drawers are 8 s (2 s the assembly, 6 s the C) and the
     comparing 8 s; the other 84 s is the test's own set-up of each case: its random values, the flats and colour

@@ -1030,7 +1030,27 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   the same. A flat is kept inside one bank, at the data bank or a bank's last 4,096 bytes: no object crosses a bank
   (§4), and id's C indexes within the bank, so a flat across one would read differently in the two (the first run
   of the test put one there, and failed on it).
-- **The cost,** DOOMTEST's timing at 10,227 cycles a ms, 200 spans each, from passing runs: the gate's for the first
+- **The hand-off to id's C, at its edges** (A6, #74): a call id's `RANGECHECK` refuses goes to id's C, which calls
+  I_Error. DOOMTEST's I_Error printed FAIL, so no case had tested the boundaries. It has an expected mode now, which
+  longjmps back to the case, and each drawer, assembly and C, is run at the edges, each case's expectation read
+  from `r_draw.c`, not from `draw.s`:
+  - the columns, both details: `dc_x` 319, 320 and -1; `dc_yl` 0 and -1; `dc_yh` 199 and 200; `dc_yh` one less
+    than `dc_yl`, which draws nothing, and two such with `dc_yl` -1 and `dc_x` 320, which return before the check,
+    as id's count comes first;
+  - the spans, both details: `ds_y` 199, 201 and -1; `ds_x2` 319 and 320; `ds_x1` 0 and -1; `ds_x2` one less than
+    `ds_x1`; `ds_x2` 32767; and `ds_x2 - ds_x1` past 16 bits, both ways.
+  - Then the two screens are compared whole, and a case that draws has its first pixel checked, set to another
+    colour first. The assembly and id's check agree on every case. A low-detail call past the view's 160 (`dc_x`
+    319, `ds_x2` 319) is let through by id's check, which tests the full width, and reads `columnofs` past its 320,
+    as id's C does; the test's tables are laid out so that it draws on into the next row, inside the screen.
+  - **`ds_y` 200 is left out:** id's `(unsigned)ds_y > SCREENHEIGHT` lets it through, one row past the screen,
+    and `draw.s` does the same. The screens' banks hold that row, but the test's row tables (as `ylookup`) have
+    rows 0-199, so `ylookup[200]` would be the next table's first entry: the assembly's call would draw on the C's
+    screen, and the C's on the next table's screen, or for the last table read `columnofs`'s table as a pointer.
+    It waits on the owner (#74).
+  - Shown to fail: with the span's `cmp #SCREENWIDTH` made `SCREENWIDTH + 1`, DOOMTEST failed at `ds_x2` 320 (the
+    assembly drew the span, the C stopped), then put back.
+, 200 spans each, from passing runs: the gate's for the first
   two rows, and for the third a run before the fix (§33) with the flat in the data bank:
 
   | Drawer | The assembly | id's C | Cycles a pixel, assembly | id's C |
