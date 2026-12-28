@@ -1007,6 +1007,9 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   only counted it. It fails on that warning now. The two at `V_MarkRect` were the only ones in the game code, and in
   all of `DOOM.816`'s 71 files. The rule covers id's game code only (`doom/*.c` but `doom/i_*.c`), not the port's
   own C (`doom/i_*.c`, `src/oo2`, `src/port`): extending it is issue 68.
+- **Since #68** oocheck compiles the port's own C in `DOOM.816` too (11 files: `doom/i_main.c`, `src/oo2`'s seven,
+  `src/port/oodata.c` and two of `host/`), with the fatal rules only, not port32. None trips a rule. A planted
+  `int*` for a `fixed_t*` in `src/oo2/i_system.c` failed it, and was taken out.
 
 ## 32. The span drawers in assembly (P3a, #73)
 

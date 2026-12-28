@@ -101,7 +101,7 @@ make clean
 
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
-  | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
+  | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), and the port's own C in `DOOM.816` with the fatal rules only (#68); no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans; 4.8 min at #78's gate (288 s, against P3b's 366 s), with its row and column tables made once, not for every case (#74); 5.0 min at A6's gate (301 s), with the range check's edges (#74) |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
@@ -256,22 +256,31 @@ make host       # build/host/doom: doom/ built here, headless (host/), with -fun
 make goldens    # build/goldens/: the reference build's per-tic checksums of DEMO1-DEMO3, frames included
 make hosttest   # the host build's demos against the goldens, tic for tic; the title, 27 levels, the ten pages
 make savetest   # games saved and loaded on the host build play on exactly (D10)
-make oocheck    # every game file compiled with oocc (-W +port32): no error, no wrong printf format, no pointer of the wrong type, no warning of lost bits unless reviewed
+make oocheck    # every game file compiled with oocc (-W +port32): no error, no wrong printf format, no pointer of the wrong type, no warning of lost bits unless reviewed;
+                # then the port's own C in DOOM.816 with the fatal rules only (#68)
 ```
 
 - Each tic's line hashes the game state and the last frame drawn with its palette, so the renderer is compared too.
 - `make oocheck` (`tools/oocheck.py`) fails on an error, a shift past an `int`'s width, a constant overflow, a pointer
   to or from an `int`, a pointer given where one of another type is wanted ("Incompatible pointer conversion": an
-  `int*` for a `fixed_t*` reads and writes twice the `int`'s bytes, findings §31; like the rest, only in id's game
-  code, not the port's own C in `doom/i_*.c`, `src/oo2` and `src/port`, which is issue 68), a comparison oocc finds always
+  `int*` for a `fixed_t*` reads and writes twice the `int`'s bytes, findings §31), a comparison oocc finds always
   true or false, and a printf or `I_Error` format that doesn't fit its argument or lacks one. A port32 warning fails unless its line is in `tools/oocheck/reviewed.txt` with why the value
   fits; an entry no warning matches fails too. A reviewed line covers the lines after it in the same statement, up
   to three, but not past a whole `if`, `while`, `for` or `else` head. From oocc 1.13 port32 warns too of a value
   stored into a one-byte enum (requirement C5), an `int` or a constant out of range, and each fails like the rest.
   Under `_Bool` (C3, #61) a `boolean` store loses no flag, but the risk runs the other way: a field meant to hold a
   third value (-1 or 2) is made 1, and no check finds it; the three such fields were found by review (findings
-  §30). It reads only id's game code (`doom/*.c` except the platform's `i_*.c`): the port's own C (`src/`, `host/`)
-  isn't checked for port32. The game code was checked by clang too, `make audit16`, until #50.
+  §30). The port32 rules, the reviewed list and the check of `lines` and `segs` read only id's game code (`doom/*.c`
+  except the platform's `i_*.c`). The game code was checked by clang too, `make audit16`, until #50.
+- **The port's own C** (#68): every other C file of `DOOM.816` (the Makefile's `OO2SRC` without `GAMESRC`, so a new
+  file is checked without being added: `doom/i_main.c`, `src/oo2/*.c`, `src/port/oodata.c` and the two of `host/`
+  it links) is compiled too, with `DOOM.816`'s own flags, by `tools/oocheck.py --fatal-only`: it fails on an error
+  and on the rules above, the pointer of the wrong type and the format among them, but not on port32, for that C is
+  written for oocc's 16-bit `int`. When #68 added it, none of the 11 files tripped a rule. `tools/testmap.py`'s
+  self-test reads that list from `OO2SRC` and fails when one of its files doesn't select the static category.
+  - **The profile build's C is not checked:** the port's C compiled with `-DOO_PROFILE`, where the `PROF_` probes
+    become calls, and `src/port/ooprof.c`. The profile build is a measuring tool, never shipped, and #68's scope is
+    `DOOM.816`; the static category only links it (`make proftest`).
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
   built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with
