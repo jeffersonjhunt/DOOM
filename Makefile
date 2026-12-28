@@ -13,7 +13,7 @@
 #   make hosttest   the host build's demos against the goldens, tic for tic
 #   make savetest   games saved and loaded on the host build play on exactly as they would have (D10)
 #   make oocheck    id's game code compiled with oocc: no errors, no warning of lost bits, a wrong format or a pointer
-#                   of the wrong type
+#                   of the wrong type; and the port's own C in DOOM.816, with the fatal rules only (#68)
 #   make proftest   the profile build links, and tools/frameprof.py passes its self-test (P1)
 #   make PROFILE=1  build/prof/DOOM.816: DOOM counting the time of each part of the frame (P1, docs/profile.md);
 #                   make scene-e1m1, scene-demo1, scene-e3: the profile's three scenes on its card
@@ -541,10 +541,16 @@ savetest: $(B)/host/doom $(B)/host/doom-buf1k $(B)/OOE1M2.lmp $(OOWAD) $(WAD) to
 # Every game file compiled with oocc; fails on errors, on warnings that mean lost bits, a wrong printf format or a
 # pointer of the wrong type, and on a port32 warning or a reviewed entry not accounted for (tools/oocheck.py,
 # tools/oocheck/reviewed.txt).
+# Then (#68) the port's own C, every other C file of DOOM.816 (OO2SRC, so a new one is checked without being added
+# here), compiled as DOOM.816 compiles it: errors and the fatal rules only, not port32, for it is written for a 16-bit
+# int.
 # And (P1) that no probe of the profile build has a line of its own, so the plain build stays the same, byte for byte.
+PORTSRC  := $(filter-out $(GAMESRC),$(OO2SRC))
 PROBESRC := $(filter-out src/port/ooprof.c,$(wildcard doom/*.c doom/*.h src/*/*.c src/*/*.h host/*.c host/*.h))
-oocheck: | $(B)
+oocheck: $(GEN)/actions.h | $(B)
 	python3 -I tools/oocheck.py $(OO2SDK)/bin/cc65 $(B)/oo $(OOFLAGS) -I $(OO2SDK)/include -- $(GAMESRC)
+	python3 -I tools/oocheck.py --fatal-only $(OO2SDK)/bin/cc65 $(B)/oo/port $(OO2FLAGS) -I $(OO2SDK)/include \
+		-- $(PORTSRC)
 	@python3 -I tools/oocheck.py --probes $(PROBESRC)
 
 # static, too (P1): the profile build links, with what is left of its data bank, and tools/frameprof.py's self-test

@@ -1,6 +1,7 @@
-"""oocheck: compiles id's game code with oocc, and fails on what loses bits on the OO-2.
+"""oocheck: compiles id's game code and the port's own C with oocc, and fails on what loses bits on the OO-2.
 
     python3 -I tools/oocheck.py CC65 OUTDIR FLAGS... -- FILE...
+    python3 -I tools/oocheck.py --fatal-only CC65 OUTDIR FLAGS... -- FILE...
 
 Each FILE is compiled to OUTDIR/<name>.s with CC65 and FLAGS. It fails (exit 1) on any error, and on the warnings
 that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
@@ -8,9 +9,7 @@ that mean a value loses bits under oocc, where int is 16 bits and a pointer 24:
   - a signed constant overflowing;
   - a pointer converted to an int, which loses its bank, or an int to a pointer;
   - a pointer converted to a pointer of another type ("Incompatible pointer conversion"): where an int is 16 bits
-    and id's was 32, an int* given for a fixed_t* (dirtybox, #64) reads and writes twice the int's bytes. Like every
-    rule here it covers id's game code only (doom/*.c but doom/i_*.c), not the port's own C (doom/i_*.c, src/oo2,
-    src/port): extending it is issue 68;
+    and id's was 32, an int* given for a fixed_t* (dirtybox, #64) reads and writes twice the int's bytes;
   - a comparison oocc finds always true or always false: under oocc an enum (id's boolean too, doomtype.h) is a byte
     where its values fit one, so a test such as animdefs' istexture != -1 can never end;
   - a printf or I_Error format that doesn't fit its argument, or lacks one: %i given a long prints the wrong number (#50).
@@ -26,6 +25,11 @@ It fails too on a source line that indexes the map's lines or segs directly (lin
 one block over 64 KB on some maps, reached only through LINE, SEG, LINENUM and SEGNUM (r_state.h).
 Other warnings are counted, not failed: oocc can't warn of every narrowing (an int32_t assigned to an int is silent),
 so this check is a floor, and the demos on the card (D4) are the proof.
+
+With --fatal-only (#68) it applies the rules in the list above (FATAL) and nothing else: no port32, no reviewed list,
+no check of lines and segs. The Makefile gives it the port's own C that goes into DOOM.816 (doom/i_main.c, src/oo2,
+src/port and host/), with the flags DOOM.816 is built with. That C is written for oocc's 16-bit int, so port32's
+narrowings there are meant; an int* given for a fixed_t*, or a format that doesn't fit, is as wrong there as in id's.
 
     python3 -I tools/oocheck.py --probes FILE...
 
@@ -155,8 +159,11 @@ def probes(files):
 def main(argv):
     if argv[1:2] == ["--probes"]:
         return probes(argv[2:])
+    fatalonly = argv[1:2] == ["--fatal-only"]
+    if fatalonly:
+        argv = argv[:1] + argv[2:]
     if "--" not in argv or len(argv) < 5:
-        print("usage: oocheck.py CC65 OUTDIR FLAGS... -- FILE...", file=sys.stderr)
+        print("usage: oocheck.py [--fatal-only] CC65 OUTDIR FLAGS... -- FILE...", file=sys.stderr)
         return 2
     i = argv.index("--")
     cc, out, flags, files = argv[1], argv[2], argv[3:i], argv[i + 1:]
@@ -165,10 +172,10 @@ def main(argv):
         return 1
     os.makedirs(out, exist_ok=True)
     bad, other = 0, Counter()
-    known = reviewed()
+    known = {} if fatalonly else reviewed()
     matched = set()
     sources = {}
-    if not known:
+    if not known and not fatalonly:
         print("oocheck: the reviewed list is empty", file=sys.stderr)
         return 1
     for f in files:
@@ -176,7 +183,9 @@ def main(argv):
         p = subprocess.run([cc] + flags + ["-o", s, f], capture_output=True, text=True)
         lines = (p.stdout + p.stderr).splitlines()
         errors = [l for l in lines if ": Error:" in l]
-        fatal = [l for l in lines if ": Warning:" in l and any(r.search(l) for _, r in FATAL)] + stray(f) + unreviewed(lines, known, matched, sources)
+        fatal = [l for l in lines if ": Warning:" in l and any(r.search(l) for _, r in FATAL)]
+        if not fatalonly:
+            fatal += stray(f) + unreviewed(lines, known, matched, sources)
         for l in lines:
             m = re.search(r": Warning: (.*)", l)
             if m and l not in fatal and not PORT32.search(m.group(1)):
@@ -190,8 +199,11 @@ def main(argv):
                    if (f in files or not f.endswith(".c")) and (f, t) not in matched)
     for f, t in stale:
         print("oocheck: reviewed.txt: %s: matches no warning now (delete it): %s" % (f, t))
-    print("oocheck: %d files, %d failing; %d stale reviewed entries; other warnings: %d"
-          % (len(files), bad, len(stale), sum(other.values())))
+    if fatalonly:
+        print("oocheck --fatal-only: %d files, %d failing; other warnings: %d" % (len(files), bad, sum(other.values())))
+    else:
+        print("oocheck: %d files, %d failing; %d stale reviewed entries; other warnings: %d"
+              % (len(files), bad, len(stale), sum(other.values())))
     for w, n in other.most_common(6):
         print("   %5d  %s" % (n, w))
     return 1 if bad or stale else 0
