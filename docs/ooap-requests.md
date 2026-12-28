@@ -11,14 +11,18 @@ and that the level's geometry stays in its vector memory. This document asks for
 written to become one ooap issue in its Feature template. Everything here is a proposal for the owner to review with
 the OO-AP's designer: the interfaces especially are for the designer to change.
 
-| Request | What DOOM gains (DEMO1) | Depends on | Priority |
-| --- | --- | --- | --- |
-| [M1: FixedMul and FixedDiv by the scalar registers](#m1-fixedmul-and-fixeddiv-by-the-scalar-registers) | 0.79 M cycles a frame (*estimate*, the low end; 1.30 high), of which 0.062 M a tic (*derived*: measured samples at the assumed 30 cycles a call); 0.48 to 0.50 frames a second alone (*estimate*); 10.26 to 10.52 at the end of the stack (*derived*: the stack with M1 left out) | the card fitted (M2); nearly all of it is in SDK 0.6.0 | 1: small, and mostly there |
-| [M8.1: exact 32-bit add, subtract and compare on vectors](#m81-exact-32-bit-add-subtract-and-compare) | none alone; every exact question on the card needs it, and the walks below are built on it | – | 2: needed by any exact job |
-| [M6: a low-latency path for a small job](#m6-a-low-latency-path-for-a-small-job) | sets every question's gain: M5 takes 0.49 / 0.56 / 0.58 M off a tic at 200 / 50 / 10 µs a question (*estimate*) | – | 2: it decides M5's worth |
-| [The overlay path: UCLOAD and the three walks](#the-overlay-path-ucload-and-the-three-walks) | sight, 0.425 M a tic at 50 µs (*measured* count, *estimate* latency); the point-in-subsector walk, 0.081 M (*derived* count); the blockmap's line tests, 0.056 M (*derived* count, *estimate* share) | ooap's overlay work (APE4); M6, M7 and M8.1; M8.2-M8.4 as its own parts | 1: the largest gain |
-| [M8.2-M8.4: the side tests as single ops](#m82-m84-the-side-tests-as-single-ops) | inside `DOOM.MC`, part of the overlay path's gain above; as built-in job ops, one exact op a test, not several jobs and a read-back | inside `DOOM.MC`: part of the overlay path's deliverable; as built-in job ops: M8.1 only | 3: with the overlay, or before it as job ops |
-| [M7: vector memory for the level](#m7-vector-memory-for-the-level) | none of its own: the largest level needs about 93 KB (*estimate*), and 256 KB is fitted | – | 4: met; asks only to keep it, and for a file load |
+**Where they are filed:** the owner filed them with ooap on 2026-12-27: ooap issue 22, the overview, and one issue a
+request, ooap issues 23-28 (the table's last column). Spike S4 (#71) measured some of their figures since; they are
+marked so below, for the owner to carry into those issues.
+
+| Request | What DOOM gains (DEMO1) | Depends on | Priority | ooap issue |
+| --- | --- | --- | --- | --- |
+| [M1: FixedMul and FixedDiv by the scalar registers](#m1-fixedmul-and-fixeddiv-by-the-scalar-registers) | 0.79 M cycles a frame (*estimate*, the low end; 1.30 high), of which 0.062 M a tic (*derived*: measured samples at the assumed 30 cycles a call); 0.48 to 0.50 frames a second alone (*estimate*); 10.26 to 10.52 at the end of the stack (*derived*: the stack with M1 left out) | the card fitted (M2); nearly all of it is in SDK 0.6.0 | 1: small, and mostly there | 23 |
+| [M8.1: exact 32-bit add, subtract and compare on vectors](#m81-exact-32-bit-add-subtract-and-compare) | none alone; every exact question on the card needs it, and the walks below are built on it | – | 2: needed by any exact job | 24 |
+| [M6: a low-latency path for a small job](#m6-a-low-latency-path-for-a-small-job) | sets every question's gain: M5 takes 0.49 / 0.56 / 0.58 M off a tic at 200 / 50 / 10 µs a question (*estimate*) | a program's way to the job path (S4: none under OODOS 2.14) | 2: it decides M5's worth | 25 |
+| [The overlay path: UCLOAD and the three walks](#the-overlay-path-ucload-and-the-three-walks) | sight, 0.425 M a tic at 50 µs (*measured* count, *estimate* latency); the point-in-subsector walk, 0.081 M (*derived* count); the blockmap's line tests, 0.056 M (*derived* count, *estimate* share). S4 *measured* the counts since: 17.2, 15.5 and 8.1 questions a tic (below) | ooap's overlay work (APE4); M6, M7 and M8.1; M8.2-M8.4 as its own parts | 1: the largest gain | 26 |
+| [M8.2-M8.4: the side tests as single ops](#m82-m84-the-side-tests-as-single-ops) | inside `DOOM.MC`, part of the overlay path's gain above; as built-in job ops, one exact op a test, not several jobs and a read-back | inside `DOOM.MC`: part of the overlay path's deliverable; as built-in job ops: M8.1 only | 3: with the overlay, or before it as job ops | 27 |
+| [M7: vector memory for the level](#m7-vector-memory-for-the-level) | none of its own: the largest level needs 93.1 KB (*measured* by S4, all 27 maps), and 256 KB is fitted | – | 4: met; asks only to keep it, and for a file load | 28 |
 
 **What M5, all of it, would do:** with the requests above, sight and collision on the card (requirement M5) take
 DEMO1's logic from 2.84 to **1.34 times** the CPU at 35 tics a second, stacked on the port's own work and the
@@ -26,18 +30,19 @@ platform's other rows (*estimate*, at 50 µs a question). Taken out of that stac
 10.5 to 7.3 frames a second in DEMO1 (*derived*: the stack with M5 left out, one tic a frame, as P1's scenes ran).
 No other row moves the logic as far.
 
-**The figures' marks:** *measured* is from a run (P1's frames, P2's 2,002 samples of DEMO1's tic, or the host's
-call counts in findings §16); *derived* is computed from measured figures with an assumption named beside it; an
+**The figures' marks:** *measured* is from a run (P1's frames, P2's 2,002 samples of DEMO1's tic, the host's
+call counts in findings §16, or S4's counts on the host, findings §35); *derived* is computed from measured figures with an assumption named beside it; an
 *estimate* rests on a figure no one has measured yet, named. A second is the 65816's 10.227 M cycles, at 10.23 MHz.
 
 ## How the requests are ordered and depend on each other
 
 1. **M1** stands alone, and SDK 0.6.0 has nearly all of it: the port's unit X3 can use it on the emulator now.
 2. **M8.1 and M6** come next: every exact question needs M8.1's integers, and every question pays M6's latency.
-   Kit oo2/0.15 runs jobs, so the port's spike S4 can measure a job's round trip there today, with exact ops only
-   (VFXMUL), and say what M6 must beat.
-3. **The overlay path** carries the largest gain, sight. It waits on ooap's overlay work (APE4); until then S4
-   models the overlay's walk on the host, against id's C. Its three walks are built from M8.2-M8.4, which are then
+   Kit oo2/0.15 runs jobs, but S4 found no way for a program to send one: OODOS 2.14 gives the holder the scalar
+   unit only (M6, below). So what M6 must beat is still unmeasured.
+3. **The overlay path** carries the largest gain, sight. It waits on ooap's overlay work (APE4); S4 modelled the
+   overlay's sight walk on the host, on M7's layout in the card's exact arithmetic, and it gave id's answer on every
+   sight check of the three demos. Its three walks are built from M8.2-M8.4, which are then
    part of what the overlay delivers.
 4. **M8.2-M8.4 as built-in job ops** would serve before overlays exist. Built that way they depend on M8.1 only.
 5. **M7** is met by today's 256 KB. It asks that the size stays, and for a way to load a level by DMA.
@@ -56,14 +61,16 @@ The questions a tic, DEMO1 (P2; requirements.md, "The questions a tic, and the g
 
 | Question | Of the tic (2,002 samples) | Questions a tic | Cost on the CPU now | Left on the CPU at 10 / 50 / 200 µs a question |
 | --- | ---: | ---: | ---: | --- |
-| Sight (`P_CheckSight`'s walk) | 761 samples, 38.0%, 0.436 M cycles, *measured* | 22.0, *measured* (37,618 calls in DEMO1, on the host) | 19,800 cycles, about 1.9 ms | 0.002 / 0.011 / 0.045 M |
-| A point's subsector (`R_PointInSubsector`) | 151 samples, 7.5%, 0.087 M, *measured* | about 12, *derived*, rough | about 7,200 cycles | 0.001 / 0.006 / 0.025 M |
-| A box against the blockmap's lines | half of 221 samples, 0.063 M, *estimate* (half the iterators' time is the pure test) | about 13, *derived*, rough | about 4,900 cycles | 0.001 / 0.007 / 0.027 M |
-| **All** | 0.586 M a tic | about 47, about 1,650 a second | | 0.005 / 0.024 / 0.096 M |
+| Sight (`P_CheckSight`'s walk) | 761 samples, 38.0%, 0.436 M cycles, *measured* | 22.0 checks, *measured* (37,618 calls in DEMO1, on the host); 17.2 past REJECT, the card's questions (S4, *measured*) | 19,800 cycles, about 1.9 ms | 0.002 / 0.011 / 0.045 M |
+| A point's subsector (`R_PointInSubsector`) | 151 samples, 7.5%, 0.087 M, *measured* | about 12, *derived*, rough; 15.5 (S4, *measured*) | about 7,200 cycles | 0.001 / 0.006 / 0.025 M |
+| A box against the blockmap's lines | half of 221 samples, 0.063 M, *estimate* (half the iterators' time is the pure test) | about 13, *derived*, rough; 8.1 line passes (S4, *measured*) | about 4,900 cycles | 0.001 / 0.007 / 0.027 M |
+| **All** | 0.586 M a tic | about 47, about 1,650 a second; **at most 40.8, 1,427 a second** (S4, *measured*, an upper bound) | | 0.005 / 0.024 / 0.096 M; at S4's counts at most 0.004 / 0.021 / 0.083 M (*derived*) |
 
-The two derived counts should agree (each `P_CheckPosition` makes one subsector walk), and S4 counts both. At 1,650
-questions a second, the waiting alone is a third of the CPU's second at 200 µs a question, 8% at 50 µs, and under 2%
-at 10 µs.
+**S4's counts** (*measured* on the host, in tics of play, findings §35; DEMO1 / DEMO2 / DEMO3): sight questions past
+REJECT 17.2 / 11.8 / 13.5 a tic, at most 34 / 38 / 33; a point's subsector 15.5 / 14.3 / 6.0 walks, by every caller,
+`P_CheckPosition` only part of them (9.6 / 8.7 / 3.4 checks); the blockmap's line passes 8.1 / 7.9 / 3.0. In all 40.8 /
+34.1 / 22.4 questions a tic, an upper bound: `P_TryMove`'s `P_SetThingPosition` walks the point its `P_CheckPosition` just walked, and the CPU has that answer already. At DEMO1's 1,427 questions a second at most, the waiting alone is at most 28.5% of the CPU's second at
+200 µs a question, 7.1% at 50 µs and 1.4% at 10 µs (*derived*; the latency an *estimate*).
 
 ## M1: FixedMul and FixedDiv by the scalar registers
 
@@ -216,8 +223,17 @@ before the game goes on (the table above). The latency decides what M5 is worth:
 10 µs, 8% at 50 and a third at 200. Sight, at 19,800 cycles a question now, keeps most of its gain at any of them;
 the small questions (7,200 and 4,900 cycles) lose a quarter to nearly half of theirs at 200 µs.
 
-**How the port proves it.** S4 (#71) times a job of exact ops (VFXMUL) on the emulator today, from the program,
-split into the arithmetic and the transport. The same measurement on the new path, against it, is the proof.
+**A program's way to the job path, first** (S4, #71, findings §35). S4 meant to time a job of exact ops (VFXMUL) on
+kit oo2/0.15, which runs jobs: the card says so (`OOAP_F_JOBS`). But JOB is a command of the device protocol, in its
+ring, with its operands in vector memory by handles, and OODOS 2.14's group `$15` gives the program the scalar unit
+only: "its jobs, isn't a device in 2.14", and the holder never writes the protocol's registers. So no program can
+send a job today, and today's latency is unknown. DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land. **Asked as well:** a program's way to the job path and to vector
+memory, by the registers proposed above, or by OODOS (a job call, or the ring given to the holder), and `oo2-test`
+able to turn the emulator's OO-AP on (it runs without `--ooap`).
+
+**How the port proves it.** A job of exact ops (VFXMUL) of 1, 8 and 64 elements timed from the program over 1,000
+round trips, split into the arithmetic (30 card cycles a multiply) and the transport, today's path against the new
+one: S4's first part, once a program can send a job.
 
 **Depends on:** nothing; M5 depends on it. **Open questions:** does a register job share the sequencer with the
 ring's jobs, and if so how long can a long job make a register job wait? Can the CPU write vector memory directly
@@ -270,7 +286,7 @@ are marked and change no answer). Each uses M8.1's integers and M8.2-M8.4's test
     exact: the card's marks are its own, the CPU's `line_t` marks are untouched, and nothing has moved since the
     question. Continuing on the card instead would keep the walk's state between questions and need a second kind
     of question. Its cost falls only on the rare check with more than 8 lines straddled; how rare is not measured
-    (S4 counts it).
+    (S4, *measured*: no line pass of the three demos had more than 8 hits; at most 7, and 0.3-0.5 on average).
   - **What the CPU keeps:** with each hit, in the card's order, the rest of `PIT_CheckLine` (the one-sided and
     blocking lines, `P_LineOpening`, `spechit`), stopping at the first that returns false, as id's iterator does.
     So no later line has its side effects, and the answer is id's.
@@ -305,8 +321,9 @@ in assembly on the CPU (findings §22). At 50 µs a question the card leaves 0.0
 14.9 M cycles a second at 35 tics (*estimate* on the latency; the count, 22.0 a tic, *measured*). POINTINSUB takes
 0.081 M more (*derived* count) and BLOCKLINES 0.056 M (*derived* count; *estimate* of the share that is the test).
 
-**How the port proves it.** S4 models the walks on the host first, on M7's layout, against id's C on every call of
-the three demos. On the card, the port runs id's walk and the card's on every call, compares the answers (for SIGHT
+**How the port proves it.** S4 modelled SIGHT on the host first, on M7's layout in the card's exact arithmetic, and it
+gave id's answer, both slopes and `sightcounts` on every sight check of the three demos (37,618, 48,403 and 65,014;
+findings §35); POINTINSUB and BLOCKLINES were counted, not modelled. On the card, the port runs id's walk and the card's on every call, compares the answers (for SIGHT
 the boolean and both slopes; for BLOCKLINES the list), and stops on any difference with both answers, as
 `-oosightcheck` does for the assembly walk; then the demos sync with the card alone.
 
@@ -314,8 +331,9 @@ the boolean and both slopes; for BLOCKLINES the list), and stops on any differen
 `DOOM.MC`, are part of this deliverable.
 
 **Open questions:** Who writes `DOOM.MC`: ooap, or the port with ooap's microcode tools? How large may an overlay be,
-and can one overlay hold all of DOOM's ops (there is one overlay bank, `OOAP_U_OVERLAY`)? What does a walk of about
-ten nodes and a few dozen segs cost in the card's cycles? Should things go on the card later (above)?
+and can one overlay hold all of DOOM's ops (there is one overlay bank, `OOAP_U_OVERLAY`)? What does a walk cost in the card's cycles? S4 *measured* what one visits: in DEMO1 a sight question 13.0
+nodes, 10.3 segs, 9.2 lines and 40.2 side tests on average (at most 72 nodes and 445 side tests), and 1.0 divides; a
+point's subsector 8.8 nodes; a line pass 1.8 cells and 9.3 lines. Should things go on the card later (above)?
 
 ## M8.2-M8.4: the side tests as single ops
 
@@ -451,7 +469,9 @@ any difference; and the edge cases tested on their own: dx or dy of 0, a point o
 **What is asked:** that the OO-AP keeps at least its 256 KB of vector memory, and that a level's cooked geometry
 can be loaded into it from a file by DMA, as the OO-2's other cards load bulk data.
 
-**What DOOM puts in it** (an *estimate*: the counts from the WAD's lumps, this layout proposed; a KB is 1,024 bytes).
+**What DOOM puts in it** (*measured* by S4 for all 27 maps, from the WAD's lumps, in this layout; a KB is 1,024 bytes).
+S4's sight model reads the nodes, subsectors, segs and sectors and the lines' points, flags, sides' sectors and mark,
+and gives id's answers on them; a line's box and slope type and the blockmap are laid out and sized, not yet read.
 All fields are little-endian. "Map units" are the WAD's own 16-bit integers: id's loader makes each one 16.16 by
 shifting it left 16 bits (`P_LoadVertexes`, `P_LoadNodes`), so the card does the same, exactly, when it reads one.
 Each table is an array of records in consecutive slots, packed as the record's size allows:
@@ -474,7 +494,9 @@ a node's are stored. REJECT stays on the CPU and isn't counted; nor are the thin
 | E2M2 | 724 | 725 | 2,268 | 1,610 | 245 | 12,382 B | 75.2 KB | 87.3 KB |
 | E1M6 | 605 | 606 | 1,862 | 1,352 | 250 | 15,804 B | 63.3 KB | 78.7 KB |
 
-So the largest level fits with about 163 KB left for the overlay's working space and the questions. More memory, as
+Every map fits: the largest, E2M7, with 162.9 KB left for the overlay's working space and the questions; the median map
+is 54.4 KB, and 16 of the 27 need under 56 KB (S4's README has them all). The CPU's writes of sectors' heights are few: 0.05-0.20 sectors a tic
+changed between questions in the three demos (S4, *measured*). More memory, as
 the OO-AP is still being designed, would let the level stay nearer id's own layout (E2M7's map lumps are 183.8 KB
 raw) with REJECT beside it, and less cooking; it is not needed for the gains above.
 
@@ -492,4 +514,5 @@ separate?
 - [requirements.md](requirements.md#p2-the-requirements-ranked): the ranking, with M1 and M5-M8, and "M5 in detail".
 - [profile.md](profile.md): P1's frames and P2's split of a tic ("Where a tic goes (P2)").
 - [findings.md](findings.md): §7 (the OO-AP in SDK 0.6.0 and kit 0.15), §9 (S1), §16 and §22 (the sight walk).
-- [PLAN.md](../PLAN.md): S4, the spike that measures the job path and models the overlay (#71).
+- [PLAN.md](../PLAN.md): S4, the spike that models the overlay's walk and counts the questions (#71);
+  [spikes/s4](../spikes/s4/README.md), its method and figures; findings §35.
