@@ -360,7 +360,7 @@ unsigned long DrawTest (unsigned long* checks)
         k = 0;
         if (xa != x || xc != x)     /* dc_x as it was: sprites loop on it, a call per post (r_draw.c) */
             k = 1;
-        if (!same ((low ? 2 * x : x) - 1, (low ? 2 * x + 2 : x + 1) + (cols[2 * x + 1] != offx + 2 * x + 1)))
+        if (!same ((low ? 2 * x : x) - 1, (low ? 2 * x + 2 : x + 1) + (low && cols[2 * x + 1] != offx + 2 * x + 1)))
             k = 1;
         if (k && failed++ < 5)
             printf ("doomtest: R_DrawColumn%s(x %d, %ld to %ld, step %ld, mid %ld, centery %d) differs from its C\n",
