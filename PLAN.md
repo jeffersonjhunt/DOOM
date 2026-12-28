@@ -453,6 +453,21 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
      ooap.
 - **Done:** the three above, reported on #71: the round trip's time and its split, the model's bit-for-bit check and
   its counts, and the needs written on #1.
+- **As built** (2026-12-27, #71; the owner's "as recommended" on the plan's four questions; [spikes/s4](spikes/s4/README.md),
+  findings §35):
+  - **The job's round trip was not run.** A program can't send the OO-AP a job under OODOS 2.14: group `$15` gives
+    the holder the scalar unit only, and JOB is a command of the card's device protocol, in its ring, which the
+    holder may not write (the Programmer's Guide, chapter 7). The switch works, and the card says JOB works
+    (`OOAP_F_JOBS`). What to do instead waits on the owner (#71).
+  - **The overlay's walk, modelled on the host** (`spikes/s4/sightmodel.c`, a host build of its own, not DOOM.APP's):
+    on M7's packed layout, cooked from the WAD's lumps, in the card's exact 32-bit arithmetic, it matched id's C on
+    every sight check of the three demos (37,618, 48,403 and 65,014), answer, slopes and `sightcounts`. A planted
+    fault in its side test stopped DEMO1 at its 11,531st check.
+  - **The questions a tic, measured:** in DEMO1 17.2 sight questions past REJECT (of 22.0 checks), 15.5 subsector
+    walks and 8.1 line passes: 40.8 a tic, where the stack assumed about 47.
+  - **Vector memory, every map:** all 27 fit the 256 KB; the largest, E2M7, takes 93.1 KB.
+  - The needs were filed by the owner on 2026-12-27 as ooap issues 22-28; S4's figures are in ooap-requests.md for
+    the owner to carry into them.
 
 # Phase C: accelerated
 
