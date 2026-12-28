@@ -102,7 +102,8 @@ In three pull requests (the owner, 2026-12-18, on #7):
    - `ticcmd_t`'s moves are `signed char`, and the host builds with `-funsigned-char`, oocc's `char` (the owner,
      2026-12-18, on #7). The SDK's library is built for an unsigned `char`, so oocc's `--signed-chars` can't be used.
    - oocc has no floating point: the few float constants become the integers gcc folds them to.
-   - **Checks:** `make oocheck` (every game file compiles with oocc, with no error and no warning of lost bits) and
+   - **Checks:** `make oocheck` (every game file compiles with oocc, with no error and no warning of lost bits; since
+     #68 the port's own C in `DOOM.816` too, with the fatal rules only) and
      `make audit16` (clang, with oocc's widths, finds each 32-bit value stored in a 16-bit `int`; each is widened or
      listed with why it fits; retired in #50, when oocc's own `-W +port32` took its place). Neither sees an `int` that only counts past 32,767 at run time: D4's demos on the
      card are the proof.
