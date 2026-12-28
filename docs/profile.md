@@ -9,7 +9,9 @@ them. Part 1 built the counting, the scenes and the tool, and tried each scene b
 kept at the end, marked as the trial, and "Against the trial" says what oocc 1.13 changed. P2 (#18) adds "Where a
 tic goes (P2)": DEMO1's game logic split by function, on SDK 0.6.0. P3a (#73) adds "P3a's figures": the three
 scenes again with the span drawers in assembly, 0.95 / 1.00 / 0.66 frames a second against P1's 0.35 / 0.48 /
-0.39.
+0.39. P3b (#73) adds "P3b's starting profile" (a tic split again in DEMO1 and E3M6's fight, P1's "other" split, and
+the three scenes at P3b's start) and "P3b's figures": the logic's hot paths in assembly, DEMO1's tic from 1.197 M
+cycles to 0.992 M. The move to SDK 0.9.0 (#78) adds "On SDK 0.9.0": the tic again, unchanged.
 
 ## The method
 

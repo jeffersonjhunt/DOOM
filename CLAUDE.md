@@ -37,9 +37,11 @@ it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
   clone of them is kept beside this one** (the owner, 2026-12-25): the port's dependency is the SDK, and it builds
   and tests with the SDK only. What the port needs to know about the platform comes from the SDK (its development
   guide, headers and README); a file of theirs can still be read from the forge when a question needs it. Never
-  commit to them from here. When the port needs something from them, it goes on this repo's issue for the need,
-  written ready to file, with a link to [docs/requirements.md](docs/requirements.md). Then stop for the owner, who
-  files it in the other repo.
+  commit to them from here.
+  - **A platform need:** first search the owning repository's issues for it. Then write it on this repo's issue for
+    the need, ready to file, with a link to [docs/requirements.md](docs/requirements.md), and stop for the owner. The
+    coordinator files it in the owning repository once the owner gives the word on that issue.
+  - The owner, 2026-12-28 (#84, item 4): "as recommended".
 
 ## Where work is tracked
 
@@ -86,6 +88,13 @@ it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
 - **Prove each new check can fail:** plant a fault (an off-by-one in `P_Random`, a wrong palette entry), see the test
   catch it, then take the fault out. Must-fail cases and pinned sizes, counts or times are not committed. Speed is
   reported on the issue and in the pull request, never pinned.
+- **A routine's proof is a planted fault caught by the existing tests.** The owner, 2026-12-27 (#73; quoted on #84),
+  when P3b's compare modes failed on bugs in their own replay: "what are we actually trying to prove here, this is
+  starting to smell like testing scope creep."
+  - The rule accepted the same day (#73, and #84's harvest): a routine is proved by a planted fault that the
+    existing tests catch (the demos' sync, the save test, the host's sync). A compare mode is written only when that
+    can't be shown, and only after asking the owner. Cheap host tests that reach values the demos can't are fine, as
+    P3b's of `P_UpdateSpecials` over a range of `leveltime`s.
 - **A pixel test that compares nothing fails.** Check that the sampled points differ in colour.
 - **Test by category** (#45): `make check` as you go, the categories the diff selects; `make gate`, every category
   from clean, once at the branch's end, before claiming a unit ([docs/BUILD.md](docs/BUILD.md)).
@@ -127,8 +136,8 @@ verify.require_negative: true
 skill.min_version: 1.6.1
 setup.roles: coordinated
 setup.model: oocs
-milestone.current: Requirements
-harvest.last: Software baseline
+milestone.current: One Off Doom 1.0
+harvest.last: Requirements
 setup.accepted: 2026-12-25
 <!-- sdlc:end -->
 
@@ -141,8 +150,9 @@ setup.accepted: 2026-12-25
   trains (a unit merges by itself; there is one campaign), the assets site (nothing is published), and the
   family's pins. Not copied at first, and corrected on 2026-12-24 (#16): the builders.
 - **Where it stands** (`milestone.current`): the board's milestones are Software baseline (done, accepted
-  2026-12-24), **Requirements** (P1 and P2, now) and One Off Doom 1.0 (X1 to X7). Move the setting, and harvest
-  (the skill's `references/harvest.md`), when a milestone closes.
+  2026-12-24), Requirements (done: P1, P2, P3, S4 and its side units, harvested on #84) and **One Off Doom 1.0**
+  (X1 to X9, with X6 as #77, and #80; now). Move the setting, and harvest (the skill's `references/harvest.md`), when
+  a milestone closes.
 - **How a build reaches the owner:** a card image in the workspace's `images/` folder for each pull request and
   milestone (above), and for a milestone an acceptance card with its build number and a list of what to try, on
   the unit's issue. The owner merges; that is the acceptance of a pull request.

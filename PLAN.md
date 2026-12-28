@@ -208,9 +208,13 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     (its COPY), as id expects the screen to keep the last frame (the owner, 2026-12-21);
   - `I_SetPalette` writes id's palette, through the gamma table, as the card's 12-bit entries.
 - The title, menus, status bar, intermission, finale and automap.
-- **The ten full-screen pictures** (`TITLEPIC`, `CREDIT`, `HELP1`, the intermission maps and the rest; 64,000 bytes
-  each once cooked) load straight into the frame's surface with `vid_fload`, a DMA load from their file on the
-  card's volume. They never pass through program RAM (the owner, 2026-12-18, on #7).
+- **The full-screen pictures** drawn onto the screen load on the card with `vid_fload`, a DMA load from their file
+  on the card's volume, and never pass through program RAM (the owner, 2026-12-18, on #7). Of DOOM.WAD's ten, five
+  do: `TITLEPIC`, `CREDIT`, `HELP1`, `HELP2` and `VICTORY2`, each 64,000 bytes once cooked (`NAME.PG` in `DOOM.APP`,
+  `tools/mkpages.py`). `I_LoadPage` loads one into a surface of its own, keeps the last one loaded, and has the card
+  COPY it onto the screen. The other five are decoded from the WAD on the CPU, into a 64,000-byte image in the zone
+  (`V_CachePage`): the intermission maps (`WIMAP0`-`WIMAP2`), copied into `screens[1]`, and `PFUB1` and `PFUB2`,
+  which the bunny scroll draws from column by column. A picture from a PWAD is decoded too.
 - **The melt wipe** (`f_wipe`) is drawn by the card: the screens before and after are kept in two more surfaces,
   and each step is COPY commands, column by column. id's code still moves the columns and makes its `M_Random`
   calls. It runs at id's pace, about 42 tics (1.2 s) on any machine (the owner, 2026-12-21, #10).
@@ -473,8 +477,8 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     walks and 8.1 line passes: at most 40.8 a tic (an upper bound: some walks repeat a point just walked), where
     the stack assumed about 47.
   - **Vector memory, every map:** all 27 fit the 256 KB; the largest, E2M7, takes 93.1 KB.
-  - The needs were filed by the owner on 2026-12-27 as ooap issues 22-28; S4's figures are in ooap-requests.md for
-    the owner to carry into them.
+  - The needs were filed as ooap issues 22-28 by the coordinator, on the owner's word (2026-12-27, #1: "file the
+    request with ooap"). S4's figures are in ooap-requests.md and in those issues.
 
 # Phase C: accelerated
 
@@ -503,8 +507,9 @@ is the other repo's work, done there by its own process. Each unit:
 below run X6, X3, X2, X8, X4, X9, then X7. X1 and X5 aren't ranked by speed and go as their features land. Each
 starts when its capability is in an SDK.
 
-- **X6 — Two CPUs (M3):** the dual-816 card (oo-2 issue 55; kit oo2/0.16 in oo-2 issue 56), with OODOS 2.16. It
-  starts when kit oo2/0.16 and OODOS 2.16 are in an SDK. The split: CPU 0 keeps the frame, input and sound; CPU 1
+- **X6 — Two CPUs (M3):** the dual-816 card (oo-2 issue 55; kit oo2/0.16 in oo-2 issue 56), with OODOS 2.17, whose
+  threads run one program on both CPUs (oodos issue 264; OODOS 2.16's stage runs two programs at once). It starts
+  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77). The split: CPU 0 keeps the frame, input and sound; CPU 1
   runs the logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
   overlapping tic N+1's logic with tic N's frame needs a snapshot or a handover, with the demos still in sync.
 - **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the OO-AP's registers.
