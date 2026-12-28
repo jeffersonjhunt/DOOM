@@ -410,7 +410,9 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
   - `R_DrawSpan` and `R_DrawSpanLow` in assembly (`src/oo2/draw.s`), id's C kept as `R_DrawSpanC` and
     `R_DrawSpanLowC`, which draw a span out of range. Each fraction is stepped as far as it decides the texel, and
     DOOMTEST shows the two the same, byte for byte, on 1,000 random spans of each detail (findings §32), and,
-    since #74, every drawer reaching id's C at its range check's edges where id's check says, and only there.
+    since #74, every drawer at its range check's edges reaching I_Error where id's check does, and not where it
+    doesn't (a bound made too tight, sending a call id draws to the C, draws the same and isn't caught: it costs
+    only speed).
   - linuxdoom's low-detail span drawer took its count after the doubling and drew each span twice as wide, over the
     walls to its right, in every low-detail frame. Both drawers count first now, as DOS DOOM's (the owner,
     2026-12-26, #73: "as recommended"; findings §33).
