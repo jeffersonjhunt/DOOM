@@ -11,7 +11,8 @@ tic goes (P2)": DEMO1's game logic split by function, on SDK 0.6.0. P3a (#73) ad
 scenes again with the span drawers in assembly, 0.95 / 1.00 / 0.66 frames a second against P1's 0.35 / 0.48 /
 0.39. P3b (#73) adds "P3b's starting profile" (a tic split again in DEMO1 and E3M6's fight, P1's "other" split, and
 the three scenes at P3b's start) and "P3b's figures": the logic's hot paths in assembly, DEMO1's tic from 1.197 M
-cycles to 0.992 M. The move to SDK 0.9.0 (#78) adds "On SDK 0.9.0": the tic again, unchanged.
+cycles to 0.992 M. The move to SDK 0.9.0 (#78) adds "On SDK 0.9.0": the tic again, unchanged; and the move to
+0.10.0 (#89), "On SDK 0.10.0", the same.
 
 ## The method
 
@@ -731,6 +732,24 @@ again, on this machine's emulator, the samples counted by P3b's rule.
   checksums and printing, left out (printf's own `strtol`, for a field's width, counted with printf).
 - **The data bank** has 1,436 bytes free in the plain build and 491 in the profile build (P3b: 1,448 and 503): 12
   fewer in each, the library's.
+
+### On SDK 0.10.0
+
+The move to SDK 0.10.0 (#89; oocc 1.15, OODOS 2.16, kit `oo2/0.16`), with P3b's code unchanged and oocc's code for
+it the same: `make profile` and `make profile-e3` again, as jobs on the fleet's Actions runner (runs 132 and 142), the
+samples counted by P3b's rule. The figures are the card's machine time, so a run on the runner compares with one at
+the desk.
+
+| | DEMO1: samples | cycles a tic | ms a tic | E3M6: samples | cycles a tic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SDK 0.9.0 | 1,659 | 0.992 M | 97.0 | 1,736 | 1.015 M |
+| SDK 0.10.0 | 1,665 | 0.996 M | 97.4 | 1,744 | 1.020 M |
+
+- **The tic didn't move:** DEMO1 by six samples (0.4%), E3M6 by eight (0.5%), inside the sampling's noise. E3M6's
+  run again stopped at its 50,000 samples' limit; the last sample in DOOM's code is the 5,389th, and of those, 3,645
+  are `-oosum`'s checksums and printing, left out.
+- **The data bank** has 1,371 bytes free in the plain build and 426 in the profile build (0.9.0: 1,436 and 491): 65
+  fewer in each, the library's (oocc 1.15's lock points, `thhook` and `mtxinit`, and a lock in each `FILE`).
 
 ## The trial on SDK 0.3.0
 
