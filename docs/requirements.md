@@ -166,8 +166,8 @@ of oo-2 issue 5, and it should wait until the measurements ask for it.
 | --- | --- | --- |
 | **F1** | **Read speed is known and good:** `fs_read` of the WAD's lumps at a rate that loads a level in a few seconds. S3 measures it first; this becomes a requirement only if it is slow. | Level loads read about 1-2 MB of lumps. |
 | **F3** | **A program's own path:** a call (or `PROC_SELF`'s answer) giving the running program the path it was run from, a `.816` or a bundle. OODOS gives none, so EDIT.APP and DOOM.APP each guess where their bundle is: `DOOM.APP` in the current folder, else in `SYSTEM:/System/Commands`. | `DOOM.APP` finds its WADs, and later its settings, wherever it is installed and however it was started (by path, from another folder). Every bundled program gains. |
-| **F4** | **`snd_cmd` gives back `STREAM_OPEN`'s handle** (SDK 0.3.0's `lib/os.c`, and 0.6.0's and 0.9.0's still, passes no place for OODOS's A, so a C program loses the stream it opened). | D9 makes that one call through `os_call` itself (`src/oo2/i_sound.c`). A wrapper with an out argument, or a `snd_stream_open`, in the SDK's `os.lib` (oodos's `oodos2/lib/os.c`), ends that. |
-| **F5** | **`SND_FLOAD` that returns at once,** with an event when the load is done (or a flag asking for it). | The load is DMA end to end, but the caller sleeps until it is in: about 130 ms for 128 KB of music, 4.0% of DEMO1 (findings §26). With it, a NEED costs DOOM one call, and the textures of V6 could load while a level runs. |
+| **F4** | **`snd_cmd` gives back `STREAM_OPEN`'s handle** (SDK 0.3.0's `lib/os.c`, and 0.6.0's, 0.9.0's and 0.10.0's still, passes no place for OODOS's A, so a C program loses the stream it opened). Filed as oodos issue 284 (2026-12-29). | D9 makes that one call through `os_call` itself (`src/oo2/i_sound.c`). A wrapper with an out argument, or a `snd_stream_open`, in the SDK's `os.lib` (oodos's `oodos2/lib/os.c`), ends that. |
+| **F5** | **`SND_FLOAD` that returns at once,** with an event when the load is done (or a flag asking for it). Filed as oodos issue 285 (2026-12-29). | The load is DMA end to end, but the caller sleeps until it is in: about 130 ms for 128 KB of music, 4.0% of DEMO1 (findings §26). With it, a NEED costs DOOM one call, and the textures of V6 could load while a level runs. |
 | **F2** | **A load straight to a card from a file**, for textures (`vid_fload` exists; check it takes a handle and an offset for many lumps from one file). | V6's per-level uploads go straight from the WAD volume to the video card by DMA, never through program RAM. |
 
 ## P2: the requirements ranked
@@ -222,8 +222,9 @@ on one CPU, so their figures are unchanged.
 accepted:
 
 1. **Accepted as requirements:** M5 (widened to sight and collision), M6, M7, M8 and V13.
-2. **The order:** P3, the port's assembly work; two CPUs (M3), once kit oo2/0.16 and OODOS 2.16 land; M1; the video
-   card's Tier 2 (V6-V8); the OO-AP set in [ooap-requests.md](ooap-requests.md); Tier 3 (V10-V12); V13.
+2. **The order:** P3, the port's assembly work; two CPUs (M3), once kit oo2/0.16 and OODOS 2.16 land (both in SDK
+   0.10.0, #89; M3.1 still waits on OODOS 2.17); M1; the video card's Tier 2 (V6-V8); the OO-AP set in
+   [ooap-requests.md](ooap-requests.md); Tier 3 (V10-V12); V13.
 3. **"Fewer tics" is struck.**
 4. **How the requests reach the other repos:** as ready-to-file text on #1, for the owner to file. The OO-AP's go
    after the owner's review with the OO-AP's designer; the video card's are checked against oo-2's existing issues
@@ -236,8 +237,9 @@ owner's word as oo-2 issues 62-71 (2026-12-28; each row names its issue).
 ### Two CPUs (M3)
 
 The owner, 2026-12-26 (#18): "you are getting dual CPUs soon with a 2x speed increase on the backplane and pauseless
-DMA." The design (oo-2 issue 55, the dual-816 CPU card's spec, and oo-2 issue 56, kit oo2/0.16; OODOS 2.16 runs it, two
-programs at once, and one program on both CPUs, which DOOM needs, is OODOS 2.17's: M3.1, oodos issue 264):
+DMA." The design (oo-2 issue 55, the dual-816 CPU card's spec, and oo-2 issue 56, kit oo2/0.16, in the emulator
+from SDK 0.10.0 as its `--cpu1`; OODOS 2.16, 0.10.0's card, runs it, two programs at once; one program on both CPUs,
+which DOOM needs, is OODOS 2.17's: M3.1, oodos issue 264, which M3 still waits on):
 
 - two W65C816S at 10.23 MHz, sharing RAM with no wait;
 - DMA no longer stops the CPUs;
@@ -248,7 +250,7 @@ programs at once, and one program on both CPUs, which DOOM needs, is OODOS 2.17'
 which touches only RAM. **The open design question for the unit (X6):** DOOM draws from the live game state, so
 overlapping tic N+1's logic with tic N's frame needs a snapshot of what the frame reads, or a handover between the
 two, with the demos still in sync. The backplane's speed and the DMA that no longer pauses aren't modelled here: they
-are measured again once kit oo2/0.16 is out.
+are measured again on kit oo2/0.16, in the emulator from SDK 0.10.0 (#89).
 
 ### Ranked by speed
 
