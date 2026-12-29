@@ -38,8 +38,8 @@ call counts in findings §16, or S4's counts on the host, findings §35); *deriv
 
 1. **M1** stands alone, and SDK 0.6.0 has nearly all of it: the port's unit X3 can use it on the emulator now.
 2. **M8.1 and M6** come next: every exact question needs M8.1's integers, and every question pays M6's latency.
-   Kit oo2/0.15 runs jobs, but S4 found no way for a program to send one: OODOS 2.14 gives the holder the scalar
-   unit only (M6, below). So what M6 must beat is still unmeasured.
+   Kits oo2/0.15 and 0.16 run jobs, but S4 found no way for a program to send one: OODOS 2.14 and 2.16 give the holder
+   the scalar unit only (M6, below). So what M6 must beat is still unmeasured.
 3. **The overlay path** carries the largest gain, sight. It waits on ooap's overlay work (APE4); S4 modelled the
    overlay's sight walk on the host, on M7's layout in the card's exact arithmetic, and it gave id's answer on every
    sight check of the three demos. Its three walks are built from M8.2-M8.4, which are then
@@ -117,7 +117,7 @@ fixed_t FixedDiv (fixed_t a, fixed_t b)
   −2^47. **Asked:** one defined answer for all of these, proposed as $80000000 with OPERR (the quotient out of range) or
   DZ (b = 0). DOOM is not known to reach them. The port's compare check (below) would catch it if it did, as the C
   reference calls `I_Error`.
-- **Kit oo2/0.15 today:** its `fixed_mul` is the FixedMul above. Its `fixed_div` takes id's first test, answers
+- **Kits oo2/0.15 and 0.16 today:** its `fixed_mul` is the FixedMul above. Its `fixed_div` takes id's first test, answers
   $80000000 for b = 0 (ooap's `docs/ref.md`), and otherwise truncates `a * 65536 / b` to its low 32 bits, with no
   range check. So INT32_MIN / 1 gives 0. Where id's quotient fits, the two agree.
 - **The port's C reference,** `FixedDivC` in `doom/m_fixed.c`, is a 32-bit shift-and-subtract, as oocc has no 64-bit
@@ -161,7 +161,7 @@ registers; X3 measures the path as the port drives it.)
 **What is asked:** vector operations that add, subtract and compare signed 32-bit integers exactly, wrapping on
 overflow as C's `int32_t` arithmetic does on the OO-2's compiler, on `OOAP_FMT_FIXED` and `OOAP_FMT_INT32` elements.
 
-**Why it is asked.** In kit oo2/0.15, VADD, VSUB, VCLAMP, VMIN, VMAX and VGATHER load each 16.16 element into the
+**Why it is asked.** In kits oo2/0.15 and 0.16, VADD, VSUB, VCLAMP, VMIN, VMAX and VGATHER load each 16.16 element into the
 card's float value and store the result back: rounded to 24 bits under CONTROL's SINGLE, and saturating with
 OPERR, not wrapping, where a result passes 32 bits (the emulator's `ooap_jobs.cpp`). Only VFXMUL, VFXDIV and
 VFXRECIP are exact. VCLAMP can give a sign, but the sign of a float difference: two distinct 32-bit values can round
@@ -227,7 +227,7 @@ the small questions (7,200 and 4,900 cycles) lose a quarter to nearly half of th
 kit oo2/0.15, which runs jobs: the card says so (`OOAP_F_JOBS`). But JOB is a command of the device protocol, in its
 ring, with its operands in vector memory by handles, and OODOS 2.14's group `$15` gives the program the scalar unit
 only: "its jobs, isn't a device in 2.14", and the holder never writes the protocol's registers. So no program can
-send a job today, and today's latency is unknown. DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land. **Asked as well:** a program's way to the job path and to vector
+send a job today (OODOS 2.16 and kit 0.16 too, 2026-12-29), and today's latency is unknown. DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land. **Asked as well:** a program's way to the job path and to vector
 memory, by the registers proposed above, or by OODOS (a job call, or the ring given to the holder), and `oo2-test`
 able to turn the emulator's OO-AP on (it runs without `--ooap`).
 
@@ -244,7 +244,7 @@ ring's jobs, and if so how long can a long job make a register job wait? Can the
 **What is asked:** UCLOAD and overlay ops ($80-$BF) working in the emulator, as ooap's overlay work (APE4) defines
 them, so that each of DOOM's three walks is one overlay op: one question, one answer.
 
-**Why it is asked.** Kit oo2/0.15 answers every overlay op with `E_NOUCODE` ("UCLOAD is APE4's", the emulator's
+**Why it is asked.** Kits oo2/0.15 and 0.16 answer every overlay op with `E_NOUCODE` ("UCLOAD is APE4's", the emulator's
 `ooap_jobs.cpp`). Each walk visits what the last step decided, in id's order, and can stop early: sight crosses the
 segs of only the subsectors its BSP walk visits, stopping at the first blocking line. As jobs a walk would take a
 round trip a step.

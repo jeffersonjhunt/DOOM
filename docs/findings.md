@@ -385,8 +385,9 @@ view. That is an estimate; D6 measures it.
   frame; the title page draws the reference's exact frame too. On the host, all 27 maps do (D2's third pull
   request). The title loop, the menus' help pages, the intermission and the finale draw their full-screen pictures
   from raw 64,000-byte images, decoded once from id's patches: exact, and a plain copy to draw.
-- **DOOM is a bundle, `DOOM.APP`,** on a volume of its own (`GAMES:`), with its WADs inside. OODOS tells no program
-  its own path, so DOOM looks where the shell does, as EDIT.APP does: requirement F3.
+- **DOOM is a bundle, `DOOM.APP`,** on a volume of its own (`GAMES:`), with its WADs inside. DOOM looked where the
+  shell does, as EDIT.APP did, until #90: since then it asks OODOS 2.14 for its own path (`PROC_PATH`,
+  requirement F3).
 - **The stack:** 1,690 bytes below `main` at most so far (E1M1's load and first frame; the title 550, E2M7 682). The
   peak is `R_DrawSprite`'s clip arrays (1,280 bytes), not BSP depth: `R_RenderBSPNode` takes only 11 bytes a level,
   and the deepest BSP tree in E1-E3 is 22 levels. The stack is 3 KB, from 8. Not yet measured: a sprite re-read from

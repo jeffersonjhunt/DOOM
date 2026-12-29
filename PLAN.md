@@ -135,8 +135,8 @@ In three pull requests (the owner, 2026-12-18, on #7):
      are decoded once into a raw 64,000-byte image, cached in the zone (`V_DrawPage`, `V_CachePage`); the decoder
      refuses a page that isn't 320×200 and opaque, so each draws as id's did.
    - **DOOM.APP** (the owner, 2026-12-19): the card carries DOOM as an OODOS bundle with its WADs inside, on
-     `GAMES:`; DOOM finds it as EDIT.APP finds its own (a program's own path is F3 in
-     [docs/requirements.md](docs/requirements.md)).
+     `GAMES:`; DOOM finds it by its own path, which OODOS 2.14 gives (`PROC_PATH`, from
+     #90; F3 in [docs/requirements.md](docs/requirements.md)).
    - **Tests:** the reference build records all 27 maps' state at load and a tic later, with the first frame, and
      the title loop's page. The host matches all of them (`make hosttest`); the card matches E1M1, E2M7 and the
      title (`make test`).
@@ -447,8 +447,8 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - A spike after P2, towards DOOM's sight check (`P_CheckSight`) and movement's checks on the OO-AP (M5). P2 measured
   the sight check at 38% of DEMO1's tic, and the ranking's figure for moving it is an estimate (the owner,
   2026-12-25, #18: "I think we are missing a lot of potental with the Array Processor part of the OOAP, specificly
-  with sight checks and movement and collision."). The emulator (kit oo2/0.15, behind its switch) runs the OO-AP's
-  jobs but not its overlays: every overlay op answers `E_NOUCODE` until ooap's overlay work (APE4) lands; and only
+  with sight checks and movement and collision."). The emulator (kit oo2/0.15, and 0.16 still, behind its switch) runs the
+  OO-AP's jobs but not its overlays: every overlay op answers `E_NOUCODE` until ooap's overlay work (APE4) lands; and only
   its multiply, divide and reciprocal are exact on 16.16 (findings §7). So S4 does what can be done now:
   1. **The job path's round trip:** a job of exact ops (VFXMUL) sent and answered on the emulator's OO-AP, timed from
      the program, split into the job's arithmetic and the cost of getting it onto the card and back.
