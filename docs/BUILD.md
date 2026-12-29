@@ -2,12 +2,12 @@
 
 ## The OO-2 SDK
 
-- **Version 0.9.0** (OODOS 2.14.1's card, oocc 1.14, kit `oo2/0.15`), pinned in [../README.md](../README.md).
+- **Version 0.10.0** (OODOS 2.16's card, oocc 1.15, kit `oo2/0.16`), pinned in [../README.md](../README.md).
   Nothing is built from the OOCS repos' sources.
 - Install it outside the repo, as stax does:
   ```
   mkdir -p ~/oo2-sdk && cd ~/oo2-sdk
-  V=0.9.0 P=linux-arm64          # or linux-x86_64, macos-universal
+  V=0.10.0 P=linux-arm64         # or linux-x86_64, macos-universal
   U=https://assets.oneoffendeavors.com/oo-2/sdk/$V
   curl -fLO $U/oo2-sdk-$V-$P.tar.gz && curl -fLO $U/oo2-sdk-$V-$P.tar.gz.sha256
   sha256sum -c oo2-sdk-$V-$P.tar.gz.sha256 && tar -xzf oo2-sdk-$V-$P.tar.gz
@@ -17,12 +17,15 @@
   `brew install lame`. `tools/mkmusic.py` stops and says so without it.
 - The Makefile takes `OO2SDK` and calls its tools by full path. Read oocs `docs/oo2-development.md` for
   the tools themselves.
-- **0.9.0 carries all the port needs**, as 0.6.0 did (#61): OODOS 2.14 has the screen's `VSF_BANK`, the pitch
-  promised and `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's library
-  POSIX's file calls, so the port has no file layer of its own (requirement C6). 0.9.0 (#78) adds oocc 1.14 (C99's
-  `long long`, which the port doesn't use, and stdio's error checks), OODOS 2.14.1's card (one fix, to pictures after
-  a full-screen program) and OOGS's code in its own bank (the port links no `oogs.lib`); the kit and OODOS's headers
-  and `os.lib`'s source are 0.6.0's. Before #61 the port built with a copy of SDK
+- **0.10.0 carries all the port needs**, as 0.6.0 and 0.9.0 did (#61, #78): OODOS 2.14 has the screen's `VSF_BANK`,
+  the pitch promised and `VCF_WIDE` (from D5, #10), kit `oo2/0.15` the video card's firmware 1.1, and oocc 1.13's
+  library POSIX's file calls, so the port has no file layer of its own (requirement C6). 0.9.0 (#78) added oocc 1.14
+  (C99's `long long`, which the port doesn't use, and stdio's error checks), OODOS 2.14.1's card (one fix, to pictures
+  after a full-screen program) and OOGS's code in its own bank (the port links no `oogs.lib`). 0.10.0 (#89) adds oocc
+  1.15 (C11's `<threads.h>`, over OODOS 2.17's calls, which 2.16's card lacks and the port doesn't use; the port's
+  code compiles the same, and the C library's lock points take 65 bytes more of the data bank), OODOS 2.16's card
+  (two programs at once on two CPUs; a card of at least 128 MB) and kit `oo2/0.16` (the dual-816 CPU card, its CPU 1
+  fitted only by the emulator's `--cpu1`); OODOS's `os.h` is still 0.6.0's. Before #61 the port built with a copy of SDK
   0.3.0 with that OODOS work (oodos 704752a, then called 2.15) and kit 0.15 put in by hand; it is no longer needed.
   On kit 0.15 the headless emulator starts with Caps Lock off (the USB card's firmware 1.2), so the tests don't
   press it.

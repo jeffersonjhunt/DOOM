@@ -315,7 +315,7 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     starts the music before the level loads. A loop is a second stream on the same file, queued with
     `STREAM_NEXT`.
   - The whole song held on the card, loaded once and looped there, waits on requirement A5 (looping on the card, the
-    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.9.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4).
+    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.10.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4).
   - In `make demotest`, the songs started (and a sum of their numbers) match the host's, and the card must play as
     many and load at least one chunk.
 
@@ -509,7 +509,8 @@ starts when its capability is in an SDK.
 
 - **X6 — Two CPUs (M3):** the dual-816 card (oo-2 issue 55; kit oo2/0.16 in oo-2 issue 56), with OODOS 2.17, whose
   threads run one program on both CPUs (oodos issue 264; OODOS 2.16's stage runs two programs at once). It starts
-  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77). The split: CPU 0 keeps the frame, input and sound; CPU 1
+  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77): kit oo2/0.16 is in SDK 0.10.0 (#89), so X6 waits on OODOS
+  2.17 only. The split: CPU 0 keeps the frame, input and sound; CPU 1
   runs the logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
   overlapping tic N+1's logic with tic N's frame needs a snapshot or a handover, with the demos still in sync.
 - **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the OO-AP's registers.

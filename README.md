@@ -39,7 +39,7 @@ Release 1.0 is the whole game, its frame rate reported; 30 frames a second is a 
 
 The work is tracked as issues in this repository, on the DOOM board.
 
-Builds with the **OO-2 SDK 0.9.0** (oocc 1.14, OODOS 2.14.1, kit `oo2/0.15`), as released
+Builds with the **OO-2 SDK 0.10.0** (oocc 1.15, OODOS 2.16, kit `oo2/0.16`), as released
 ([docs/BUILD.md](docs/BUILD.md#the-oo-2-sdk)).
 
 ## The game data
