@@ -156,36 +156,31 @@ void OO_FixedInit (void)
         I_Error ("OO_FixedInit: %s", why);
 }
 
-/* DOOM's bundle, DOOM.APP, which holds COMMAND.816 and the WADs. OODOS tells no program its own path, so this looks
- * where the shell looks, as EDIT.APP does: DOOM.APP in the current folder, else in SYSTEM:/System/Commands. A call
- * for a program's own path is in docs/requirements.md. */
+/* OO-2: DOOM's bundle, DOOM.APP, which holds COMMAND.816 and the WADs: the folder of DOOM's own program file. DOOM
+ * asks OODOS for its own path (PROC_PATH, OODOS 2.14; requirement F3 in docs/requirements.md), so it is found
+ * wherever it is started from. Short enough for d_main's paths: this, /oodoom.wad and /.doomrc in 256. */
 char* I_BundleDir (void)
 {
     static char*        dir;
-    struct fs_info*     fi;
     char*               d;
+    char*               slash;
+    unsigned            len;
+    unsigned            e;
 
     if (dir)
         return dir;
     d = malloc (300);
-    fi = malloc (sizeof (*fi));
-    if (!d || !fi)
+    if (!d)
         I_Error ("I_BundleDir: no memory");
-    dir = "SYSTEM:/System/Commands/DOOM.APP";
-    if (getcwd (d, 200))	/* short enough for d_main's paths: this, /DOOM.APP and /.doomrc in 256 */
-    {
-        if (*d && d[strlen (d) - 1] != '/')
-            strcat (d, "/");
-        strcat (d, "DOOM.APP");
-        memset (fi, 0, sizeof (*fi));
-        fi->len = sizeof (*fi);
-        fi->path = d;
-        if (fs_info (fi) == 0 && fi->kind == FSK_FOLDER)
-            dir = d;
-    }
-    free (fi);
-    if (dir != d)
-        free (d);
+    if ((e = proc_path (0, d, 300, &len)) != 0)
+        I_Error ("I_BundleDir: OODOS gives no path for DOOM (PROC_PATH, error %u)", e);
+    slash = strrchr (d, '/');
+    if (!slash || slash == d)
+        I_Error ("I_BundleDir: DOOM's path %s has no folder", d);
+    *slash = 0;			/* the folder: /COMMAND.816 cut off */
+    if (strlen (d) > 200)
+        I_Error ("I_BundleDir: DOOM's folder %s is longer than 200 characters", d);
+    dir = d;
     return dir;
 }
 
