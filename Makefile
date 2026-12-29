@@ -7,6 +7,7 @@
 #                   current folder; on it DOOM.APP, DOOM's bundle (COMMAND.816 and the WADs)
 #   make run        boot that card in the emulator: type DOOM at the prompt (Ctrl-] then q to quit)
 #   make check      the tests the branch's diff selects, headless; make gate: all of them, from clean
+#                   (make gate CATS="static unit": those categories; the runner's gate takes the same names)
 #   make test       the card's tests, headless
 #   make host       build/host/doom: id's code with the port's changes, on this machine, headless
 #   make goldens    the reference build's per-tic checksums of the demos (Docker; tools/ref/goldens.sh)
@@ -107,8 +108,13 @@ wad:
 		|| { rm -f $(WAD).part; exit 1; }
 	mv $(WAD).part $(WAD)
 
+# In the gate's builder image the WAD is the image's own copy (DOOM_WAD_DIR, tools/builder/Dockerfile), and a
+# checkout with none gets one link to it. Anywhere else, and in an image built without it, this fails.
 $(WAD):
-	@echo "no $(WAD): run make wad, or put your own copy there (docs/BUILD.md)"; exit 1
+	@if [ -n "$$DOOM_WAD_DIR" ] && [ -f "$$DOOM_WAD_DIR/DOOM.WAD" ]; then \
+		mkdir -p $(dir $(WAD)) && ln -s "$$DOOM_WAD_DIR/DOOM.WAD" $(WAD) \
+			&& echo "$(WAD): a link to the builder image's copy (DOOM_WAD_DIR)"; \
+	else echo "no $(WAD): run make wad, or put your own copy there (docs/BUILD.md)"; exit 1; fi
 
 # GAMES.OOF: a read-only OOFS volume of its own (spike S3), as SYSTEM: has no room for the WAD. On it, DOOM.APP: an
 # OODOS bundle (a folder flagged as one, run by its COMMAND.816) with everything DOOM needs in it (the owner,
@@ -297,13 +303,21 @@ $(GENTESTS): $(B)/host/title.log $(B)/goldens/demo1.sum tools/mkcardtests.py
 # The tests by category (#45; tools/testmap.py, docs/BUILD.md): static (oocheck, proftest), unit, input, cards,
 # screen (videotest, pagetest), host (hosttest, savetest) and logic (demotest); slow (demotest-full) only before D11 and X7.
 #   make check   the categories the branch's diff selects, after the map's self-test
-#   make gate    every category but slow, from clean: once a branch, at its end
+#   make gate    every category but slow, from clean: once a branch, at its end. CATS="NAME..." runs those
+#                categories only, from clean too (slow by itself: the three demos drawn, side by side). It is the
+#                runner's gate (.gitea/workflows/gate.yaml), whose args are the same names.
 # Both wait on one lock, so two never run on one machine at once.
+CATS ?=
 check:
 	python3 -I tools/testmap.py --check $(MAKE)
 
 gate:
-	python3 -I tools/testmap.py --gate $(MAKE)
+	python3 -I tools/testmap.py --gate $(MAKE) $(CATS)
+
+# static, too (#86): the runner's workflow is the sdlc gate scaffold's text, and it, the builder Dockerfile and the
+# runbook name nothing private (test/test_gate.py, written by `forge.py gate init`)
+gatetest:
+	python3 -I test/test_gate.py
 
 # The card's categories
 test: unittest cardtest walktest videotest pagetest demotest
@@ -454,15 +468,18 @@ pagetest: $(B)/doom.img $(B)/goldens/demo1.sum test/pages.test
 
 # The whole demos drawn on the card, every tic and frame, against the reference: before D11 and X7 are accepted
 # (the owner, 2026-12-20). About 1.2 s a drawn tic, so roughly 1.5 hours for DEMO3; the limit is 2 hours a demo.
-demotest-full: $(B)/doom.img $(B)/goldens/demo1.sum
-	@for d in 1 2 3; do \
-		echo "== demo$$d, drawn"; \
-		printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" \
-			"usb DOOM -timedemo demo$$d -oodetail 0 -oosum\\r" "wait realtics" "wait above)" > $(B)/full$$d.test; \
-		$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$$d.log $(B)/doom.img $(B)/full$$d.test \
-			|| exit 1; \
-		python3 -I tools/demosum.py $(B)/goldens/demo$$d.sum $(B)/full$$d.log || exit 1; \
-	done
+# One target a demo, so that `make -j3 demotest-full` runs the three side by side, each on a core of its own (the
+# gate's slow category does, after building the card: tools/testmap.py); plain `make demotest-full` runs them one
+# after another, as before.
+demotest-full: demotest-full-1 demotest-full-2 demotest-full-3
+
+demotest-full-%: $(B)/doom.img $(B)/goldens/demo1.sum
+	@echo "== demo$*, drawn"; \
+	printf '%s\n' "fail stack: overflow" $(DOOMERRORS) "wait $(COM1PROMPT)" "sleep 1000" "screen-shows GAMES:/>" \
+		"usb DOOM -timedemo demo$* -oodetail 0 -oosum\\r" "wait realtics" "wait above)" > $(B)/full$*.test; \
+	$(OO2SDK)/bin/oo2-test --timeout 7200 --transcript $(B)/full$*.log $(B)/doom.img $(B)/full$*.test \
+		|| exit 1; \
+	python3 -I tools/demosum.py $(B)/goldens/demo$*.sum $(B)/full$*.log
 
 host: $(B)/host/doom
 
@@ -567,6 +584,6 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all wad card run check gate test unittest cardtest walktest videotest pagetest demotest demotest-full comparetest profile profile-e3 profile-draw \
+.PHONY: all wad card run check gate gatetest test unittest cardtest walktest videotest pagetest demotest demotest-full comparetest profile profile-e3 profile-draw \
 	scene-e1m1 scene-demo1 scene-e3 \
 	host goldens hosttest savetest cardsavetest settingstest oocheck proftest clean

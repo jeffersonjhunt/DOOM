@@ -96,8 +96,9 @@ it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
     compare mode is written only when that can't be shown, and only after asking the owner. Cheap host tests that
     reach values the demos can't are fine, as P3b's of `P_UpdateSpecials` over a range of `leveltime`s.
 - **A pixel test that compares nothing fails.** Check that the sampled points differ in colour.
-- **Test by category** (#45): `make check` as you go, the categories the diff selects; `make gate`, every category
-  from clean, once at the branch's end, before claiming a unit ([docs/BUILD.md](docs/BUILD.md)).
+- **Test by category** (#45): `make check` as you go, the categories the diff selects; the gate, every category
+  from clean, once at the branch's end, before claiming a unit: a run on the fleet's Actions runner (below;
+  [docs/BUILD.md](docs/BUILD.md#on-the-runner)).
 - **What the gate takes:** `make gate` from clean took 34 minutes at #45 and 45.5 minutes at D11 (#16);
   `make demotest-full`, for a milestone only, 73 minutes as three emulators side by side on a build host. Reported,
   not pinned. A run well past these is said to the owner, with what it waited on.
@@ -106,7 +107,8 @@ it: oocs `docs/oo2-development.md`) and the OODOS 2.x Programmer's Guide.
   instrumentation on and off. At D4 the test's own checksum cost four times the frame's drawing, and the first
   answer was a longer limit (the owner, 2026-12-20, issue 9: "don't raise the limit, the testing is far too long").
 - **A missing WAD fails the test.** It never skips. A worktree has no `private/`, so link it with one directory
-  symlink.
+  symlink. A job on the runner has none either: there the Makefile links `private/DOOM.WAD` to the builder image's
+  copy.
 - **On any test failure: stop,** write down what failed and the fix you propose, and ask before changing code or
   tests.
 
@@ -119,13 +121,32 @@ release (X7) go to the owner for acceptance before they are called done.
 
 **The coordinator only coordinates; builders build** (the owner, 2026-12-24). `claude-coord` plans, briefs and
 checks the builders and talks to the owner; a unit's code, tests and docs are built by a builder (`claude-builder`)
-from the coordinator's brief; reviews are done by read-only reviewers, who change nothing. Heavy runs (the gate, the
-demos drawn, the profile's scenes) go to a build host through the fleet's gate tool, installed on every machine:
-`~/.config/sdlc/tools/gate.sh --host` (the owner, 2026-12-24; [docs/BUILD.md](docs/BUILD.md#on-a-build-host)). It
-was oocs's `tools/gate.sh` until 2026-12-25; no clone of oocs is needed to run it. Nothing that builds a card can
-run that way yet: the gate's image has no `lame`, an open need on issue 1's list (now a need for the fleet's gate
-tool, whose `gate-host.Dockerfile` the image is built from, not for oocs), so until it has, those runs stay on this
-machine.
+from the coordinator's brief; reviews are done by read-only reviewers, who change nothing.
+
+**Heavy runs (the gate, the demos drawn, the profile's scenes) are jobs on the fleet's Actions runner,** in this
+repository's own builder image (`tools/builder/Dockerfile`), started with the sdlc skill's `forge.py` (the owner,
+2026-12-28, #86: "nothing should use gate.sh anymore when we are done";
+[docs/BUILD.md](docs/BUILD.md#on-the-runner)).
+
+- **The gate of record is such a run,** from the worktree at the commit to gate:
+
+      forge.py gate start DOOM --ref BRANCH --sha "$(git rev-parse HEAD)" --args "NAME..."    # prints the run
+      forge.py gate wait DOOM RUN --limit 1500     # 0 passed, 1 ended and did not pass, 4 still going
+
+  - **Whoever starts the run names what it tests.** `--args` is category names: `static unit input cards screen
+    host logic`. `python3 -I tools/testmap.py --show`, at the desk where the history is, prints them for the branch
+    (its last line, `names: ...`). With no `--args` it is every category but slow, from clean. `--args slow` is
+    the release check (`demotest-full`), a run of its own. A name that is none of these stops the run before
+    anything is tested.
+  - **The mark `gate` on the commit is the record;** it says the names. There is no other gate: when the runner is
+    out of reach, the gate waits for it.
+- **A timed or profile run** is `forge.py gate start DOOM ... --cmd "..."` (`--cmd "make scene-e3"`): a try, which
+  leaves no mark.
+- **The image holds everything a job needs:** the SDK, the host toolchain, `lame` (the need on issue 1's list, met
+  here), the reference build's machine and the WAD. A tool the gate needs is added to that Dockerfile, by a pull
+  request here.
+- **At a desk** `make check`, a single test target and `make gate` still run, where the machine has the SDK, `lame`,
+  Docker and the WAD; they are not the gate of record.
 
 <!-- sdlc:begin -->
 tracker: gitea
@@ -133,7 +154,7 @@ roles.coordinator: claude-coord
 roles.builder: claude-builder
 release.merge_by: host
 verify.require_negative: true
-skill.min_version: 1.6.1
+skill.min_version: 1.11.0
 setup.roles: coordinated
 setup.model: oocs
 milestone.current: One Off Doom 1.0
@@ -145,8 +166,8 @@ setup.accepted: 2026-12-25
 
 - **Modelled on oocs** (`setup.model`). Copied from it: tracking on a Gitea board with issues, templates and the
   owner's decisions quoted; the two agents' accounts and the coordinator and builder roles; the owner merging pull
-  requests into a protected `main`; heavy runs through `gate.sh --host` (oocs's `tools/gate.sh` then, the fleet's
-  `~/.config/sdlc/tools/gate.sh` since 2026-12-25); acceptance cards with a beta build number. Left out: release
+  requests into a protected `main`; heavy runs on a build host (the fleet's gate tool then; since 2026-12-28 the
+  fleet's Actions runner, as the OOCS repositories', #86); acceptance cards with a beta build number. Left out: release
   trains (a unit merges by itself; there is one campaign), the assets site (nothing is published), and the
   family's pins. Not copied at first, and corrected on 2026-12-24 (#16): the builders.
 - **Where it stands** (`milestone.current`): the board's milestones are Software baseline (done, accepted

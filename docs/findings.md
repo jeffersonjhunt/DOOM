@@ -966,11 +966,11 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   build and runs the tool's self-test.
 - **The E3 scene** is E3M6's start: run from each E3 map's start on the host's profile build, turning a circle, it
   had 20 monsters and 89 sprites in view where the next had 8 and 34 (profile.md, "The scenes").
-- **The build hosts can't build the card yet:** `tools/gate.sh --host` ran the profile card's build on a host, with an
+- **The build hosts couldn't build the card at P1:** the fleet's gate tool ran the profile card's build on a host, with an
   x86_64 SDK 0.3.0 and the kit 0.15 overlay (the same files as this machine's, by their sums) and the WAD synced. It
   compiled and linked, the code banks the same sizes as here, then stopped at the music: the gate's image has no
-  `lame`. That is oocs's image or `tools/gate-host.Dockerfile` to change, not DOOM (docs/BUILD.md, "On a build
-  host").
+  `lame`. Met on 2026-12-28 (#86): heavy runs are jobs on the fleet's Actions runner, in the repository's own
+  builder image, which has `lame` (docs/BUILD.md, "On the runner"); the fleet's gate tool is no longer used here.
 
 ## 30. SDK 0.6.0: oocc 1.13, and `boolean` a `_Bool` (#61)
 

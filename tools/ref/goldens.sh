@@ -12,6 +12,10 @@
 # texture over-read draws the same on every build; nothing else) and the headless I_ layer in host/, compiled and
 # run as a 32-bit x86 program in Docker: the platform id's linuxdoom was written for.
 #
+# In the gate's builder image (tools/builder/Dockerfile) there is no git history and no Docker, and neither is
+# needed: DOOM_REF_SRC names a folder holding id's code as doom/ (the same files as REF's), and DOOM_REF_ROOT a
+# folder holding that 32-bit machine, where the reference is compiled and run with chroot (as root, which a job is).
+#
 # The sums come from the WAD's demos: OUT is under build/, never committed.
 set -eu
 REF=$1 WAD=$2 OUT=$3
@@ -19,7 +23,11 @@ test -f "$WAD" || { echo "goldens: no WAD at $WAD: run make wad (docs/BUILD.md)"
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/ref" "$OUT"
-git archive "$REF" doom | tar -x -C "$W/ref"
+if [ -n "${DOOM_REF_SRC:-}" ]; then
+    cp -R "$DOOM_REF_SRC/doom" "$W/ref/doom"
+else
+    git archive "$REF" doom | tar -x -C "$W/ref"
+fi
 patch -s -p1 -d "$W/ref/doom" < tools/ref/ref.patch
 rm "$W/ref/doom/i_video.c" "$W/ref/doom/i_sound.c"
 cp host/*.c host/*.h "$W/ref/doom/"
@@ -57,12 +65,22 @@ grep '^oopage ' pg.log > pages.sum || true
 test "$(wc -l < pages.sum)" -eq 10 || { echo "goldens: -oopage drew $(wc -l < pages.sum) of 10 pages: $(tail -1 pg.log)" >&2; exit 1; }
 tar -cf - demo1.sum demo2.sum demo3.sum levels.sum title.sum pages.sum
 RUN
-# The image is named by its Dockerfile's hash, so worktrees with different Dockerfiles never share one.
-IMG=one-off-doom-ref32:$(sha256sum tools/ref/Dockerfile | cut -c1-12)
-docker build -q --platform linux/386 -t "$IMG" tools/ref > /dev/null
-tar -ch -C "$W/ref" doom doom.wad run.sh \
-    | docker run --rm -i --platform linux/386 "$IMG" sh -c 'mkdir /w && tar -x -C /w && sh /w/run.sh' \
-    | tar -x -C "$OUT"
+if [ -n "${DOOM_REF_ROOT:-}" ]; then
+    # The builder image's 32-bit folder: /w inside it is this run's, made new and removed after
+    R=${DOOM_REF_ROOT%/}
+    test -x "$R/usr/bin/gcc" || { echo "goldens: DOOM_REF_ROOT has no gcc: $R" >&2; exit 1; }
+    trap 'rm -rf "$W" "${R:?}/w"' EXIT
+    rm -rf "${R:?}/w" && mkdir "$R/w"
+    tar -ch -C "$W/ref" doom doom.wad run.sh | tar -x -C "$R/w"
+    chroot "$R" sh /w/run.sh | tar -x -C "$OUT"
+else
+    # The image is named by its Dockerfile's hash, so worktrees with different Dockerfiles never share one.
+    IMG=one-off-doom-ref32:$(sha256sum tools/ref/Dockerfile | cut -c1-12)
+    docker build -q --platform linux/386 -t "$IMG" tools/ref > /dev/null
+    tar -ch -C "$W/ref" doom doom.wad run.sh \
+        | docker run --rm -i --platform linux/386 "$IMG" sh -c 'mkdir /w && tar -x -C /w && sh /w/run.sh' \
+        | tar -x -C "$OUT"
+fi
 for d in 1 2 3; do
     n=$(wc -l < "$OUT/demo$d.sum")
     test "$n" -gt 0 || { echo "goldens: demo$d gave no tics" >&2; rm -f "$OUT"/demo?.sum; exit 1; }
