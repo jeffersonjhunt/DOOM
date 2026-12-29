@@ -2,9 +2,19 @@
 
     python3 -I tools/testmap.py --self-test          every tracked file is placed, every category's target exists, and
                                                      each file of the Makefile's PORTSRC selects static (#68)
-    python3 -I tools/testmap.py --show [BASE]        what the diff from BASE (origin/main's merge base) selects
+    python3 -I tools/testmap.py --show [BASE]        what the diff from BASE (origin/main's merge base) selects; its
+                                                     last line, `names: ...`, is that as names for --gate
     python3 -I tools/testmap.py --check MAKE [BASE]  the self-test, then the selected categories, each timed
     python3 -I tools/testmap.py --gate MAKE          make clean, then every category but slow, each timed
+    python3 -I tools/testmap.py --gate MAKE NAME...  make clean, then the named categories, each timed
+
+--gate is the gate's command, at a desk (make gate, make gate CATS="NAME...") and in a job on the fleet's Actions
+runner (.gitea/workflows/gate.yaml), where whoever starts the run names what it tests: the names follow the command
+(forge.py gate start ... --args "static unit cards"). A name is a category (static unit input cards screen host
+logic), all (those seven, as no name), slow (make demotest-full, the three demos drawn, side by side; a run of its
+own, so it is named alone), or none (the self-tests only). A name that is none of these is an error, exit 2, before
+anything runs. A job's clone is one commit with no history, so what the branch changed is not worked out there: with
+names the run says `NOT run:` for it, and --show at a desk, where the history is, prints the names.
 
 Each path maps to the categories that test it (PATHS, first match). A file placed in no category says so with an
 empty set: docs, the spikes, the profiler. The Makefile is mapped by statement: a changed line in a rule selects the
@@ -18,7 +28,8 @@ once: the emulator runs flat out, and two at once slow each other into timeouts.
 an flock, so it holds across containers only where their shared mount supports flock. Running a test target directly
 (make videotest) takes no lock. The figures printed are records.
 
-The slow category (make demotest-full) is never chosen: it runs before D11 and X7 are accepted (the owner, 2026-12-20).
+The slow category (make demotest-full) is never chosen by a diff: it runs before D11 and X7 are accepted (the owner,
+2026-12-20), by its name.
 """
 import fcntl
 import fnmatch
@@ -30,7 +41,7 @@ import time
 
 # The categories, fastest first, and their make targets (the owner, 2026-12-21, #45)
 CATEGORIES = [
-    ("static", ["oocheck", "proftest"]),
+    ("static", ["gatetest", "oocheck", "proftest"]),
     ("unit", ["unittest"]),
     ("input", ["walktest"]),
     ("cards", ["cardtest", "settingstest"]),
@@ -39,6 +50,10 @@ CATEGORIES = [
     ("logic", ["demotest", "cardsavetest"]),
 ]
 ALL = frozenset(c for c, _ in CATEGORIES)
+# slow: never chosen by a diff, and never run with another category. The card and the goldens are built first, then
+# the three demos run side by side, an emulator each (73 minutes at D11; about 3 hours one after another)
+SLOW = ("slow", ["demotest-full"])
+SLOWFIRST = ["build/doom.img", "build/goldens/demo1.sum"]
 NONE = frozenset()
 
 
@@ -75,6 +90,10 @@ def gamefile(path):
 # Each path's categories: the first pattern that matches (fnmatch: * crosses /). A function takes the path.
 PATHS = [
     # nothing to test: words, the plan, the spikes (built by hand), records
+    # the runner's gate (#86): its test reads the workflow, the builder Dockerfile and the runbook; and a change to
+    # the image, or to what its build reads, can reach every test
+    (".gitea/workflows/*", cats("static")), ("test/test_gate.py", cats("static")),
+    ("tools/builder/README.md", cats("static")), ("tools/builder/*", ALL),
     ("docs/*", NONE), ("reference/*", NONE), ("spikes/*", NONE), (".gitea/*", NONE), (".sdlc/*", NONE),
     ("*.md", NONE), ("LICENSE", NONE), (".gitignore", NONE), (".gitattributes", NONE),
     ("tools/ooprof.py", NONE), ("tools/bspdepth.py", NONE),
@@ -129,6 +148,7 @@ PATHS = [
 # The Makefile's rules by target (a regular expression on the text before the rule's colon), first match
 RULES = [
     (r"oocheck|PROBESRC", cats("static")),
+    (r"gatetest", cats("static")),
     (r"proftest|PROFASM|\$\(P\)/oo2/%\.s|\$\(P\)/\$\(NAME\)\.816", cats("static")),  # the profile build (P1)
     (r"unittest|\$\(B\)/DOOMTEST\.816", cats("unit")),
     (r"cardtest|\$\(GENTESTS\)", cats("cards")),
@@ -148,7 +168,7 @@ RULES = [
     (r"\$\(B\)/host/mkmusic|\$\(B\)/music/made|MKMUSICSRC", cats("input", "cards", "screen", "logic")),
     (r"\$\(B\)/host/title\.log", cats("cards", "screen", "host", "logic")),
     # run by the gate itself, or by hand: no test of theirs to choose; the profile build and its scenes (P1)
-    (r"demotest-full|comparetest|COMPARE|profile|profile-e3|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
+    (r"demotest-full|demotest-full-%|comparetest|COMPARE|profile|profile-e3|profile-draw|BLOCKS|run|wad|clean|check|gate|test|\.PHONY", NONE),
     (r"scene-.*|\$\(P\)/.*", NONE),
     # what every test builds on
     (r"all|card|host|goldens|\$\(WAD\)|\$\(B\)(/.*)?|\$\(OOWAD\)|\$\(GEN\)/actions\.h|\.DELETE_ON_ERROR", ALL),
@@ -344,7 +364,7 @@ def selftest():
         c = pathcats(f)
         if c is not None and "static" not in c:
             errors.append(f"{f}: in PORTSRC, which oocheck checks, but selects no static (add it to its PATHS entry)")
-    for c, ts in CATEGORIES:
+    for c, ts in CATEGORIES + [SLOW]:
         for t in ts:
             if t not in targets:
                 errors.append(f"category {c}: the Makefile has no rule for {t}")
@@ -378,12 +398,16 @@ def lock():
 
 def run(make, chosen):
     times = []
-    for c, ts in CATEGORIES:
+    for c, ts in CATEGORIES + [SLOW]:
         if c not in chosen:
             continue
         print(f"testmap: == {c}: make {' '.join(ts)}", flush=True)
         t0 = time.monotonic()
         rc = 0
+        if c == "slow":  # the card and the goldens by one make, then the three demos side by side
+            rc = subprocess.run([make, *SLOWFIRST]).returncode
+            rc = rc or subprocess.run([make, "-j3", *ts]).returncode
+            ts = []
         for t in ts:  # one at a time, whatever MAKEFLAGS says: two emulators at once slow each other into timeouts
             rc = rc or subprocess.run([make, t]).returncode
         times.append((c, time.monotonic() - t0))
@@ -401,6 +425,24 @@ def summary(times):
     print(f"testmap: total   {sum(t for _, t in times):7.0f} s")
 
 
+def named(words):
+    """The categories NAME... choose for --gate; a word that is no name, or slow beside another, ends the run"""
+    known = [c for c, _ in CATEGORIES] + ["all", "slow", "none"]
+    bad = [w for w in words if w not in known]
+    if bad:
+        print(f"testmap: no such name: {' '.join(bad)}. A name is one of: {' '.join(known)}. Nothing was run")
+        sys.exit(2)
+    if len(set(words)) > 1 and ("slow" in words or "none" in words):
+        print("testmap: slow and none are each named alone: slow is a run of its own, about as long as a job may "
+              "take, and none runs the self-tests only. Nothing was run")
+        sys.exit(2)
+    if "slow" in words:
+        return frozenset(["slow"])
+    if "none" in words:
+        return NONE
+    return ALL if not words or "all" in words else frozenset(words)
+
+
 def mergebase(argv):
     return argv[0] if argv else git("merge-base", "origin/main", "HEAD").strip()
 
@@ -415,6 +457,8 @@ def main(argv):
         sel, report = select(mergebase(rest))
         print("\n".join(report) or "testmap: no changes")
         print(f"testmap: selects {name(sel)}")
+        # for the runner's gate: forge.py gate start ... --args "<these>" (every category is also no args at all)
+        print(f"names: {'all' if sel == ALL else ' '.join(n for n, _ in CATEGORIES if n in sel) or 'none'}")
         return 0
     if mode == "--check" and rest:
         if selftest():
@@ -428,13 +472,21 @@ def main(argv):
         held = lock()
         return run(rest[0], sel)
     if mode == "--gate" and rest:
+        chosen = named(rest[1:])
         if selftest():
             return 1
+        if rest[1:]:
+            print(f"testmap: named: {' '.join(rest[1:])}")
+            print("testmap: NOT run: working out what the branch changed. It needs the history, which a job's clone "
+                  "lacks: python3 -I tools/testmap.py --show at a desk prints the names")
         held = lock()
         print("testmap: == make clean", flush=True)
         if subprocess.run([rest[0], "clean"]).returncode:
             return 1
-        return run(rest[0], ALL)
+        if not chosen:
+            print("testmap: none: the self-test above, and the gate's own test")
+            return subprocess.run([rest[0], "gatetest"]).returncode
+        return run(rest[0], chosen)
     sys.exit(__doc__)
 
 

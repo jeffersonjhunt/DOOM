@@ -41,6 +41,20 @@ make wad                                            # aws s3 cp "$DOOM_WAD_URI" 
 `make wad` refuses a file whose MD5 differs. The OOCS team keeps the WAD in its private assets bucket, beside an
 `index.md` that says what it is and who uses it; the bucket's name is in the team's private settings, not here.
 
+**What to supply, and where it goes:** that one file, at `private/DOOM.WAD`. There are three ways, and each ends
+with the same check of its size and MD5 (`tools/wadcheck.py`):
+
+| Where | How | The address is held in |
+|---|---|---|
+| a clone | put your own copy at `private/DOOM.WAD` | nothing: no address |
+| a clone | `make wad`, as above | `DOOM_WAD_URI`, in your private settings file |
+| the gate's builder image ("On the runner", below) | the image's build fetches it (`tools/builder/gate-data.sh`), and a job's checkout gets `private/DOOM.WAD` as a link to the image's copy | the repository's variable `GATE_DATA` on the forge, with a read-only key in two secrets (`CI_DATA_KEY_ID`, `CI_DATA_KEY`) |
+
+`GATE_DATA` is text: a first line starting with `#` that carries a version word, then one entry, the WAD's address,
+one tab, and `DOOM.WAD`. The build is given the three as secrets, prints no address, and fails if what it fetched
+is not the WAD. An image built without them (`--build-arg PRIVATE_DATA=skip`) has no WAD. The image with the WAD
+in it stays in the private registry: it is never published.
+
 `private/`, `*.WAD`, `*.img` and `*.OOF` are gitignored. A card image made with the WAD on it is for the owner's own
 testing, and is never published.
 
@@ -54,7 +68,7 @@ make            # build/DOOM.816
 make card       # build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot, holding DOOM.APP
 make run        # boot that card in the emulator; type DOOM at the GAMES:/> prompt
 make check      # the tests the branch's diff selects, by category (below)
-make gate       # every category but slow, from clean: once a branch, at its end
+make gate       # every category but slow, from clean: once a branch, at its end, as a run on the runner (below)
 make test       # the card's tests, headless
 make clean
 ```
@@ -101,7 +115,7 @@ make clean
 
   | Category | `make` | What | Time (#45's gate) |
   |---|---|---|---|
-  | static | `oocheck`, `proftest` | id's game code compiled with oocc: lost bits and formats (below), and the port's own C in `DOOM.816` with the fatal rules only (#68); no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
+  | static | `gatetest`, `oocheck`, `proftest` | the runner's workflow is the scaffold's text and names nothing private (`test/test_gate.py`, #86); id's game code compiled with oocc: lost bits and formats (below), and the port's own C in `DOOM.816` with the fatal rules only (#68); no profile probe on a line of its own; the profile build links, and `tools/frameprof.py`'s self-test (P1) | 5 s, 4 s |
   | unit | `unittest` | DOOMTEST: the port's assembly against its C references, and the input driver | 43 s; 5.9 min at P3a's gate (#73, 356 s), 4.9 min before its spans; 4.8 min at #78's gate (288 s, against P3b's 366 s), with its row and column tables made once, not for every case (#74); 5.0 min at A6's gate (301 s), with the range check's edges (#74) |
   | input | `walktest` | the player walks through E1M1's first door, by keys and the mouse | 42 s |
   | cards | `cardtest`, `settingstest` | DOOM starts; the title and two levels' first frames, as the goldens have them; the sight walk against id's C; settings and a save through the menus, read back from `DOOM.CFG` | 3.3 min, 1 min |
@@ -118,7 +132,8 @@ make clean
   - Its **self-test** runs first, every time: it fails if a tracked file or a Makefile rule is in no category, or a
     category names a target the Makefile lacks. A new file goes in `PATHS` in `tools/testmap.py`, a new rule in
     `RULES`.
-  - **`make gate`** runs every category but slow, from clean: once a branch, at its end. Each category's time is
+  - **`make gate`** runs every category but slow, from clean: once a branch, at its end, as a run on the runner
+    ("On the runner", below). `make gate CATS="static unit"` runs the named categories only. Each category's time is
     printed, a record (the table's figures are from #45's gate, 34 min in all, run in the order shown; each
     includes what it built first: unit the card, cards the host build and the goldens).
   - After a review's fix, `make check` with the fix alone in the diff, or the one category it touches.
@@ -176,7 +191,7 @@ make clean
   `test/pages.test`, the ten full-screen pictures, each alone (`-oopage`), against `pages.sum`. The five in
   `DOOM.APP` as `.PG` files are the card's loads (`vid_fload`), the other five decoded from the WAD.
 - `make demotest-full` draws the whole demos on the card, every tic and frame compared with the reference: before
-  D11 and X7 are accepted.
+  D11 and X7 are accepted. `make -j3 demotest-full` runs the three side by side, as the gate's `slow` does.
 - `make comparetest` (P3b, #73; by hand, not in the gate) runs the three demos on the card without drawing, with
   `-oothinkcheck` and `-oopointcheck`: id's C beside the assembly of the thinkers (`src/oo2/think.s`, every step of
   the walk and every mobj both ways) and of `R_PointOnSide` and `R_PointInSubsector` (`src/oo2/point.s`), stopping
@@ -203,51 +218,63 @@ make clean
 - C is built with `--warnings-as-errors`.
 - **What DOOM prints reaches COM1** through `src/oo2/oosay.c`, which defines `printf` and `vprintf` in place of the
   library's: each prints its text, and sends each whole line as an `ESC _` string, which OODOS 2.13 sends to COM1. A card test waits for COM1's prompt, `SYSTEM:/>`, types DOOM on the USB keyboard, and ends on the stack report's last word.
-- **Done for a unit** means `make gate` passes, from clean, at the branch's end.
+- **Done for a unit** means the gate passes, from clean, at the branch's end: a run on the runner, with the mark
+  `gate` on the commit ("On the runner", below).
 
-## On a build host
+## On the runner
 
-Heavy runs (the gate, the demos drawn, the profile's scenes) go to a build host through the fleet's gate tool,
-`~/.config/sdlc/tools/gate.sh --host any` (the owner, 2026-12-24; the `README.md` beside it, "Running a gate on a
-host"). It is installed on every machine with the skills, and was oocs's `tools/gate.sh` until 2026-12-25: no clone
-of oocs is needed to run it. The hosts' names and logins are in the private settings `gate.sh` reads, never here.
+Heavy runs (the gate, the demos drawn, the profile's scenes) are jobs on the fleet's Actions runner (the owner,
+2026-12-28, #86). A job is a fresh clone of one commit, in this repository's own builder image, under the build
+host's gate lock. The workflow is `.gitea/workflows/gate.yaml`, written by the sdlc skill's `forge.py gate init`;
+its runbook is [../tools/builder/README.md](../tools/builder/README.md). The hosts, the registry and the logins are
+settings on the forge, never here.
 
-- **`--host any`,** not a host's name (since 2026-12-27): it queues on every build host and takes the first to free.
-  A host is named only for a timed series that must stay on one machine, and the pull request says so. The
-  profile's figures are the card's machine time, so they need no fixed host.
-- **From the worktree only:** `cd` to it in the same command line. From any other folder `--host` is refused, with
-  `exit 2`, before it connects.
-- **A wait ends after 30 minutes** (`--wait S` sets another limit) with `exit 2`, and the log names who holds the
-  host. Status 2 from the tool means the run did not run, not that a test failed. `--max-time S` stops a hung run,
-  with 124.
+- **The gate** is `python3 -I tools/testmap.py --gate make`, which is `make gate`: every category but slow, from
+  clean. From the worktree at the commit to gate:
 
-It copies this worktree and its repository's `.git` to the host, without `build/`, and runs the command there in a
-container of the session's image, with the root folder's copy of `$HOME` as `$HOME`. DOOM needs, besides that:
+  ```
+  forge.py gate start DOOM --ref <branch> --sha "$(git rev-parse HEAD)"                       # every category
+  forge.py gate start DOOM --ref <branch> --sha "$(git rev-parse HEAD)" --args "static unit"  # these two
+  forge.py gate start DOOM --ref <branch> --sha "$(git rev-parse HEAD)" --args slow           # the release check
+  forge.py gate wait DOOM <run> --limit 1500      # 0 passed, 1 ended and did not pass, 4 still going
+  forge.py gate show DOOM <run> --tail 80
+  ```
 
-- **An SDK for the host's CPU** (x86_64, the version pinned above) under the host's copy of `$HOME`, named by
-  `OO2SDK` in the command: there is no path to it in the repo.
-- **The WAD,** by `--sync` of the folder `private` links to; it stays on the host, private, as here.
-- **`lame` in the gate's image,** for the card's music (D9). **The gate's image has none yet** (2026-12-24: the
-  card's build stops at `mkmusic: the LAME encoder, lame, isn't on the PATH`). The image is built from the
-  `gate-host.Dockerfile` beside the installed tool (code-monkeys `007/fleet/tools/gate-host.Dockerfile`), so this
-  is now a need for the fleet's gate tool, not for oocs. Until that file or the session's image adds `lame`,
-  nothing that builds a card runs on a host, and those runs stay on this machine.
+  - **The names** are the categories (`static unit input cards screen host logic`), `all` (those seven, as no
+    name), `slow` (the three demos drawn, side by side, an emulator each; named alone) and `none` (the self-tests
+    only). A name that is none of these is an error before anything runs.
+  - **Which names:** `python3 -I tools/testmap.py --show` at the desk prints what the branch's diff selects, and
+    its last line, `names: ...`, is what to pass. A job's clone has no history, so it can't work that out: a run
+    with names says `NOT run:` for it.
+  - A run of the gate marks the commit (`gate`), and the mark says the names.
+- **A timed or profile run** is a command of its own, `--cmd "make scene-e1m1"`: a try, with no mark. A job keeps no
+  file: what the run prints is in its log (`gate show`), and a scene's table in `docs/profile.md` is written at a
+  desk.
+- **A job's time limit is 90 minutes,** the wait for the host's lock (30 at most) included. The gate took 34 to 45
+  minutes at a desk. `slow` took 73 minutes at D11, and its longest demo can't be split, so it fits only when the
+  wait is short: start it when the hosts are free.
 
-The command, from the worktree (with the path of the host's SDK):
+**The builder image** ([../tools/builder/Dockerfile](../tools/builder/Dockerfile)) holds everything a job needs,
+each outside download pinned and made when the image is built:
+
+- the host toolchain, `make`, Python, git and **`lame`**;
+- **the SDK** at the version pinned above, for x86_64, fetched as above and checked against its SHA-256; `OO2SDK`
+  names it;
+- **the reference build's machine and id's source.** A job has no Docker and no history. So the image holds the
+  32-bit x86 Debian with gcc that `tools/ref/Dockerfile` describes, as a folder (`DOOM_REF_ROOT`), where
+  `tools/ref/goldens.sh` compiles and runs the reference with `chroot`; and id's source at the commit
+  THIRD-PARTY.md names (`DOOM_REF_SRC`), the same files as `tools/ref/REF`'s. At a desk neither is set, and
+  `make goldens` uses git and Docker as before;
+- **the WAD** ("The WAD", above), in `DOOM_WAD_DIR`: a checkout with no `private/DOOM.WAD` gets a link to it.
+
+A change to the Dockerfile, to `tools/builder/gate-data.sh` or to `tools/wadcheck.py` makes a new image, built by
+the next run. To try the image at a desk, without the WAD (on an ARM machine add
+`--build-arg SDK_PLATFORM=linux-arm64`):
 
 ```
-cd <the worktree> && ~/.config/sdlc/tools/gate.sh --host any --sync <the folder private links to> ~/.cache/oocs/logs/doom-check.log \
-    sh -c 'export OO2SDK=$HOME/oo2-sdk/<the x86_64 SDK>; make check'
+mkdir -p /tmp/ctx/tools/builder && cp tools/builder/gate-data.sh /tmp/ctx/tools/builder/ && cp tools/wadcheck.py /tmp/ctx/tools/
+docker build --build-arg PRIVATE_DATA=skip -t doom-builder:try -f tools/builder/Dockerfile /tmp/ctx
 ```
-
-A scene runs there only from a profile card built on this machine, since building the card needs `lame`, and
-`gate.sh` doesn't copy `build/`. So, as P1's figures were run (#17): build the card here
-(`make PROFILE=1 build/prof/doom.img build/prof/host/e3save.log`), and put the two files the scenes read from
-`build/prof/` in `<a folder>` under `$HOME` whose name isn't `build`: the card, `build/prof/doom.img` (the E3 run,
-`OOE3.LMP`, is inside it), and the E3 save's host log, `build/prof/host/e3save.log`. Add `--sync <a folder>`, and in the
-command copy them into `build/prof/` (and `build/prof/host/`) before
-`make -o build/prof/doom.img -o build/prof/host/e3save.log scene-e3`, so make doesn't rebuild them. Its table is in
-the log, and its transcript in the host's copy of `build/prof/`, for `tools/frameprof.py --doc` here.
 
 ## The host build and the demos
 
@@ -283,7 +310,7 @@ make oocheck    # every game file compiled with oocc (-W +port32): no error, no 
     `DOOM.816`; the static category only links it (`make proftest`).
 
 - **The reference build** is id's code as imported (`doom/` at D1's first commit) with only `tools/ref/ref.patch`,
-  built and run as a 32-bit x86 program. `make goldens` needs **Docker**: it builds a small i386 Debian image with
+  built and run as a 32-bit x86 program. At a desk `make goldens` needs **Docker**: it builds a small i386 Debian image with
   gcc (`tools/ref/Dockerfile`) and runs it under emulation on an ARM machine. It takes a few minutes the first time.
 - The goldens come from the WAD's demos, so they stay in `build/` and are never committed.
 - A run that prints no tics, or stops short, fails. So does a missing WAD.
