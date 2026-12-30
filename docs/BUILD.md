@@ -80,7 +80,8 @@ make clean
   first (`tools/wadcheck.py`). On it is **`DOOM.APP`**, an OODOS bundle (a folder flagged as one) holding
   everything DOOM needs: `COMMAND.816` (the program), `DOOM.WAD` and the port PWAD `OODOOM.WAD`. At boot the card
   mounts it as `GAMES:` and makes it the current folder, where the shell finds `DOOM.APP` when you type `DOOM`.
-  DOOM finds its bundle the same way (`I_BundleDir`). Without `private/DOOM.WAD` it stops and says to run
+  DOOM finds its bundle by its own path, which OODOS gives it (`PROC_PATH`, in `I_BundleDir`), wherever it is
+  started from. Without `private/DOOM.WAD` it stops and says to run
   `make wad`.
 - `make` compiles each file to assembly in `build/oo2/`, and `tools/oo2link.py` packs their code into code banks
   and links. `build/gen/` and `build/OODOOM.WAD` are made from id's source: never edit them.
@@ -159,7 +160,8 @@ make clean
     so the whole is about 6 minutes of wall time here (356 s in P3a's gate, 345-355 s alone).
 - **cards:** the card's tests made from the reference build's goldens (`tools/mkcardtests.py`):
   - `title.test`: DOOM starts, reads the port PWAD to the host's sum, and draws the title page to the reference's
-    exact frame;
+    exact frame; then again from `SYSTEM:/`, by its bundle's path (`GAMES:/DOOM.APP`), so its bundle is found by its
+    own path, not the current folder (#90);
   - `e1m1.test`, `e2m7.test`: `-warp` loads the level to the reference's state (every thing, player and sector),
     and a tic later draws the reference's first frame. E2M7 has the one `SIDEDEFS` over 64 KB.
   - `test/sight.test` (#40): DEMO2 (E2M2, whose segs pass their first bank) with `-oosightcheck`, which runs id's C sight walk and then the assembly's
