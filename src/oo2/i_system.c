@@ -158,7 +158,8 @@ void OO_FixedInit (void)
 
 /* OO-2: DOOM's bundle, DOOM.APP, which holds COMMAND.816 and the WADs: the folder of DOOM's own program file. DOOM
  * asks OODOS for its own path (PROC_PATH, OODOS 2.14; requirement F3 in docs/requirements.md), so it is found
- * wherever it is started from. Short enough for d_main's paths: this, /oodoom.wad and /.doomrc in 256. */
+ * wherever it is started from. Short enough for the buffers its paths are made in: d_main's oowad[256]
+ * (/oodoom.wad), and the path[300] of FXTAB.BIN, SFX.BNK, a song's .MP3 and a page's .PG. */
 char* I_BundleDir (void)
 {
     static char*        dir;
