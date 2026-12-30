@@ -44,8 +44,10 @@ def main(argv):
             for w in waits + ["above)"]:
                 f.write("wait %s\n" % w)
             if again:
-                # Back at the shell: SYSTEM:/ made current, and DOOM started there by its bundle's path
-                f.write("sleep 2000\nscreen-shows GAMES:/>\nusb CD SYSTEM:/\\r\nsleep 1000\nscreen-shows SYSTEM:/>\n"
+                # Back at the shell, once DOOM has quit: SYSTEM:/ made current, and DOOM started there by its
+                # bundle's path. No check for GAMES:/> first: the first start's prompt row is still on the screen,
+                # so it would pass at once (#92); SYSTEM:/> after the CD is the check that tells.
+                f.write("sleep 2000\nusb CD SYSTEM:/\\r\nsleep 1000\nscreen-shows SYSTEM:/>\n"
                         "usb GAMES:/DOOM.APP %s\\r\n" % args)
                 for w in again + ["above)"]:
                     f.write("wait %s\n" % w)
