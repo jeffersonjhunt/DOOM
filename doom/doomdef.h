@@ -31,8 +31,8 @@
 #define OO_PATHMAX	1024
 #endif
 
-/* OO-2: where the WADs are when DOOMWADDIR isn't set. On the OO-2, which has no environment, DOOM's bundle, DOOM.APP
- * (src/oo2/i_system.c): the WADs are in it, beside COMMAND.816 */
+/* OO-2: where the WADs are when DOOMWADDIR isn't set. On the OO-2, always (DOOMWADDIR is ignored there, #92), DOOM's
+ * bundle, DOOM.APP (src/oo2/i_system.c): the WADs are in it, beside COMMAND.816 */
 #ifdef __OOCC__
 char*	I_BundleDir (void);
 #define OO_WADDIR	I_BundleDir ()

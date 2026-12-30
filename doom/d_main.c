@@ -578,7 +578,11 @@ void IdentifyVersion (void)
 #ifdef NORMALUNIX
     char *home;
     char *doomwaddir;
+#ifdef __OOCC__
+    doomwaddir = NULL;	/* OO-2: DOOMWADDIR ignored: the WADs are always DOOM.APP's (#92) */
+#else
     doomwaddir = getenv("DOOMWADDIR");
+#endif
     if (!doomwaddir)
 	doomwaddir = OO_WADDIR;	/* OO-2: "." on the host; DOOM.APP on the OO-2 (doomdef.h) */
 
@@ -615,7 +619,8 @@ void IdentifyVersion (void)
 #ifdef __OOCC__
     if (!home)
     {
-	/* OO-2: OODOS has no environment: the defaults are DOOM.CFG, beside the saves (D10, #15) */
+	/* OO-2: OODOS has an environment since 2.14; when HOME is unset, the defaults are DOOM.CFG, beside the
+	 * saves (D10, #15) */
 	sprintf (basedefault, "%s/DOOM.CFG", OO_SAVEDIR);
 	home = OO_SAVEDIR;
     }
@@ -816,7 +821,11 @@ void D_DoomMain (void)
 	
     IdentifyVersion ();
     {	/* OO-2: the port's PWAD (src/port/oodata.h), beside the IWAD */
+#ifdef __OOCC__
+	char*	dir = NULL;	/* OO-2: DOOMWADDIR ignored: the PWAD is always DOOM.APP's (#92) */
+#else
 	char*	dir = getenv ("DOOMWADDIR");
+#endif
 	static char	oowad[256];
 	sprintf (oowad, "%s/oodoom.wad", dir ? dir : OO_WADDIR);
 	D_AddFile (oowad);
