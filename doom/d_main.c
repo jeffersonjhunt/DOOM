@@ -615,12 +615,16 @@ void IdentifyVersion (void)
     doom2fwad = malloc(strlen(doomwaddir)+1+10+1);
     sprintf(doom2fwad, "%s/doom2f.wad", doomwaddir);
 
+#ifdef __OOCC__
+    home = NULL;	/* OO-2: HOME ignored: the defaults are always DOOM.CFG, beside the saves, and a long HOME would
+			 * overflow basedefault[OO_PATHMAX] (#92) */
+#else
     home = getenv("HOME");
+#endif
 #ifdef __OOCC__
     if (!home)
     {
-	/* OO-2: OODOS has an environment since 2.14; when HOME is unset, the defaults are DOOM.CFG, beside the
-	 * saves (D10, #15) */
+	/* OO-2: HOME is ignored on the OO-2 (above), so the defaults are DOOM.CFG, beside the saves (D10, #15) */
 	sprintf (basedefault, "%s/DOOM.CFG", OO_SAVEDIR);
 	home = OO_SAVEDIR;
     }
