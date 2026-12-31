@@ -141,7 +141,10 @@ repository's own builder image (`tools/builder/Dockerfile`), started with the sd
   - **The mark `gate` on the commit is the record;** it says the names. There is no other gate: when the runner is
     out of reach, the gate waits for it.
 - **A timed or profile run** is `forge.py gate start DOOM ... --cmd "..."` (`--cmd "make scene-e3"`): a try, which
-  leaves no mark.
+  leaves no mark. A gate shares its build host with one other job (gate scaffold 4, #94). The profile's figures
+  (`make profile`, the scenes) count the card's own time, not the host's, so they compare from such a run; what
+  counts the host's time (the gate's per-category times, the host build's counting) is compared only from runs
+  started with `--quiet-host` ([tools/builder/README.md](tools/builder/README.md#a-quiet-host-for-a-timed-step)).
 - **The image holds everything a job needs:** the SDK, the host toolchain, `lame` (the need on issue 1's list, met
   here), the reference build's machine and the WAD. A tool the gate needs is added to that Dockerfile, by a pull
   request here.
@@ -154,7 +157,7 @@ roles.coordinator: claude-coord
 roles.builder: claude-builder
 release.merge_by: host
 verify.require_negative: true
-skill.min_version: 1.11.0
+skill.min_version: 1.14.0
 setup.roles: coordinated
 setup.model: oocs
 milestone.current: One Off Doom 1.0

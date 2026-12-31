@@ -68,7 +68,8 @@ def main(argv):
     if not todo:
         sys.exit(f"mkmusic: {wad} has none of S_music's songs")
     os.makedirs(outdir, exist_ok=True)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+    # at most 12 encoders: a job on the runner is capped at 12 cores, though os.cpu_count() says the host's 24 (#94)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 12)) as pool:
         jobs = {n: pool.submit(render, mkmusic, wad, n, os.path.join(outdir, n + ".MP3")) for n in todo}
     bad = [jobs[n].result()[1] for n in todo if not jobs[n].result()[0]]
     if bad:

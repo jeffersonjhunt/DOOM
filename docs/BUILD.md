@@ -255,6 +255,13 @@ settings on the forge, never here.
 - **A timed or profile run** is a command of its own, `--cmd "make scene-e1m1"`: a try, with no mark. A job keeps no
   file: what the run prints is in its log (`gate show`), and a scene's table in `docs/profile.md` is written at a
   desk.
+  - **A gate shares its build host with one other job** (gate scaffold 4, #94), each job capped at 12 cores and
+    14 GB. The profile's figures need no quiet host: the profile build counts OODOS's millisecond timebase on the
+    card, and `tools/ooprof.py` (`make profile`, `profile-e3`, `profile-draw`) samples by the emulator's machine
+    time, so another job beside it does not change them. What counts the host's time does: the per-category times
+    `make gate` prints, and the host build with the profile's counting (`build/prof/host/doom`, microseconds of the
+    host). Those are compared only between runs started with `--quiet-host`
+    ([the runbook](../tools/builder/README.md#a-quiet-host-for-a-timed-step)).
 - **A job's time limit is 90 minutes,** the wait for the host's lock (30 at most) included. The gate took 34 to 45
   minutes at a desk. `slow` took 73 minutes at D11, and its longest demo can't be split, so it fits only when the
   wait is short: start it when the hosts are free.
