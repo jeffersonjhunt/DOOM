@@ -159,7 +159,7 @@ void OO_FixedInit (void)
 /* OO-2: DOOM's bundle, DOOM.APP, which holds COMMAND.816 and the WADs: the folder of DOOM's own program file. DOOM
  * asks OODOS for its own path (PROC_PATH, OODOS 2.14; requirement F3 in docs/requirements.md), so it is found
  * wherever it is started from. The path is read into 512 bytes, which always hold it (oodos.h, PROC_PATH's block),
- * so OODOS's E_BADARG never comes from its length (#92). The folder must then be short enough for the buffers its
+ * so PROC_PATH never fails for want of room (#92). The folder must then be short enough for the buffers its
  * paths are made in: d_main's oowad[256] (/oodoom.wad), and the path[300] of FXTAB.BIN, SFX.BNK, a song's .MP3 and
  * a page's .PG. */
 char* I_BundleDir (void)
