@@ -23,8 +23,8 @@
 #ifndef __DOOMDEF__
 #define __DOOMDEF__
 
-/* OO-2: d_main's path buffers: 256 under oocc, the most an OODOS path holds, as the data bank (64 KB) has no room
- * for 3 KB of paths */
+/* OO-2: d_main's path buffers: 256 under oocc, d_main's limit on DOOM's own paths, which I_BundleDir's 200-character
+ * folder limit keeps them within (src/oo2/i_system.c), as the data bank (64 KB) has no room for 3 KB of paths */
 #ifdef __OOCC__
 #define OO_PATHMAX	256
 #else
