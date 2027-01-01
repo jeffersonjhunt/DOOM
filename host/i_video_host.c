@@ -20,7 +20,7 @@
  * columns too, so it is caught (D4's review, D4-5).
  * With -timedemo, DOOM runs one tic a frame, so each line is a tic.
  *
- * -oosum is DOOMSUM for a machine with no environment (the OO-2). Outside a level, each frame prints
+ * -oosum is DOOMSUM as an option, as the card's tests give it. Outside a level, each frame prints
  *     page fb F
  * F being the last frame drawn: a frame starts after the last one's wipe is done, so F is a whole page. -ooquit N
  * ends DOOM after N frames: with -warp, -ooquit 1 prints a level's state as P_SetupLevel left it. -oosingle runs one

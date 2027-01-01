@@ -23,16 +23,16 @@
 #ifndef __DOOMDEF__
 #define __DOOMDEF__
 
-/* OO-2: d_main's path buffers: 256 under oocc, the most an OODOS path holds, as the data bank (64 KB) has no room
- * for 3 KB of paths */
+/* OO-2: d_main's path buffers: 256 under oocc, d_main's limit on DOOM's own paths, which I_BundleDir's 200-character
+ * folder limit keeps them within (src/oo2/i_system.c), as the data bank (64 KB) has no room for 3 KB of paths */
 #ifdef __OOCC__
 #define OO_PATHMAX	256
 #else
 #define OO_PATHMAX	1024
 #endif
 
-/* OO-2: where the WADs are when DOOMWADDIR isn't set. On the OO-2, which has no environment, DOOM's bundle, DOOM.APP
- * (src/oo2/i_system.c): the WADs are in it, beside COMMAND.816 */
+/* OO-2: where the WADs are when DOOMWADDIR isn't set. On the OO-2, always (DOOMWADDIR is ignored there, #92), DOOM's
+ * bundle, DOOM.APP (src/oo2/i_system.c): the WADs are in it, beside COMMAND.816 */
 #ifdef __OOCC__
 char*	I_BundleDir (void);
 #define OO_WADDIR	I_BundleDir ()
