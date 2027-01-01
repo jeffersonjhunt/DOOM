@@ -203,7 +203,7 @@ make clean
   DOOM on the first difference (`Error: P_` or `Error: R_`). About 32 minutes here. It is a tool for debugging those
   routines; their proof in the gate is the demos syncing (findings §34).
 - **The test options** (`host/i_video_host.c`, in the host, reference and OO-2 builds alike): `-oosum` prints the
-  checksums (`DOOMSUM` on a machine with no environment); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
+  checksums (`DOOMSUM` as an option, as the card's tests give it); `-ooquit N` ends DOOM after N frames; `-oosingle` runs
   one tic a frame, as `-timedemo` does; `-oopage NAME...` draws each full-screen picture alone, prints its hash and
   ends; `-oodraw S... [-oowin W]` (the port only) draws only in windows of W tics from each tic line S; `-oopurge`
   (the port only) frees the zone's purgeable blocks every frame, or with `-oodraw` in the last window;
