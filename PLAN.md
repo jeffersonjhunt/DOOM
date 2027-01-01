@@ -315,7 +315,8 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     starts the music before the level loads. A loop is a second stream on the same file, queued with
     `STREAM_NEXT`.
   - The whole song held on the card, loaded once and looped there, waits on requirement A5 (looping on the card, the
-    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.10.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4).
+    32 MB store). The SDK's `snd_cmd` (0.3.0 to 0.13.0) loses `STREAM_OPEN`'s handle, so that call is raw (F4;
+    0.13.0's `snd_stream_open` gives it back, not yet used).
   - In `make demotest`, the songs started (and a sum of their numbers) match the host's, and the card must play as
     many and load at least one chunk.
 
@@ -468,7 +469,8 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
     holder may not write (the Programmer's Guide, chapter 7). The switch works, and the card says JOB works
     (`OOAP_F_JOBS`). The owner, 2026-12-27 (#71), "as recommended": the protocol's registers aren't driven from
     the program, and the round trip moved to DOOM issue 80 (S4b), which waits on oodos issue 272 (OO-AP jobs for the
-    holder) and oocs issue 63 (an `oo2-test` option for the OO-AP).
+    holder) and oocs issue 63 (an `oo2-test` option for the OO-AP): both are in SDK 0.13.0 (OODOS 2.18's jobs,
+    `oo2-test --ooap`; #97), so S4b no longer waits.
   - **The overlay's walk, modelled on the host** (`spikes/s4/sightmodel.c`, a host build of its own, not DOOM.APP's):
     on M7's packed layout, cooked from the WAD's lumps, in the card's exact 32-bit arithmetic, it matched id's C on
     every sight check of the three demos (37,618, 48,403 and 65,014), answer, slopes and `sightcounts`, each seen
@@ -509,11 +511,13 @@ starts when its capability is in an SDK.
 
 - **X6 — Two CPUs (M3):** the dual-816 card (oo-2 issue 55; kit oo2/0.16 in oo-2 issue 56), with OODOS 2.17, whose
   threads run one program on both CPUs (oodos issue 264; OODOS 2.16's stage runs two programs at once). It starts
-  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77): kit oo2/0.16 is in SDK 0.10.0 (#89), so X6 waits on OODOS
-  2.17 only. The split: CPU 0 keeps the frame, input and sound; CPU 1
-  runs the logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
+  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77): kit oo2/0.16 is in SDK 0.10.0 (#89) and OODOS 2.17's threads
+  in 0.13.0's OODOS 2.18 card (#97), so X6 no longer waits on the platform. The split: CPU 0 keeps the frame, input
+  and sound; CPU 1 runs the logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
   overlapping tic N+1's logic with tic N's frame needs a snapshot or a handover, with the demos still in sync.
-- **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the OO-AP's registers.
+- **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the north bridge's multiply and divide unit (kit
+  oo2/0.17, oocc's `-muldiv`, OOGS's `gsf_mul` and `gsf_div`, in SDK 0.13.0, #97; the next unit) beside the OO-AP's
+  registers.
 - **X2 — Tier 2 video (V6-V9):** textures on the card, DRAWCOLS, DRAWSPANS, command lists. The big one.
 - **X8 — The OO-AP's array side (M5-M8):** sight and collision on the card, by the set in
   [docs/ooap-requests.md](docs/ooap-requests.md), after the owner's review with the OO-AP's designer.
