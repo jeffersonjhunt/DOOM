@@ -765,8 +765,9 @@ samples counted by P3b's rule.
 - **The tic didn't move:** DEMO1 by no sample, E3M6 by three (0.2%), inside the sampling's noise. E3M6's run again
   stopped at its 50,000 samples' limit; the last sample in DOOM's code is the 5,387th, and of those, 3,646 are
   `-oosum`'s checksums and printing, left out. Two runs of it (424 and 425) gave the same samples.
-- **The data bank** has 1,240 bytes free in the plain build and 295 in the profile build, as 0.10.0 gives for the same
-  code: the SDK takes none of it. Against 0.10.0's row (1,371 and 426), the 131 fewer are #90's `I_BundleDir`.
+- **The data bank** has 1,256 bytes free in the plain build and 311 in the profile build at the branch's head (0.10.0:
+  1,371 and 426): #90's `I_BundleDir` took 131 bytes and #92 gave 16 back. The SDK takes none: 0.10.0 leaves the same
+  free bytes as 0.13.0 for the same code.
 
 ## The trial on SDK 0.3.0
 

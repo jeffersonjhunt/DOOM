@@ -448,9 +448,11 @@ On OODOS 2.14 and kit `oo2/0.15`: bitmap 256's WIDE bit (320 pixels across, doub
 - A spike after P2, towards DOOM's sight check (`P_CheckSight`) and movement's checks on the OO-AP (M5). P2 measured
   the sight check at 38% of DEMO1's tic, and the ranking's figure for moving it is an estimate (the owner,
   2026-12-25, #18: "I think we are missing a lot of potental with the Array Processor part of the OOAP, specificly
-  with sight checks and movement and collision."). The emulator (kit oo2/0.15, and 0.16 still, behind its switch) runs the
-  OO-AP's jobs but not its overlays: every overlay op answers `E_NOUCODE` until ooap's overlay work (APE4) lands; and only
-  its multiply, divide and reciprocal are exact on 16.16 (findings §7). So S4 does what can be done now:
+  with sight checks and movement and collision."). The emulator of kits oo2/0.15 and 0.16 (behind its switch) ran the
+  OO-AP's jobs but not its overlays: every overlay op answered `E_NOUCODE`, as ooap's overlay work (APE4) hadn't landed;
+  and only its multiply, divide and reciprocal were exact on 16.16 (findings §7). Kit oo2/0.17's (SDK 0.13.0, #97) runs
+  OO-AP 0.7: UCLOAD and the overlay ops on the microcode engine, the 44-byte JOB and the direct mode, delivered, not yet
+  used. So S4 did what could be done then:
   1. **The job path's round trip:** a job of exact ops (VFXMUL) sent and answered on the emulator's OO-AP, timed from
      the program, split into the job's arithmetic and the cost of getting it onto the card and back.
   2. **The overlay's walk, modelled on the host:** the BSP walk an overlay would run, on the packed layout
@@ -511,9 +513,11 @@ starts when its capability is in an SDK.
 
 - **X6 — Two CPUs (M3):** the dual-816 card (oo-2 issue 55; kit oo2/0.16 in oo-2 issue 56), with OODOS 2.17, whose
   threads run one program on both CPUs (oodos issue 264; OODOS 2.16's stage runs two programs at once). It starts
-  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77): kit oo2/0.16 is in SDK 0.10.0 (#89) and OODOS 2.17's threads
-  in 0.13.0's OODOS 2.18 card (#97), so X6 no longer waits on the platform. The split: CPU 0 keeps the frame, input
-  and sound; CPU 1 runs the logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
+  when kit oo2/0.16 and OODOS 2.17 are in an SDK (#77): kit oo2/0.16 is in SDK 0.10.0 (#89), and OODOS 2.17's threads,
+  which run on either CPU (`TH_START`), in 0.13.0's OODOS 2.18 card (#97). A test on two CPUs still waits on the
+  platform: `oo2-test` has no `--cpu1` (oocs issue 62), and kit oo2/0.17 keeps CPU 1 off by default until OODOS's
+  stress on two CPUs is accepted (oodos issue 253). The split: CPU 0 keeps the frame, input and sound; CPU 1 runs the
+  logic, which touches only RAM. Its first design question: DOOM draws from the live game state, so
   overlapping tic N+1's logic with tic N's frame needs a snapshot or a handover, with the demos still in sync.
 - **X3 — The math unit (M1, M2):** FixedMul and FixedDiv through the north bridge's multiply and divide unit (kit
   oo2/0.17, oocc's `-muldiv`, OOGS's `gsf_mul` and `gsf_div`, in SDK 0.13.0, #97; the next unit) beside the OO-AP's
