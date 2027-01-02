@@ -38,7 +38,7 @@ PINNED = "51c09e887fe83ece622348679094bf335f13ea35a7f429876da4ef5554871acf"
 # name. A new dotted word or URL fails test_nothing_private until someone has looked at it and put it here.
 SAYABLE_HERE = {"mkoowad.c", "mkmusic.py", "goldens.sh", "ref.patch", "linuxdoom-1.10", "DOOM.WAD", "C.UTF-8",
                 "safe.directory", "THIRD-PARTY.md", "CLAUDE.md", "BUILD.md", "VERSION.txt", "LICENSE.TXT",
-                "debootstrap.log", "0.10.0-linux-x86_64", "0.10.0-linux-arm64", "testmap.py"}
+                "debootstrap.log", "0.13.0-linux-x86_64", "0.13.0-linux-arm64", "testmap.py"}
 URLS_HERE = ("https://assets.oneoffendeavors.com/oo-2/sdk/",    # the OO-2 SDK's public downloads (docs/BUILD.md)
              "https://github.com/id-Software/DOOM.git")         # id's source, fetched at a pinned commit
 # ---- end of this project's own ----

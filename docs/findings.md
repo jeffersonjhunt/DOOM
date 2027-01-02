@@ -826,7 +826,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   (`-timedemo -nodraw`) took 7,084 realtics with music and 6,814 with `-nomusic`, each the same twice: **4.0%**,
   270 realtics over its 58 loads, **about 130 ms a 128 KB load** (about 1 MB/s from the SD card). The music plays
   16 KB/s, so in steady play that is about 1.7% of the time; the rest was the rings filling. A load that returned at
-  once and said when it was done (F5) would make it nearly nothing.
+  once and said when it was done (F5) would make it nearly nothing: OODOS 2.18's `snd_fstart` is that load, in SDK
+  0.13.0 (#97), not yet used.
 - **Paced:** the card sends a NEED whenever its ring has room for a chunk, so the first 2 MB ring, and each loop's
   new one, asked for a load every tic: 16 loads, about 2 s of waits in 16 tics, a visible hitch (D9's review, D9-8).
   DOOM now answers at most one NEED a second (`Pace`, from `I_SubmitSound` every frame): eight times the rate the
@@ -845,7 +846,8 @@ section D. At 6.0 tics a second, game logic alone is about six times too slow fo
   the song would have stopped looping. After any loss DOOM asks each stream's state (`STREAM_STATUS`), lets go of
   one closed or played out, and queues the next pass if none is.
 - **SDK 0.3.0's `snd_cmd` drops `STREAM_OPEN`'s handle** (0.6.0's, 0.9.0's and 0.10.0's too: its `osl_ptr` gets no place for
-  A), so `i_sound.c` makes that call with `os_call` (F4).
+  A), so `i_sound.c` makes that call with `os_call` (F4; SDK 0.13.0's `snd_stream_open`, OODOS 2.18, gives it back,
+  not yet used).
 - **The counters:** the songs started, and a sum of their numbers, match the host's on all three demos (one song
   each, its number the sum: E1M5's, E2M2's and E3M5's). On the card each song played, and looped as it should: DEMO1
   fed 142 chunks (17.8 MB) and went round 5 times, DEMO2 168 (21.6 MB) and 7, DEMO3 206 (26.2 MB) and 9, with no
@@ -1214,7 +1216,7 @@ no one has measured).
   ... the protocol's registers, from `+$080`" (the Programmer's Guide, chapter 7). `oo2-test` can't turn the switch on
   either: it runs the emulator without `--ooap`. So M6's latency stays an *estimate*, and M6 gains a need: a program's
   way to the job path at all, by OODOS or by the low-latency registers M6 proposes (ooap-requests.md, M6). The
-  protocol's registers aren't driven from the program (the owner, 2026-12-27, #71): DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land.
+  protocol's registers aren't driven from the program (the owner, 2026-12-27, #71): DOOM issue 80 (S4b) times it with oodos issue 272's OO-AP jobs for the holder and oocs issue 63's `oo2-test --ooap`, both delivered in SDK 0.13.0 (#97) and not yet used.
 - **The overlay's walk is exact on the card's arithmetic, and on the fields of the layout it reads** (*measured*, on
   the host: a node's partition and children, a subsector, a seg, a line's points, flags, sides' sectors and mark, a
   sector's heights; a line's box and slope type and the blockmap are laid out but not read). The model,

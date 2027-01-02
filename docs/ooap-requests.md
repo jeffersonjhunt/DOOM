@@ -20,7 +20,7 @@ marked so below, for the owner to carry into those issues.
 | [M1: FixedMul and FixedDiv by the scalar registers](#m1-fixedmul-and-fixeddiv-by-the-scalar-registers) | 0.79 M cycles a frame (*estimate*, the low end; 1.30 high), of which 0.062 M a tic (*derived*: measured samples at the assumed 30 cycles a call); 0.48 to 0.50 frames a second alone (*estimate*); 10.26 to 10.52 at the end of the stack (*derived*: the stack with M1 left out) | the card fitted (M2); nearly all of it is in SDK 0.6.0 | 1: small, and mostly there | 23 |
 | [M8.1: exact 32-bit add, subtract and compare on vectors](#m81-exact-32-bit-add-subtract-and-compare) | none alone; every exact question on the card needs it, and the walks below are built on it | – | 2: needed by any exact job | 24 |
 | [M6: a low-latency path for a small job](#m6-a-low-latency-path-for-a-small-job) | sets every question's gain: M5 takes 0.49 / 0.56 / 0.58 M off a tic at 200 / 50 / 10 µs a question (*estimate*) | a program's way to the job path (S4: none under OODOS 2.14) | 2: it decides M5's worth | 25 |
-| [The overlay path: UCLOAD and the three walks](#the-overlay-path-ucload-and-the-three-walks) | sight, 0.425 M a tic at 50 µs (*measured* count, *estimate* latency); the point-in-subsector walk, 0.081 M (*derived* count); the blockmap's line tests, 0.056 M (*derived* count, *estimate* share). S4 *measured* the counts since: 17.2, 15.5 and 8.1 questions a tic (below) | ooap's overlay work (APE4); M6, M7 and M8.1; M8.2-M8.4 as its own parts | 1: the largest gain | 26 |
+| [The overlay path: UCLOAD and the three walks](#the-overlay-path-ucload-and-the-three-walks) | sight, 0.425 M a tic at 50 µs (*measured* count, *estimate* latency); the point-in-subsector walk, 0.081 M (*derived* count); the blockmap's line tests, 0.056 M (*derived* count, *estimate* share). S4 *measured* the counts since: 17.2, 15.5 and 8.1 questions a tic (below) | ooap's overlay work (APE4: delivered in SDK 0.13.0, #97, not yet used); M6, M7 and M8.1; M8.2-M8.4 as its own parts | 1: the largest gain | 26 |
 | [M8.2-M8.4: the side tests as single ops](#m82-m84-the-side-tests-as-single-ops) | inside `DOOM.MC`, part of the overlay path's gain above; as built-in job ops, one exact op a test, not several jobs and a read-back | inside `DOOM.MC`: part of the overlay path's deliverable; as built-in job ops: M8.1 only | 3: with the overlay, or before it as job ops | 27 |
 | [M7: vector memory for the level](#m7-vector-memory-for-the-level) | none of its own: the largest level needs 93.1 KB (*measured* by S4, all 27 maps), and 256 KB is fitted | – | 4: met; asks only to keep it, and for a file load | 28 |
 
@@ -38,9 +38,11 @@ call counts in findings §16, or S4's counts on the host, findings §35); *deriv
 
 1. **M1** stands alone, and SDK 0.6.0 has nearly all of it: the port's unit X3 can use it on the emulator now.
 2. **M8.1 and M6** come next: every exact question needs M8.1's integers, and every question pays M6's latency.
-   Kits oo2/0.15 and 0.16 run jobs, but S4 found no way for a program to send one: OODOS 2.14 and 2.16 give the holder
-   the scalar unit only (M6, below). So what M6 must beat is still unmeasured.
-3. **The overlay path** carries the largest gain, sight. It waits on ooap's overlay work (APE4); S4 modelled the
+   Kits oo2/0.15 and 0.16 ran jobs, but S4 found no way for a program to send one: OODOS 2.14 and 2.16 gave the holder
+   the scalar unit only (M6, below). OODOS 2.18 gives it the jobs (SDK 0.13.0, #97), not yet used, so what M6 must
+   beat is still unmeasured.
+3. **The overlay path** carries the largest gain, sight. ooap's overlay work (APE4) is delivered in SDK 0.13.0 (#97),
+   not yet used; S4 modelled the
    overlay's sight walk on the host, on M7's layout in the card's exact arithmetic, and it gave id's answer on every
    sight check of the three demos. Its three walks are built from M8.2-M8.4, which are then
    part of what the overlay delivers.
@@ -117,9 +119,12 @@ fixed_t FixedDiv (fixed_t a, fixed_t b)
   −2^47. **Asked:** one defined answer for all of these, proposed as $80000000 with OPERR (the quotient out of range) or
   DZ (b = 0). DOOM is not known to reach them. The port's compare check (below) would catch it if it did, as the C
   reference calls `I_Error`.
-- **Kits oo2/0.15 and 0.16 today:** its `fixed_mul` is the FixedMul above. Its `fixed_div` takes id's first test, answers
-  $80000000 for b = 0 (ooap's `docs/ref.md`), and otherwise truncates `a * 65536 / b` to its low 32 bits, with no
-  range check. So INT32_MIN / 1 gives 0. Where id's quotient fits, the two agree.
+- **Kits oo2/0.15 and 0.16:** its `fixed_mul` was the FixedMul above. Its `fixed_div` took id's first test, answered
+  $80000000 for b = 0 (ooap's `docs/ref.md`), and otherwise truncated `a * 65536 / b` to its low 32 bits, with no
+  range check. So INT32_MIN / 1 gave 0. Where id's quotient fits, the two agreed.
+- **Kit oo2/0.17** (SDK 0.13.0, #97; ooap's host contract 0.4, its D1) answers what is asked: INT32_MIN over
+  0 < b < 65,536 is $80000000 and over −65,536 ≤ b < 0 is $7FFFFFFF, each with OPERR (so INT32_MIN / 1 is
+  $80000000), and b = 0 is id's answer by a's sign, with DZ. Delivered, not yet used.
 - **The port's C reference,** `FixedDivC` in `doom/m_fixed.c`, is a 32-bit shift-and-subtract, as oocc has no 64-bit
   integers. It keeps id's first test, and calls `I_Error` where id does: for b = 0, and where the quotient doesn't
   fit. id's `FixedDiv2` divides in double. Spike S1 compared the two on tens of millions of inputs and found them
@@ -227,9 +232,9 @@ the small questions (7,200 and 4,900 cycles) lose a quarter to nearly half of th
 kit oo2/0.15, which runs jobs: the card says so (`OOAP_F_JOBS`). But JOB is a command of the device protocol, in its
 ring, with its operands in vector memory by handles, and OODOS 2.14's group `$15` gives the program the scalar unit
 only: "its jobs, isn't a device in 2.14", and the holder never writes the protocol's registers. So no program can
-send a job today (OODOS 2.16 and kit 0.16 too, 2026-12-29), and today's latency is unknown. DOOM issue 80 (S4b) times it once oodos issue 272 (OO-AP jobs for the holder) and oocs issue 63 (an `oo2-test` option for the OO-AP) land. **Asked as well:** a program's way to the job path and to vector
+send a job then (OODOS 2.16 and kit 0.16 too, 2026-12-29), and the latency is still unknown. DOOM issue 80 (S4b) times it with oodos issue 272's OO-AP jobs for the holder and oocs issue 63's `oo2-test --ooap`, both delivered in SDK 0.13.0 (#97) and not yet used. **Asked as well,** and delivered by those two: a program's way to the job path and to vector
 memory, by the registers proposed above, or by OODOS (a job call, or the ring given to the holder), and `oo2-test`
-able to turn the emulator's OO-AP on (it runs without `--ooap`).
+able to turn the emulator's OO-AP on (it ran without `--ooap`).
 
 **How the port proves it.** A job of exact ops (VFXMUL) of 1, 8 and 64 elements timed from the program over 1,000
 round trips, split into the arithmetic (30 card cycles a multiply) and the transport, today's path against the new
@@ -242,12 +247,14 @@ ring's jobs, and if so how long can a long job make a register job wait? Can the
 ## The overlay path: UCLOAD and the three walks
 
 **What is asked:** UCLOAD and overlay ops ($80-$BF) working in the emulator, as ooap's overlay work (APE4) defines
-them, so that each of DOOM's three walks is one overlay op: one question, one answer.
+them, so that each of DOOM's three walks is one overlay op: one question, one answer. **Delivered in SDK 0.13.0**
+(#97: kit oo2/0.17's emulator runs them on the microcode engine, and OODOS 2.18 gives the holder `AP_UCLOAD` and
+`AP_UCFLOAD`), not yet used.
 
-**Why it is asked.** Kits oo2/0.15 and 0.16 answer every overlay op with `E_NOUCODE` ("UCLOAD is APE4's", the emulator's
-`ooap_jobs.cpp`). Each walk visits what the last step decided, in id's order, and can stop early: sight crosses the
-segs of only the subsectors its BSP walk visits, stopping at the first blocking line. As jobs a walk would take a
-round trip a step.
+**Why it is asked.** Kits oo2/0.15 and 0.16 answered every overlay op with `E_NOUCODE` ("UCLOAD is APE4's", the
+emulator's `ooap_jobs.cpp`). Each walk visits what the last step decided, in id's order, and can stop early: sight
+crosses the segs of only the subsectors its BSP walk visits, stopping at the first blocking line. As jobs a walk would
+take a round trip a step.
 
 **The semantics.** The three walks, exactly as id's C in this repo's `doom/` (id's code; the port's changes there
 are marked and change no answer). Each uses M8.1's integers and M8.2-M8.4's tests. The level's tables are M7's.
@@ -327,8 +334,8 @@ findings §35); POINTINSUB and BLOCKLINES were counted, not modelled. On the car
 the boolean and both slopes; for BLOCKLINES the list), and stops on any difference with both answers, as
 `-oosightcheck` does for the assembly walk; then the demos sync with the card alone.
 
-**Depends on:** ooap's APE4; M6 for its gain; M7 for the tables; M8.1 inside the microcode; M8.2-M8.4, inside
-`DOOM.MC`, are part of this deliverable.
+**Depends on:** ooap's APE4 (delivered in SDK 0.13.0, #97, not yet used); M6 for its gain; M7 for the tables; M8.1
+inside the microcode; M8.2-M8.4, inside `DOOM.MC`, are part of this deliverable.
 
 **Open questions:** Who writes `DOOM.MC`: ooap, or the port with ooap's microcode tools? How large may an overlay be,
 and can one overlay hold all of DOOM's ops (there is one overlay bank, `OOAP_U_OVERLAY`)? What does a walk cost in the card's cycles? S4 *measured* what one visits: in DEMO1 a sight question 13.0

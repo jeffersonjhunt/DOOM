@@ -102,11 +102,11 @@ ENV LANG=C.UTF-8
 # The OO-2 SDK: the version the README pins, from the public assets site, as docs/BUILD.md tells anyone to fetch
 # it, checked against the sum written here. SDK_PLATFORM is linux-x86_64 for the runner's hosts; a desk try on an
 # ARM machine gives `--build-arg SDK_PLATFORM=linux-arm64`. A new version is a new SDK_VERSION and its two sums.
-ARG SDK_VERSION=0.10.0
+ARG SDK_VERSION=0.13.0
 ARG SDK_PLATFORM=linux-x86_64
 RUN case "$SDK_VERSION-$SDK_PLATFORM" in \
-        0.10.0-linux-x86_64) sum=c3e1775cad4b2f2fc4cc607fcc5c860f3935b58c362525d58755891f4b5e61fa ;; \
-        0.10.0-linux-arm64) sum=f718b0034274e41f51e8a769cf7a2a5f47c6174bf9a481363a79637f7af9f36c ;; \
+        0.13.0-linux-x86_64) sum=857afa55076cfbb2ced890dc02300648d76f5ad6f6856ee92907ddf1a0ef8890 ;; \
+        0.13.0-linux-arm64) sum=53bc8a0c402f1532dc44a37a4f0bd81f76d767d2dfe55f10dab00d1238178685 ;; \
         *) echo "sdk: no sum is written here for $SDK_VERSION-$SDK_PLATFORM"; exit 1 ;; \
     esac \
     && f=oo2-sdk-$SDK_VERSION-$SDK_PLATFORM.tar.gz \

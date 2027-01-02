@@ -1,6 +1,6 @@
 # One Off Doom's build, card, run and test, by the OO-2 SDK. After oocs's examples/starter and stax.
 #
-#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.10.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
+#   make OO2SDK=~/oo2-sdk/oo2-sdk-0.13.0-linux-arm64   (or export OO2SDK once; docs/BUILD.md)
 #   make            build/DOOM.816, its map and its labels
 #   make wad        fetch the WAD from where DOOM_WAD_URI says into private/, and check it
 #   make card       build/doom.img: the SDK's OODOS card, with GAMES.OOF mounted as GAMES: at boot and made the
@@ -386,7 +386,7 @@ COM1PROMPT := SYSTEM:/>
 # A test waits for COM1's prompt, then checks the screen's shell is at its own (GAMES:/>, where DOOM.APP is)
 # before it types: COM1's terminal and the screen's start apart, and the screen's shows its prompt between 200 and
 # 500 ms after COM1's (measured on SDK 0.3.0), so each test sleeps 1 s; the sleep holds on 0.6.0, where every card test
-# passes with it (#61), on 0.9.0 (#78), and on 0.10.0 (#89).
+# passes with it (#61), on 0.9.0 (#78), on 0.10.0 (#89), and on 0.13.0 (#97).
 # I_Error's messages, as fail lines: not "fail Error:", which -timedemo's end matches ("Error: timed N gametics")
 DOOMERRORS := "fail Error: Z_" "fail Error: W_" "fail Error: R_" "fail Error: P_" "fail Error: V_" "fail Error: I_" \
 	"fail Error: G_" "fail Error: M_" "fail Error: S_"
